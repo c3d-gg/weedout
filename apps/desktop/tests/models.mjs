@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { copyFile, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -15,7 +15,7 @@ async function launch(offline) {
   const env = { ...process.env, WEEDOUT_WINDOW_DIR: resolve(root, 'window'), WEEDOUT_LIBRARY_DIR: resolve(root, 'library'), WEEDOUT_MODEL_DIR: root, WEEDOUT_CUDA_DIR: resolve(root, 'cuda'), WEBVIEW2_USER_DATA_FOLDER: profile,
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=0 --disable-background-networking --host-resolver-rules="MAP * ~NOTFOUND"' };
   delete env.WEEDOUT_WEIGHTS;
-  if (offline) env.HTTPS_PROXY = env.https_proxy = 'http://127.0.0.1:1';
+  if (offline || !online) env.HTTPS_PROXY = env.https_proxy = 'http://127.0.0.1:1';
   const app = spawn(resolve(process.env.CARGO_TARGET_DIR || '../../target', 'debug/weedout.exe'), [], { env });
   let browser;
   try {
@@ -32,11 +32,13 @@ async function launch(offline) {
     page.setDefaultTimeout(8000);
     const button = name => page.getByRole('button', { name, exact: true });
     await button('Models').click();
+    await page.getByText(/Recommended · BiRefNet/).waitFor();
     await page.getByText(/github.com\/danielgatis\/rembg/).waitFor();
     await page.getByText(/224,005,088 bytes/).waitFor();
     if (offline && general) {
       await page.getByText('Not installed').waitFor();
       await page.getByLabel('Model', { exact: true }).selectOption('general');
+      await button('Use for new photos').click();
     }
     if (!offline) {
       await page.getByText('Not installed').waitFor();
@@ -45,6 +47,21 @@ async function launch(offline) {
         await page.getByText(/972,666,916 bytes/).waitFor();
         await page.getByText(/58f621f00f5d756097615970a88a791584600dcf7c45b18a0a6267535a1ebd3c/).waitFor();
         await page.getByText('Not installed').waitFor();
+        const damaged = resolve(root, 'birefnet-general.onnx');
+        await writeFile(damaged, 'bad');
+        await button('Rescan').click();
+        await page.getByText('Invalid size or SHA-256').waitFor();
+        await button('Repair').waitFor();
+        assert.equal(await readFile(damaged, 'utf8'), 'bad');
+        await rm(damaged);
+        await button('Rescan').click();
+        await page.getByText('Not installed').waitFor();
+        await page.getByLabel('Model', { exact: true }).selectOption('matte');
+        await page.getByText(/cannot remove a background/).waitFor();
+        await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+        await page.getByRole('dialog').waitFor({ state: 'hidden' });
+        await page.keyboard.press('Control+m');
+        await page.getByText(/cannot remove a background/).waitFor();
         return;
       }
       await button('Download').click();

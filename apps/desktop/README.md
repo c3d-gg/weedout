@@ -171,9 +171,22 @@ preview URL and Rust session. The illustrated comparison is an example.
 
 Before launch, set `ORT_DYLIB_PATH` to the absolute path of a trusted
 [ONNX Runtime 1.26 CPU library](../../crates/processing/README.md).
-Open **Models** and select BiRefNet General Lite (224,005,088 bytes) or
-BiRefNet General (972,666,916 bytes) for the next run. Selecting ViTMatte
-only checks the optional refiner. Review the source and SHA-256, then
+Open **Models** with Ctrl+M from Home or the editor. Browse installed and
+available segmenters or optional ViTMatte refinement. **Use for new photos**
+sets the default for future opens and startup preload. Browsing, downloading
+and changing this default leave the current photo and its edits alone.
+
+We recommend General (972,666,916 bytes) with at least 16 GiB of physical
+memory (rounded to the nearest GiB) and either eight available CPU threads
+or an eligible NVIDIA GPU and driver in Automatic. CPU only ignores GPU
+eligibility. With less or unknown memory, or neither compute option, we
+suggest Lite (224,005,088 bytes). These are advisory thresholds. Eligibility
+doesn't establish CUDA execution. Check the device reported during processing.
+
+**Rescan** checks local files offline. **Repair** replaces damaged weights
+only after verification. Close Models at any time and reopen to see progress.
+NVIDIA setup is optional and requires accepting both agreements.
+Review the model source, usage notices and SHA-256, then
 choose **Download** to fetch that file from the displayed rembg release.
 Cancel stops the transfer. Retry starts from scratch. Only a complete file
 with the expected SHA-256 replaces the model in
