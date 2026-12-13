@@ -2,7 +2,7 @@
   import { replacePreview } from './preview';
   import Edges from './Edges.svelte';
   import { invoke } from '@tauri-apps/api/core';
-  import { sourceView, startStroke, type EditState, type Tool } from './stroke';
+  import { brushPoint, sourceView, startStroke, type EditState, type Tool } from './stroke';
   import { untrack } from 'svelte';
   import { Button } from '@weedout/ui';
   import { divider, fit, fitScale, pan, zoomAt, resize, type View } from '@weedout/viewport';
@@ -99,14 +99,15 @@
     drag = { id: event.pointerId, x: event.clientX, y: event.clientY, compare };
     if (brush && source && cutout) {
       editing = true;
-      stroke = startStroke(brush, source, cutout, radius, tool === 'restore');
+      stroke = startStroke(brush, source, cutout, diameter, hardness, tool === 'restore');
       paint(event);
     }
   }
 
   let editState = $state<EditState>();
   let tool = $state<Tool>('compare');
-  let radius = $state(20);
+  let diameter = $state(64);
+  let hardness = $state(80);
   let cursor = $state<{x: number; y: number}>();
   let stroke = $state.raw<ReturnType<typeof startStroke>>();
   let error = $state('');
@@ -157,7 +158,7 @@
     editing = true;
     error = '';
     try {
-      const png = await invoke<ArrayBuffer>('edit_photo', { photoId, action, radius, points: stroke?.points ?? [] });
+      const png = await invoke<ArrayBuffer>('edit_photo', { photoId, action, brush: [diameter, hardness], points: stroke?.points ?? [] });
       if (disposed) return;
       result = replacePreview(result, png);
     } catch (reason) {
@@ -227,10 +228,11 @@
       {/if}
     {/key}
     {#if brush && cursor && (!locked || drag)}
+      {@const [x, y] = brushPoint(brush, cursor, diameter)}
       <!-- A box-shadow ring stalls WebView2's first brush raster. -->
-      <div class="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white outline outline-1 outline-black"
-        role="img" aria-label="Brush footprint" style:left={cursor.x + 'px'} style:top={cursor.y + 'px'}
-        style:width={2 * radius * brush.scale + 'px'} style:height={2 * radius * brush.scaleY + 'px'}></div>
+      <div class="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded-full outline outline-1 outline-white after:absolute after:-inset-px after:rounded-full after:outline after:outline-1 after:outline-black"
+        role="img" aria-label="Brush footprint" style:left={brush.x + x * brush.scale + 'px'} style:top={brush.y + y * brush.scaleY + 'px'}
+        style:width={diameter * brush.scale + 'px'} style:height={diameter * brush.scaleY + 'px'}></div>
     {/if}
     <canvas class:revealed={!!cutout} onpointerleave={() => cursor = undefined} class="absolute inset-0 size-full" tabindex="0"
       aria-label="Photo viewport. Arrows to pan, plus and minus to zoom, 0 to fit."
@@ -266,9 +268,13 @@
           disabled={locked || !!drag} onclick={() => tool = mode as Tool}>{mode[0].toUpperCase() + mode.slice(1)}</Button>
       {/each}
       {#if brush}
-        <label class="flex items-center gap-1">Radius
-          <input class="w-24" type="range" min="1" max="250" bind:value={radius} disabled={locked || !!drag} />
-          <span class="w-14 tabular-nums">{radius} px</span>
+        <label class="flex items-center gap-1">Diameter
+          <input class="w-24" type="range" min="1" max="500" aria-valuetext={diameter + " source pixels"} bind:value={diameter} disabled={locked || !!drag} />
+          <span class="w-14 tabular-nums">{diameter} px</span>
+        </label>
+        <label class="flex items-center gap-1">Hardness
+          <input class="w-24" type="range" min="0" max="100" aria-valuetext={hardness + "%"} bind:value={hardness} disabled={locked || !!drag} />
+          <span class="w-12 tabular-nums">{hardness}%</span>
         </label>
       {/if}
       <Button variant="ghost" aria-keyshortcuts="Control+Z" title="Undo (Ctrl+Z)"

@@ -100,8 +100,12 @@ pointer capture loss and comparison limits. No model or photo is needed.
 
 ## Correcting a cutout
 
-Choose Erase or Restore to work on the whole cutout. Set the radius in
-source pixels. The ring follows zoom, and the arrow keys still pan while
+Choose Erase or Restore to work on the whole cutout. Set Diameter to
+1–500 source pixels and Hardness to 0–100%. The defaults are 64 px and 80%.
+Hardness sets the fraction of the radius painted at full strength. The rest
+fades linearly to the edge. A 1 px brush snaps to the source pixel under
+the pointer. Each stroke keeps its settings through undo, redo and reopen.
+The ring follows zoom, and the arrow keys still pan while
 the canvas has focus. Choose Compare to return to the divider and drag
 to pan. Undo and Redo step through completed changes.
 

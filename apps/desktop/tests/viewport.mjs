@@ -1,3 +1,4 @@
+import { checkFineBrush } from './brush.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
@@ -85,6 +86,8 @@ try {
     await page.setViewportSize({ width: 840, height: 600 });
     await page.getByRole('button', { name: 'Erase' }).click();
     await canvas.press('0');
+    assert.equal(await page.getByLabel('Diameter').inputValue(), '64');
+    assert.equal(await page.getByLabel('Hardness').inputValue(), '80');
     const boxBefore = await canvas.boundingBox();
     await canvas.press('=');
     await page.getByText('125%').waitFor();
@@ -92,7 +95,7 @@ try {
     await page.setViewportSize({ width: 900, height: 640 });
     await page.waitForFunction(() => document.querySelector('canvas').clientWidth === 900);
     const bounds = await canvas.boundingBox();
-    const radius = bounds.height * 1.25 * .02;
+    const radius = bounds.height * 1.25 * .032;
     const cx = 450 + 32 * bounds.height / (boxBefore.height);
     const cy = bounds.height / 2;
     await page.mouse.move(cx, cy);
@@ -107,7 +110,7 @@ try {
     await page.mouse.up();
     await page.waitForFunction(() => !document.querySelector('button[aria-pressed="true"]').disabled);
     const [edit] = await page.evaluate(() => window.edits);
-    assert.equal(edit.radius, 20);
+    assert.deepEqual(edit.brush, [64, 80]);
     assert.equal(edit.action, 'erase');
     assert.ok(edit.points.length >= 6);
     assert.ok(edit.points[0].every(n => Math.abs(n - 500) < 1));
@@ -130,6 +133,7 @@ try {
       assert.equal(await page.evaluate(() => window.edits.length), 1);
     }
     if (scale === 1) {
+      await checkFineBrush(page, canvas, server.resolvedUrls.local[0]);
       await page.goto(server.resolvedUrls.local[0] + 'tests/fixtures/viewport.html?alpha');
       await page.getByRole('button', { name: 'Restore' }).click();
       const bounds = await canvas.boundingBox();
@@ -140,6 +144,8 @@ try {
 
       await page.goto(server.resolvedUrls.local[0] + 'tests/fixtures/viewport.html?overlap');
       await page.getByRole('button', { name: 'Restore' }).click();
+      await page.getByLabel('Diameter').fill('80');
+      await page.getByLabel('Hardness').press('Home');
       // One canvas pixel per preview pixel. Left half already matches the source.
       await page.addStyleTag({ content: 'canvas { width: 100px !important; height: 100px !important }' });
       await page.waitForFunction(() => document.querySelector('canvas').width === 100);
