@@ -94,7 +94,7 @@ try {
               edge = args.edge;
               return window.png;
             }
-            case 'edit_state': return { width: 300, height: 150, undo: edited, redo: !edited, settings: [0, 0, 0], edge };
+            case 'edit_state': return { width: 300, height: 150, undo: edited, redo: !edited, reset: edited, settings: [0, 0, 0], edge };
             case 'export_photo': return 'PNG saved.';
             case 'library_location': return folder;
             case 'pick_library_folder':

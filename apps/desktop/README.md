@@ -122,6 +122,10 @@ opacity. Expansion grows or shrinks the mask in source pixels. Feather
 softens the boundary. Release a slider to commit one undoable edit.
 Brush corrections remain above these controls.
 
+**Reset Mask** clears brush corrections and returns all three sliders to zero.
+It keeps the current cutout and edge treatment without running the model again.
+Choose **Undo** to recover all corrections in one step, or **Redo** to reset again.
+
 **Decontaminate** removes background color from the foreground on CPU using the
 cached segmentation. **Standard** restores the original colors and base
 mask. Neither option needs a model. **Alpha Matting** uses the original segmentation

@@ -9,6 +9,7 @@ pub struct EditState {
     pub height: u32,
     pub undo: bool,
     pub redo: bool,
+    pub reset: bool,
     pub settings: [i32; 3],
     pub edge: &'static str,
 }
@@ -26,6 +27,7 @@ impl Workspace {
             height: mask.height(),
             undo: session.can_undo(),
             redo: session.can_redo(),
+            reset: session.can_reset_mask(),
             settings,
             edge,
         })
@@ -65,6 +67,7 @@ impl Workspace {
             }
             "undo" if session.undo() => (),
             "redo" if session.redo() => (),
+            "reset" if session.reset_mask() => (),
             _ => return Err(INVALID),
         }
         Self::preview(session).map_err(|_| INVALID)

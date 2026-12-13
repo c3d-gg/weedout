@@ -2,6 +2,104 @@ use image::{GrayImage, Luma, Rgb, RgbImage};
 use weedout_application::{CloseDecision::*, Library};
 
 #[test]
+fn reset_round_trips_refined_full_size_pixels_and_saved_corrections_offline() {
+    use image::{Rgba, RgbaImage};
+    use weedout_application::{Edge, Matting, Mode};
+
+    let dir = tempfile::tempdir().unwrap();
+    let library = Library::new(dir.path());
+    let photo = RgbaImage::from_fn(2049, 5, |x, _| match x {
+        0..=1023 => Rgba([0, 0, 255, 255]),
+        1024 => Rgba([128, 0, 127, 255]),
+        2048 => Rgba([255, 0, 0, 83]),
+        _ => Rgba([255, 0, 0, 255]),
+    });
+    let mut session = library.import("edges.png", photo).unwrap();
+    assert!(session.apply_mask(GrayImage::from_fn(2049, 5, |x, _| {
+        Luma([match x {
+            0..=1023 => 0,
+            1024 => 128,
+            _ => 255,
+        }])
+    })));
+    let mut worker = Matting::new(dir.path().join("missing"), dir.path().join("cuda"));
+    let clean = session
+        .start_refinement(Edge::Clean)
+        .unwrap()
+        .run(&mut worker, Mode::Cpu, |_| {});
+    session.complete_refinement(clean).unwrap();
+    let automatic = session.start_export().unwrap().pixels().clone();
+    assert_eq!(automatic.dimensions(), (2049, 5));
+    assert!(automatic[(1024, 2)][0] > 128);
+    assert_eq!(automatic[(2048, 2)][3], 83);
+
+    session.preview_adjust(25, 2, 1);
+    session.finish();
+    session.begin(2048., 2., 0.5, 1., false);
+    session.finish();
+    session.begin(0., 2., 0.5, 1., true);
+    session.finish();
+    let corrected = session.start_export().unwrap().pixels().clone();
+    assert_eq!(corrected[(2048, 2)][3], 0);
+    assert_eq!(corrected[(0, 2)][3], 255);
+    assert_ne!(corrected[(1024, 2)], automatic[(1024, 2)]);
+    let save = session.start_save().unwrap();
+    session.complete_save(save.write());
+    assert_eq!(session.close_decision(), Safe);
+    drop(session);
+
+    let id = &library.entries().unwrap()[0].id;
+    let mut saved = library.reopen(id).unwrap();
+    assert!(!saved.can_undo());
+    assert!(saved.can_reset_mask());
+    assert_eq!(saved.start_export().unwrap().pixels(), &corrected);
+    assert!(saved.reset_mask());
+    assert_eq!(saved.adjustments(), ([0; 3], "clean"));
+    assert_eq!(saved.start_export().unwrap().pixels(), &automatic);
+    assert!(!saved.reset_mask());
+    assert!(saved.undo());
+    assert!(!saved.can_undo());
+    assert_eq!(saved.adjustments(), ([25, 2, 1], "clean"));
+    assert_eq!(saved.start_export().unwrap().pixels(), &corrected);
+    let pending = saved.start_save().unwrap();
+    assert!(saved.redo());
+    assert_eq!(saved.start_export().unwrap().pixels(), &automatic);
+    saved.complete_save(pending.write());
+    assert_eq!(saved.close_decision(), WaitForSave);
+    let newest = saved.start_save().unwrap();
+    saved.complete_save(newest.write());
+    assert_eq!(saved.close_decision(), Safe);
+    drop(saved);
+
+    let mut reopened = Library::new(dir.path()).reopen(id).unwrap();
+    assert_eq!(reopened.adjustments(), ([0; 3], "clean"));
+    assert!(!reopened.can_reset_mask());
+    assert!(!reopened.can_undo());
+    assert_eq!(reopened.start_export().unwrap().pixels(), &automatic);
+}
+
+#[test]
+fn private_reset_requires_discard_after_export_and_never_autosaves() {
+    use weedout_application::Session;
+
+    let library = tempfile::tempdir().unwrap();
+    let output = tempfile::tempdir().unwrap();
+    let mut private = Session::open(RgbImage::new(2, 1)).unwrap();
+    assert!(private.apply_mask(GrayImage::from_pixel(2, 1, Luma([255]))));
+    private.begin(0., 0., 0.5, 1., false);
+    private.finish();
+    private
+        .export_png(&output.path().join("corrected.png"))
+        .unwrap();
+    assert_eq!(private.close_decision(), Safe);
+    assert!(private.reset_mask());
+    assert_eq!(private.close_decision(), ConfirmDiscard);
+    assert!(private.start_save().is_none());
+    assert!(Library::new(library.path()).entries().unwrap().is_empty());
+    assert_eq!(library.path().read_dir().unwrap().count(), 0);
+}
+
+#[test]
 fn reopen_without_models_preserves_full_resolution_and_editable_mask() {
     let dir = tempfile::tempdir().unwrap();
     let library = Library::new(dir.path());

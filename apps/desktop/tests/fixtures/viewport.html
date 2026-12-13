@@ -28,7 +28,7 @@
   window.edits = [];
   window.__TAURI_INTERNALS__ = {
     invoke: async (command, args) => {
-      if (command === 'edit_state') return { width: 1000, height: 1000, undo: !!window.edits.length, redo: false, settings: [0, 0, 0], edge: 'standard' };
+      if (command === 'edit_state') return { width: 1000, height: 1000, undo: !!window.edits.length, redo: false, reset: !!window.edits.length, settings: [0, 0, 0], edge: 'standard' };
       if (command !== 'edit_photo') throw Error(command);
       window.edits.push(args);
       return authoritative;

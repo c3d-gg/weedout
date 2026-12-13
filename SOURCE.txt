@@ -101,6 +101,7 @@ crates/editing/src/edges.rs
 crates/editing/src/lib.rs
 crates/editing/tests/editing.rs
 crates/editing/tests/refine.rs
+crates/editing/tests/reset.rs
 crates/preview/Cargo.toml
 crates/preview/src/lib.rs
 crates/preview/src/size.rs
