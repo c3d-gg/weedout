@@ -18,6 +18,20 @@ cargo test --locked --offline -p weedout-application --test segmenters standard_
 cargo test --locked --offline -p weedout-application --test segmenters automatic_runs -- --ignored
 ```
 
+### Windows verification for #26
+
+On a Ryzen 7 5700X with ONNX Runtime 1.26, CPU only and Automatic with
+an empty acceleration directory matched every Standard RGBA byte from
+the previous Rust engine (6f0e3fa) through Lite → General → Lite. The
+fallback reported missing NVIDIA acceleration. A corrupt replacement of
+the temporary Lite file failed verification. On a GeForce RTX 5070 Ti,
+Automatic ran General → Lite with CUDA graph assignments and full-size
+masks. The exact pixel comparison covered CPU only.
+
+The synthetic RGB image was 1281 × 769. At integer coordinates inside
+a circle of radius 280 centered at (640, 384), excluding the boundary,
+use (215, 55, floor(x / 9)). Elsewhere use (floor(x / 8), 180, floor(y / 4)).
+
 ## Real-model check
 
 Obtain these separately and keep both outside the checkout.
