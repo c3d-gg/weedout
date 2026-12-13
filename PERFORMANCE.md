@@ -1,7 +1,8 @@
 # Offline editing workflow
 
-**Pixel checks passed. Performance acceptance remains open.** Repeat the
-paired test on a quiet host and verify physical presentation. No additional
+**Pixel checks passed. Performance acceptance remains open.** The quiet
+follow-up met the warm inference target but missed three export targets.
+Repeat on the final candidate and verify physical presentation. No additional
 exceptions were applied.
 
 Windows x64, 2026-12-13. Compared the engine from `64386f1` against the historical
@@ -138,6 +139,41 @@ miss. The four small exports in µs were 758 → 1488, 812 → 284, 165 → 249
 and 174 → 303. The median within-pair change was +62.5%. Recheck both
 inference and single exports before attributing the differences to code.
 
+## Quiet follow-up on `f31bf936`
+
+On the same Windows host, rebuild `6f0e3fa` and `f31bf936` in separate empty
+release targets. In the candidate driver select `.with_model(SegmenterId::Lite)`
+before running each processing job. Use the same corpus and paired drivers
+with `MATCH_VERIFY=1` and `PRE_CPU=15`. Before each pair require ten seconds
+averaging ≤15% CPU, no sampled compiler, GPU utilization ≤20% and GPU memory
+below 6000 MiB. Run `1 1 cuda` with separate empty CUDA caches, then
+`1 4 cpu` and `2 4 cuda`, reusing the first candidate's scratch CUDA cache
+for both builds. Exclude prime time as above.
+
+All 64 outputs passed the pixel checks without fallback. All 32 same-device
+PNG comparisons were byte-identical. Pair 1 on each device failed the quiet
+criteria (outside CPU 15.34–19.90% for CPU and 25.93–28.49% for CUDA).
+Pairs 2–4 qualified on both devices with zero compiler hits and outside CPU
+of 12.89–14.76% for CPU and 6.92–12.51% for CUDA. The table uses only those
+pairs and the same two measures of change as above.
+
+| Device and case | Warm ms | Change | Export ms | Change |
+| --- | ---: | ---: | ---: | ---: |
+| CPU small | 5696.24 → 5618.14 | −1.37 / −0.44% | 0.3238 → 0.2324 | −28.23 / −1.82% |
+| CPU large | 5713.83 → 5665.85 | −0.84 / −0.13% | 38.5732 → 36.3933 | −5.65 / −5.65% |
+| CPU fine | 5623.72 → 5633.85 | +0.18 / −0.17% | 3.2340 → 4.3561 | +34.70 / +34.70% |
+| CPU translucent | 5637.93 → 5594.61 | −0.77 / −0.41% | 2.2734 → 1.6301 | −28.30 / −3.48% |
+| CUDA small | 237.67 → 243.18 | +2.32 / +2.32% | 0.1544 → 0.1706 | +10.49 / +10.46% |
+| CUDA large | 274.49 → 267.25 | −2.64 / −2.49% | 27.9912 → 28.4137 | +1.51 / +1.51% |
+| CUDA fine | 253.17 → 263.62 | +4.13 / +4.16% | 2.6087 → 3.2936 | +26.25 / +28.26% |
+| CUDA translucent | 240.38 → 240.65 | +0.11 / +0.38% | 1.1947 → 1.1876 | −0.59 / −2.18% |
+
+Both warm measures met the 5% limit in every case. Fine export missed in
+two of three pairs on each device. CUDA small export missed in all three
+despite a median gap of 16.2 µs. Time rendering and PNG encoding separately
+to investigate. These results cover only Lite with Standard edges at
+`f31bf936`. Later integration and physical presentation remain unverified.
+
 ## Desktop and regression build
 
 The release executable from `500c230` (integration `9366b33` with this test
@@ -205,5 +241,6 @@ does not test normal shutdown.
 
 After merging integration `f31bf93`, the release regression test explicitly
 selected Lite and passed again on CPU and CUDA, including edit replay and
-full-size PNG checks. The paired timings and desktop series above predate
-that model-selection change. Repeat both on the final release candidate.
+full-size PNG checks. The original paired timings and desktop series predate
+that model-selection change. The quiet follow-up selected Lite explicitly.
+Repeat both engine and desktop checks on the final release candidate.
