@@ -1,6 +1,7 @@
 <script lang="ts">
   import { replacePreview } from './preview';
   import Edges from './Edges.svelte';
+  import Backdrop from './Backdrop.svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { sourceView, startStroke, type EditState, type Tool } from './stroke';
   import { untrack } from 'svelte';
@@ -15,6 +16,7 @@
   const cutout = $derived(result ? loaded : undefined);
   let view = $state<View>();
   let split = $state(.5);
+  let backdrop = $state('');
   let width = $state(0);
   let height = $state(0);
   let ratio = $state(window.devicePixelRatio);
@@ -212,8 +214,9 @@
 </script>
 
 <svelte:window onresize={updateScale} onblur={() => cancel()} />
-<div class="grid min-w-0 grid-rows-[minmax(8rem,1fr)_auto_auto] gap-2">
+<div class="viewport grid min-w-0 grid-rows-[minmax(8rem,1fr)_auto_auto] gap-2">
   <div role="group" aria-label="Inspect photo" class="stage relative min-h-0 min-w-0 touch-none select-none overflow-hidden"
+    style:background={cutout && backdrop || undefined}
     onpointermove={move} onpointerup={stop} onpointercancel={cancel} onlostpointercapture={cancel}>
     <img class="sr-only" src={original} alt={cutout ? '' : name} onload={e => {
       view = undefined;
@@ -276,6 +279,7 @@
       <Button variant="ghost" aria-keyshortcuts="Control+Y" title="Redo (Ctrl+Y)"
         disabled={locked || !!drag || !editState.redo} onclick={() => commit('redo')}>Redo</Button>
     {/if}
+    {#if cutout}<Backdrop bind:backdrop />{/if}
     {#if error}<p role="alert" class="text-error">{error}</p>{/if}
   </div>
   {#if editState && photoId !== undefined}
@@ -284,9 +288,10 @@
 </div>
 
 <style>
-  .stage {
-    background: conic-gradient(var(--color-panel) 25%, var(--color-line) 0 50%, var(--color-panel) 0 75%, var(--color-line) 0) 0 0 / 24px 24px;
+  .viewport {
+    --checker: conic-gradient(var(--color-panel) 25%, var(--color-line) 0 50%, var(--color-panel) 0 75%, var(--color-line) 0);
   }
+  .stage { background: var(--checker) 0 0 / 24px 24px; }
   canvas:focus-visible { outline-offset: -3px; }
   .handle {
     position: absolute;
