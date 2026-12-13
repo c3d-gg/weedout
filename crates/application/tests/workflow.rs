@@ -1,7 +1,7 @@
 //! Opt-in release measurement. See PERFORMANCE.md for fixture and timing boundaries.
 use image::{ImageFormat, RgbaImage};
 use std::{env, io::Cursor, path::PathBuf, time::Instant};
-use weedout_application::{Device, Mode, Processor, Session};
+use weedout_application::{Device, Mode, Processor, SegmenterId, Session};
 
 fn path(key: &str) -> PathBuf {
     env::var_os(key).expect(key).into()
@@ -29,7 +29,10 @@ fn warm_cutouts_and_redone_erase_match_reference() {
         let photo = weedout_processing::decode(&inputs.join(name)).unwrap();
         let mut session = Session::open(photo).unwrap();
         let start = Instant::now();
-        let job = session.start_processing(mode).unwrap();
+        let job = session
+            .start_processing(mode)
+            .unwrap()
+            .with_model(SegmenterId::Lite);
         let result = job.run(&mut worker, |_| {});
         session.complete_processing(result).unwrap();
         let elapsed = start.elapsed();

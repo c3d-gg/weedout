@@ -1,5 +1,9 @@
 # Offline editing workflow
 
+**Pixel checks passed. Performance acceptance remains open.** Repeat the
+paired test on a quiet host and verify physical presentation. No additional
+exceptions were applied.
+
 Windows x64, 2026-12-13. Compared the engine from `64386f1` against the historical
 GPUI engine at `6f0e3fa`. Ryzen 7 5700X, RTX 5070 Ti, driver 621.47,
 Rust 1.100.1 MSVC, ONNX Runtime 1.26.0. This checks Lite with Standard edges
@@ -125,6 +129,15 @@ between median process p50s in case order were +0.23%, −5.53%, +3.09%,
 One CPU and three CUDA control processes qualified as quiet. No aggregate
 control exceeded +5%. This does not clear the single-export misses.
 
+Four additional CUDA pairs (`6 9 cuda`, same drivers) passed all 32 pixel
+checks. Outside load was 27–42%, with no quiet pairs. Warm changes between
+medians in case order were +0.1%, −1.9%, +3.2% and +7.4%. Translucent
+missed in three pairs (279.49 → 300.09 ms). Export changes were −37.1%,
++1.9%, −14.1% and −23.9%. The small median hides a persistent paired
+miss. The four small exports in µs were 758 → 1488, 812 → 284, 165 → 249
+and 174 → 303. The median within-pair change was +62.5%. Recheck both
+inference and single exports before attributing the differences to code.
+
 ## Desktop and regression build
 
 The release executable from `500c230` (integration `9366b33` with this test
@@ -136,3 +149,61 @@ reference and failed the RGBA check as expected. On this revision the
 standalone CPU warm times were 6097, 6129, 5605 and 5836 ms. They show how
 much the absolute timings varied. Without a matched reference they do not
 establish a change in relative performance.
+
+Three fresh processes at display scale 1 reported CUDA and produced the
+same decoded RGBA SHA-256 after redo and Save PNG,
+`4740be6124c3e37269e0fa5b9aae70274397e0c1eaba0362cc587c64427035bc`.
+All pixels passed the independent disk check. Cutout includes the first
+session setup through the visible status. Save includes the dialog and disk.
+Memory figures are MiB, with up to six WebView children per run.
+
+| Run | Home ms | Cutout ms | Save ms | Idle total / private | Peak total | Dedicated GPU idle / peak | Compiler samples |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 1826 | 9264 | 1363 | 354.5 / 83.4 | 1831.8 | 54.4 / 7074.5 | 430 |
+| 2 | 498 | 7659 | 1369 | 354.0 / 83.9 | 1816.3 | 53.2 / 7083.4 | 0 |
+| 3 | 483 | 8317 | 1890 | 356.5 / 86.3 | 1795.6 | 53.2 / 3887.3 | 319 |
+
+Host CPU averaged 36%, 12% and 42%. The first launch outlier coincided
+with compilation. Dedicated GPU usage is sampled residency, so retain the
+observed low third peak without inferring a smaller allocation. Against
+the historical GPUI idle medians of 69.13 total and 18.18 private, the
+differences are +285.37 and +65.72 MiB. The summed working set exceeds
+the <200 MiB allowance. These are unpaired observations. The 498 ms
+median Home time is absolute and cannot assess the <500 ms **added** time
+target. Keep the earlier matched launch result and only the existing
+[first-release Windows exceptions](RELEASE.md#windows-idle-memory).
+
+Each run transferred seven 1536 × 1152 PNG previews totaling 520,303 bytes,
+including 51,475 for import and 78,042 for the first cutout. Across the 21
+responses, reading the response body took 0.5 ms median (0.3–1.2), blob URL
+creation through image load 1.4 ms (0.8–10.7). These timings exclude native
+command execution. No full-size pixel buffer crossed that preview path.
+
+| Gesture | Event to callback p50 / p95 ms | Max ms | Frame intervals | Above 16.71 ms | At least 25 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Pan | 14.3 / 14.8 | 23.2 | 1795 | 350 | 13 |
+| Wheel zoom | 32.5 / 32.9 | 42.1 | 1801 | 403 | 5 |
+| Divider | 14.4 / 14.7 | 16.9 | 1803 | 385 | 0 |
+| Erase | 10.2 / 11.0 | 16.6 | 1802 | 369 | 0 |
+
+Use medians of per-run percentiles, worst event delay and pooled counts.
+Measure pointermove or wheel event timestamp to next animation callback.
+Frame callback intervals had median 16.7 and p95 16.8 ms throughout.
+Rounding near 16.7 ms affects the first threshold. Wheel events arrived
+about 30 times per second even on the compiler-free run, with about two
+frames of callback delay. The automated wheel cadence and callbacks cannot
+establish physical input-to-display latency. Verify 60 Hz with real input
+and presentation timestamps before claiming that target.
+
+Only completed ten-second passes on the stated build count. An earlier
+WebView closed during idle on the pre-brush build for unknown reasons.
+The first brush attempt on this build targeted the old canvas center after
+the controls reduced its height from 475 to 435 pixels. Re-reading bounds
+after Fit corrected the driver. A short validation and all three full runs
+then matched the same digest. The harness stops the app after save and
+does not test normal shutdown.
+
+After merging integration `f31bf93`, the release regression test explicitly
+selected Lite and passed again on CPU and CUDA, including edit replay and
+full-size PNG checks. The paired timings and desktop series above predate
+that model-selection change. Repeat both on the final release candidate.
