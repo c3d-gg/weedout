@@ -191,6 +191,24 @@ try {
   assert.ok(await viewport.evaluate(el => el.clientHeight >= 60 && document.documentElement.scrollWidth <= innerWidth));
   await viewport.press('=');
   await page.getByText('125%').waitFor();
+  await page.keyboard.press('Escape');
+  const resume = page.getByRole('button', { name: /Resume edit/ });
+  await resume.waitFor();
+  await resume.evaluate(el => {
+    const clipboardData = new DataTransfer();
+    clipboardData.items.add(new File([], 'empty.png', { type: 'image/png' }));
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true }));
+  });
+  await page.getByRole('alert').filter({ hasText: /empty file/i }).waitFor();
+  assert.deepEqual(await page.evaluate(() => window.commands), ['open_photo']);
+  assert.ok(await resume.evaluate(el => el === document.activeElement));
+  const pendingPicker = page.waitForEvent('filechooser');
+  await page.keyboard.press('Control+o');
+  const picker = await pendingPicker;
+  await page.keyboard.press('Enter');
+  await page.getByText('125%').waitFor();
+  await picker.setFiles({ name: 'late.png', mimeType: 'image/png', buffer: Buffer.from(png) });
+  assert.deepEqual(await page.evaluate(() => window.commands), ['open_photo']);
   await viewport.press('ArrowRight');
   assert.ok(await viewport.evaluate(el => el.matches(':focus-visible')));
   await viewport.hover();
