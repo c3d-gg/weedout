@@ -92,6 +92,7 @@ crates/application/tests/library.rs
 crates/application/tests/processing.rs
 crates/application/tests/refine.rs
 crates/application/tests/session.rs
+crates/application/tests/workflow.rs
 crates/editing/Cargo.toml
 crates/editing/README.md
 crates/editing/src/edges.rs
@@ -131,6 +132,7 @@ packages/viewport/tests/fixtures/photo.ts
 packages/viewport/tsconfig.json
 pnpm-lock.yaml
 pnpm-workspace.yaml
+PERFORMANCE.md
 README.md
 RELEASE.md
 scripts/boundaries.mjs

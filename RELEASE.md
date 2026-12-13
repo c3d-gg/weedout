@@ -50,6 +50,9 @@ Third-party adaptations retain their own [notices](THIRD_PARTY.md).
 
 ## Windows idle memory
 
+See the [editing workflow measurements](PERFORMANCE.md) for the tested
+revision, offline reproduction steps and remaining performance checks.
+
 For the first release only, the maintainer accepted an exception on Windows
 to the target of less than 200 MiB of additional idle memory. At 30 seconds
 after readiness, Home measured +299.67 MiB in summed process-tree working
