@@ -230,12 +230,16 @@
   }
 
   async function open(files: FileList | null) {
-    if (busy || !files?.length) return;
+    if (!canImport() || !files?.length) return;
     if (files.length !== 1) {
       error = 'Choose one photo at a time.';
       return;
     }
     const file = files[0];
+    if (file.size === 0) {
+      error = 'Empty file. Choose a JPEG, PNG or WebP photo.';
+      return;
+    }
     if (file.size > 64 * 1024 * 1024) {
       error = 'Choose a photo up to 64 MiB.';
       return;
