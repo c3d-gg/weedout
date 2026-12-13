@@ -138,5 +138,10 @@ await launch(5, async (page, button) => {
   await page.getByText('Library changed.', {exact: true}).waitFor();
   await page.keyboard.press('Escape');
   await button('sun.png').waitFor();
+  await button('moon.png').click();
+  await button('Mask').click();
+  await maskCenter(page, 128);
+  await button('Photo').click();
+  assert.ok(await button('Undo').isDisabled());
 });
 assert.equal(await readFile(other, 'utf8'), 'untouched');
