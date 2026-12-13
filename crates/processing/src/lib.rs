@@ -5,6 +5,8 @@ use rayon::prelude::*;
 use sha2::{Digest, Sha256};
 use std::{io::Read, path::Path};
 
+mod alpha;
+pub use alpha::alpha_matte;
 mod matte;
 pub use matte::Matte;
 

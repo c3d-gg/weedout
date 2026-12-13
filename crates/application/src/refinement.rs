@@ -9,6 +9,7 @@ pub enum Edge {
     Standard,
     Clean,
     Matte,
+    AlphaMatting,
 }
 
 pub struct Matting {
@@ -21,8 +22,8 @@ pub struct Matting {
 }
 
 type Report = (&'static str, Device);
-const INSTALL: &str = "Check ViTMatte in Models and the ONNX runtime, or use Cleanup.";
-const FAILED: &str = "ViTMatte failed. Retry or use Cleanup.";
+const INSTALL: &str = "Check ViTMatte in Models and the ONNX runtime, or use Decontaminate.";
+const FAILED: &str = "ViTMatte failed. Retry or use Decontaminate.";
 
 impl Matting {
     pub fn new(path: PathBuf, _dir: PathBuf) -> Self {
@@ -171,18 +172,27 @@ impl Refinement {
         mut report: impl FnMut(Report),
     ) -> Refined {
         let doc = (|| {
-            let alpha = if self.edge == Edge::Matte {
-                Some(
-                    worker
-                        .predict(&self.photo, self.doc.segmentation(), mode, &mut report)?
-                        .into_raw(),
-                )
-            } else {
-                None
-            };
-            let clean = self.edge != Edge::Standard;
-            self.doc.refine(clean, alpha).ok_or(FAILED)?;
-            if clean {
+            match self.edge {
+                Edge::AlphaMatting => {
+                    report(("Alpha Matting", Device::Cpu));
+                    let mask =
+                        weedout_processing::alpha_matte(&self.photo, self.doc.segmentation())?;
+                    self.doc
+                        .refine_alpha(mask.into_raw())
+                        .ok_or("Alpha Matting failed. Try Decontaminate.")?;
+                }
+                Edge::Matte => {
+                    let mask =
+                        worker.predict(&self.photo, self.doc.segmentation(), mode, &mut report)?;
+                    self.doc.refine(true, Some(mask.into_raw())).ok_or(FAILED)?;
+                }
+                Edge::Standard | Edge::Clean => {
+                    self.doc
+                        .refine(self.edge == Edge::Clean, None)
+                        .ok_or("Could not adjust edges.")?;
+                }
+            }
+            if self.edge != Edge::Standard {
                 report(("Cleanup", Device::Cpu));
                 self.doc.foreground(&self.photo);
             }

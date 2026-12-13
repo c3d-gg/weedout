@@ -159,7 +159,7 @@ try {
           if (bytes.commit) window.settings = bytes.values;
           return window.preview;
         }
-        if (command === 'refine_photo') throw 'Check ViTMatte in Models or use Cleanup.';
+        if (command === 'refine_photo') throw 'Check ViTMatte in Models or use Decontaminate.';
         if (command === 'export_photo') {
           window.lastExport = bytes;
           if (window.delay) await new Promise(resolve => window.resumeExport = resolve);
@@ -244,7 +244,7 @@ try {
   async function checkPending() {
     assert.ok(await erase.isDisabled());
     assert.ok(await page.getByLabel('Feather').isDisabled());
-    assert.ok(await page.getByRole('button', { name: 'Cleanup' }).isDisabled());
+    assert.ok(await page.getByRole('button', { name: 'Decontaminate' }).isDisabled());
     await viewport.click();
     await page.keyboard.press('Control+z');
     await page.keyboard.press('Control+y');
