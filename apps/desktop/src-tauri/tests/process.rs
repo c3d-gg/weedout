@@ -54,6 +54,29 @@ fn a_queued_request_cannot_start_on_a_replacement_photo() {
 }
 
 #[test]
+fn reset_returns_the_automatic_preview_and_undo_restores_full_resolution() {
+    let mut w = Workspace::default();
+    w.open(7, &photo(3072)).unwrap();
+    let mut worker = Processor::with_loader(|| Ok(Half));
+    let done = w.start(7, Mode::Cpu).unwrap().run(&mut worker, |_| {});
+    let automatic = w.finish(done).unwrap().encode().unwrap();
+    assert!(!w.edit_state(7).unwrap().reset);
+    w.adjust(7, [20, -2, 3], true).unwrap();
+    w.edit(7, "erase", [6, 100], &[[2040.5, 8.5]]).unwrap();
+    let corrected = w.active().unwrap().mask().unwrap().clone();
+    assert_eq!(corrected[(2040, 8)][0], 0);
+    assert!(w.edit_state(7).unwrap().reset);
+    assert!(w.edit(6, "reset", [0, 100], &[]).is_err());
+    let reset = w.edit(7, "reset", [0, 100], &[]).unwrap().encode().unwrap();
+    assert_eq!(reset, automatic);
+    assert_eq!(w.edit_state(7).unwrap().settings, [0; 3]);
+    assert!(!w.edit_state(7).unwrap().reset);
+    w.edit(7, "undo", [0, 100], &[]).unwrap();
+    assert_eq!(w.edit_state(7).unwrap().settings, [20, -2, 3]);
+    assert_eq!(w.active().unwrap().mask().unwrap(), &corrected);
+}
+
+#[test]
 fn one_batch_is_one_full_resolution_edit() {
     let mut workspace = Workspace::default();
     workspace.open(7, &photo(3072)).unwrap();

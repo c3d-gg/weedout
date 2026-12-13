@@ -89,7 +89,7 @@ try {
               edge = args.edge;
               return window.png;
             }
-            case 'edit_state': return { width: 300, height: 150, undo: edited, redo: !edited, settings: [0, 0, 0], edge };
+            case 'edit_state': return { width: 300, height: 150, undo: edited, redo: !edited, reset: edited, settings: [0, 0, 0], edge };
             case 'export_photo': return 'PNG saved.';
             case 'library_location': return folder;
             case 'pick_library_folder':
@@ -226,6 +226,8 @@ try {
     await press('Decontaminate');
     await page.getByText('Cleanup · CPU', { exact: true }).waitFor();
     assert.equal(await button('Decontaminate').getAttribute('aria-pressed'), 'true');
+    // The new preview can still be loading after the mode changes.
+    await button('ViTMatte').and(page.locator(':enabled')).waitFor();
     await press('ViTMatte');
     const attempt = page.getByText(/Trying CUDA/);
     await attempt.waitFor();
@@ -234,6 +236,7 @@ try {
     assert.equal(await attempt.count(), 0);
     await fits();
     assert.ok(await page.locator('canvas').evaluate(el => el.clientHeight >= 96));
+    await button('Undo').and(page.locator(':enabled')).waitFor();
     await page.keyboard.press('Control+z');
     await button('Redo').and(page.locator(':enabled')).waitFor();
     await page.keyboard.press('Control+y');
