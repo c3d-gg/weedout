@@ -53,3 +53,17 @@ fn render_uses_cleaned_colors_and_the_current_matte() {
         }
     }
 }
+
+#[test]
+fn render_rejects_mismatched_cached_foreground() {
+    let photo = RgbImage::new(3, 2);
+    for (width, height) in [(1, 1), (2, 3)] {
+        let mut doc = Document::from_alpha(3, 2, vec![255; 6]).unwrap();
+        doc.default_cleanup(weedout_editing::Cleanup::prepare(
+            &RgbImage::new(width, height),
+            &image::GrayImage::new(width, height),
+            None,
+        ));
+        assert!(doc.render(&photo).is_none());
+    }
+}

@@ -194,6 +194,9 @@ impl Document {
             return None;
         }
         let foreground = self.foreground(foreground);
+        if foreground.dimensions() != mask.dimensions() {
+            return None;
+        }
         // ImageBuffer can contain extra bytes beyond the last pixel.
         let pixels = mask.pixels().len();
         let mut output = Vec::new();
