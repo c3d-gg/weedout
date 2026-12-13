@@ -177,8 +177,8 @@ A reopened project without model information shows **Model unknown**.
 Changing models, Run again and Retry ask before replacing corrections or an
 edge treatment. Cancel keeps the selection and history. Undo restores the old
 result, including its corrections. A failed switch leaves the displayed cutout
-available for editing and export. Open Models to install missing weights, then
-retry. Export waits for the selected run and its preview.
+available for editing and export. Open Models from the editor to inspect the
+failed model, install or repair it, then retry. Export waits for the selected run and its preview.
 
 On Windows, run `node tests/models.mjs --offline-switch` from the desktop
 directory with an embedded build, WEEDOUT_WEIGHTS pointing to Lite and
@@ -203,7 +203,10 @@ suggest Lite (224,005,088 bytes). These are advisory thresholds. Eligibility
 doesn't establish CUDA execution. Check the device reported during processing.
 
 **Rescan** checks local files offline. **Repair** replaces damaged weights
-only after verification. Close Models at any time and reopen to see progress.
+only after verification. Reopen Models to see progress or a transfer failure.
+Rescan clears the previous transfer error and checks the current installation.
+If the catalog fails to load at startup, preload is skipped and the saved
+choice is preserved for validation when the catalog becomes available.
 NVIDIA setup is optional and requires accepting both agreements.
 Review the model source, usage notices and SHA-256, then
 choose **Download** to fetch that file from the displayed rembg release.
@@ -218,7 +221,13 @@ after changing environment variables. Weedout never searches other installs.
 
 After building the embedded app, run
 `pnpm --filter @weedout/desktop exec node tests/models.mjs` for a fresh
-offline status check. With `WEEDOUT_GENERAL` pointing at the pinned ONNX
+offline status check and failed repair. The test sends Ctrl+M to the isolated
+WebView before any click. It waits for the first render because WebView2
+occasionally reported focus but delivered no keydown immediately after the
+Models button appeared. This checks WebView input. Physical keyboard routing
+through Windows still needs a manual check.
+
+With `WEEDOUT_GENERAL` pointing at the pinned ONNX
 and `ORT_DYLIB_PATH` set, append `--offline-general` to run CPU inference
 with an isolated copy of General as the only model. Use `WEEDOUT_PORTRAIT` and
 `--offline-portrait` for the corresponding Portrait-only check. Append `--download` to exercise cancellation, retry,
