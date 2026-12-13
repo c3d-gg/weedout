@@ -129,6 +129,9 @@ async fn process_photo(
                 preview.encode().map(Response::new)
             }
             Err(ProcessingError::Obsolete) => Ok(Response::new(Vec::<u8>::new())),
+            Err(ProcessingError::ModelUnavailable) if model == SegmenterId::Portrait => Err(
+                "Open Models to install or repair BiRefNet Portrait. Check ONNX Runtime 1.26 or set ORT_DYLIB_PATH, then restart."
+            ),
             Err(ProcessingError::ModelUnavailable) if model == SegmenterId::General => Err(
                 "Open Models to install BiRefNet General. Check ONNX Runtime 1.26 or set ORT_DYLIB_PATH, then restart."
             ),
@@ -281,6 +284,7 @@ fn main() {
             app.manage(Arc::new(Mutex::new(Processor::catalog(
                 models.lite.clone(),
                 models.general.clone(),
+                models.portrait.clone(),
                 dir.clone(),
             ))));
             app.manage(Arc::new(Mutex::new(weedout_application::Matting::new(

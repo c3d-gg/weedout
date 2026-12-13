@@ -172,7 +172,8 @@ preview URL and Rust session. The illustrated comparison is an example.
 Before launch, set `ORT_DYLIB_PATH` to the absolute path of a trusted
 [ONNX Runtime 1.26 CPU library](../../crates/processing/README.md).
 Open **Models** with Ctrl+M from Home or the editor. Browse installed and
-available segmenters or optional ViTMatte refinement. **Use for new photos**
+available segmenters or optional ViTMatte refinement. Choose Portrait
+(972,666,916 bytes) for people and headshots. **Use for new photos**
 sets the default for future opens and startup preload. Browsing, downloading
 and changing this default leave the current photo and its edits alone.
 
@@ -201,7 +202,8 @@ After building the embedded app, run
 `pnpm --filter @weedout/desktop exec node tests/models.mjs` for a fresh
 offline status check. With `WEEDOUT_GENERAL` pointing at the pinned ONNX
 and `ORT_DYLIB_PATH` set, append `--offline-general` to run CPU inference
-with an isolated copy of General as the only model. Append `--download` to exercise cancellation, retry,
+with an isolated copy of General as the only model. Use `WEEDOUT_PORTRAIT` and
+`--offline-portrait` for the corresponding Portrait-only check. Append `--download` to exercise cancellation, retry,
 verification and CPU inference after restart with WebView DNS blocked and
 an unreachable HTTPS proxy. The test removes its temporary model directory.
 

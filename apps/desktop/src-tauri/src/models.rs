@@ -7,6 +7,7 @@ pub struct Models {
     pub matte: PathBuf,
     pub lite: PathBuf,
     pub general: PathBuf,
+    pub portrait: PathBuf,
     external: bool,
     cancel: Mutex<Option<mpsc::Sender<()>>>,
 }
@@ -17,6 +18,7 @@ impl Models {
             Asset::Matte => &self.matte,
             Asset::Segmenter(SegmenterId::Lite) => &self.lite,
             Asset::Segmenter(SegmenterId::General) => &self.general,
+            Asset::Segmenter(SegmenterId::Portrait) => &self.portrait,
         }
     }
 
@@ -33,6 +35,7 @@ impl Models {
         Ok(Self {
             matte: dir.join("vitmatte.onnx"),
             external: selected.is_some(),
+            portrait: dir.join(SegmenterId::Portrait.filename()),
             general: dir.join(SegmenterId::General.filename()),
             lite: selected
                 .map(PathBuf::from)

@@ -8,14 +8,20 @@ import { chromium } from 'playwright-core';
 
 const online = process.argv.includes('--download');
 const general = process.argv.includes('--offline-general');
-assert.ok(!(general && online));
+const portrait = process.argv.includes('--offline-portrait');
+assert.ok([general, portrait, online].filter(Boolean).length <= 1);
+const selected = portrait ? 'portrait' : 'general';
 const root = await mkdtemp(resolve(tmpdir(), 'weedout-model-'));
 async function launch(offline) {
   const profile = resolve(root, offline ? 'offline' : 'fresh');
   const env = { ...process.env, WEEDOUT_WINDOW_DIR: resolve(root, 'window'), WEEDOUT_LIBRARY_DIR: resolve(root, 'library'), WEEDOUT_MODEL_DIR: root, WEEDOUT_CUDA_DIR: resolve(root, 'cuda'), WEBVIEW2_USER_DATA_FOLDER: profile,
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=0 --disable-background-networking --host-resolver-rules="MAP * ~NOTFOUND"' };
   delete env.WEEDOUT_WEIGHTS;
-  if (offline || !online) env.HTTPS_PROXY = env.https_proxy = 'http://127.0.0.1:1';
+  if (offline || !online) {
+    env.HTTPS_PROXY = env.https_proxy = 'http://127.0.0.1:1';
+    delete env.NO_PROXY;
+    delete env.no_proxy;
+  }
   const app = spawn(resolve(process.env.CARGO_TARGET_DIR || '../../target', 'debug/weedout.exe'), [], { env });
   let browser;
   try {
@@ -31,27 +37,48 @@ async function launch(offline) {
     const page = context.pages()[0] ?? await context.waitForEvent('page');
     page.setDefaultTimeout(8000);
     const button = name => page.getByRole('button', { name, exact: true });
-    await button('Models').click();
+    await button('Models').waitFor();
+    // Send input only to this launch's WebView, before any mouse interaction.
+    // Visibility of a DOM node can precede WebView2's first presented frame.
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const focused = await page.evaluate(() => document.hasFocus());
+    await page.keyboard.press('Control+m');
+    await page.getByRole('dialog', { name: 'Models' }).waitFor().catch(error => {
+      console.error('Document focused before Ctrl+M:', focused);
+      throw error;
+    });
+    console.log('Startup Ctrl+M passed', focused);
     await page.getByText(/Recommended · BiRefNet/).waitFor();
     await page.getByText(/github.com\/danielgatis\/rembg/).waitFor();
     await page.getByText(/224,005,088 bytes/).waitFor();
-    if (offline && general) {
+    if (offline && (general || portrait)) {
       await page.getByText('Not installed').waitFor();
-      await page.getByLabel('Model', { exact: true }).selectOption('general');
+      await page.getByLabel('Model', { exact: true }).selectOption(selected);
       await button('Use for new photos').click();
     }
     if (!offline) {
       await page.getByText('Not installed').waitFor();
       if (!online) {
-        await page.getByLabel('Model', { exact: true }).selectOption('general');
+        await page.getByLabel('Model', { exact: true }).selectOption(selected);
         await page.getByText(/972,666,916 bytes/).waitFor();
-        await page.getByText(/58f621f00f5d756097615970a88a791584600dcf7c45b18a0a6267535a1ebd3c/).waitFor();
+        if (portrait) {
+          await page.getByText(/People and headshots/).waitFor();
+          await page.getByText(/license coverage for the Portrait export/).waitFor();
+          await page.getByRole('link', { name: 'rembg release' }).waitFor();
+          assert.equal(await page.getByText(/DIS5K/).count(), 0);
+          await page.getByText(/BiRefNet-portrait-epoch_150.onnx/).waitFor();
+          await page.getByText(/1ba1c8ff5a7bbfadc8d8d13fb11d7be793f91f23d9d466549e37a854f6668f99/).waitFor();
+        } else {
+          await page.getByText(/58f621f00f5d756097615970a88a791584600dcf7c45b18a0a6267535a1ebd3c/).waitFor();
+        }
         await page.getByText('Not installed').waitFor();
-        const damaged = resolve(root, 'birefnet-general.onnx');
+        const damaged = resolve(root, 'birefnet-' + selected + '.onnx');
         await writeFile(damaged, 'bad');
         await button('Rescan').click();
         await page.getByText('Invalid size or SHA-256').waitFor();
-        await button('Repair').waitFor();
+        await button('Repair').click();
+        await page.getByText('Download interrupted. Check your connection and retry.').waitFor();
+        await button('Retry').waitFor();
         assert.equal(await readFile(damaged, 'utf8'), 'bad');
         await rm(damaged);
         await button('Rescan').click();
@@ -85,9 +112,19 @@ async function launch(offline) {
       return [...new Uint8Array(await blob.arrayBuffer())];
     });
     await (await chooser).setFiles({ name: 'shape.png', mimeType: 'image/png', buffer: Buffer.from(bytes) });
+    if (portrait) await page.getByText('Next · BiRefNet Portrait', { exact: true }).waitFor();
     await page.getByLabel('Processing device').selectOption('cpu');
     await button('Remove background').click();
     await page.getByText('Cutout ready').waitFor({ timeout: 180000 });
+    if (portrait) {
+      await page.getByText('Removing background · BiRefNet Portrait · CPU only').waitFor();
+      await writeFile(resolve(root, 'birefnet-portrait.onnx'), 'corrupt');
+      await button('Run again').click();
+      await page.getByRole('alert').filter({ hasText: /install or repair BiRefNet Portrait/ }).waitFor();
+      await button('Models').click();
+      await page.getByText('Invalid size or SHA-256').waitFor();
+      await button('Repair').waitFor();
+    }
     if (general) await page.getByText('Removing background · BiRefNet General · CPU only').waitFor();
   } catch (error) {
     console.error(await browser?.contexts()[0]?.pages()[0]?.locator('body').innerText());
@@ -100,7 +137,8 @@ async function launch(offline) {
 try {
   await launch(false);
   if (general) await copyFile(process.env.WEEDOUT_GENERAL, resolve(root, 'birefnet-general.onnx'));
-  if (online || general) await launch(true);
+  if (portrait) await copyFile(process.env.WEEDOUT_PORTRAIT, resolve(root, 'birefnet-portrait.onnx'));
+  if (online || general || portrait) await launch(true);
 } finally {
   await rm(root, { recursive: true, force: true, maxRetries: 10 });
 }

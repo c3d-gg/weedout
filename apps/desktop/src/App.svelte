@@ -5,6 +5,7 @@
   import { onMount, tick } from 'svelte';
   import { Button } from '@weedout/ui';
   import { PhotoViewport } from '../index';
+  import type { Entry as ModelEntry } from './Models.svelte';
   import Header from './Header.svelte';
   import Export from './Export.svelte';
   import Storage from './Storage.svelte';
@@ -18,19 +19,26 @@
   let device = $state(localStorage.getItem('processing.device') === 'cpu' ? 'cpu' : 'auto');
   let preloadStatus = $state('');
   $effect(() => localStorage.setItem('processing.device', device));
-  async function validateDefault() {
-    const stored = model;
-    if (stored === 'lite') return;
-    const catalog = await invoke<{ id: string; refinement: boolean }[]>('model_catalog').catch(() => undefined);
-    if (catalog && model === stored && !catalog.some(item => !item.refinement && item.id === stored)) {
-      model = 'lite';
+  let catalog = $state<ModelEntry[]>([]);
+  async function loadCatalog() {
+    const entries = await invoke<ModelEntry[]>('model_catalog');
+    if (!entries.some(item => !item.refinement)) throw new Error('Missing segmenters');
+    catalog = entries;
+    if (!entries.some(item => !item.refinement && item.id === model)) {
+      model = entries.find(item => !item.refinement && item.id === 'lite')?.id
+        ?? entries.find(item => !item.refinement)!.id;
     }
+    return entries;
   }
-  const validated = validateDefault();
+  const validated = loadCatalog().catch(() => undefined);
 
   onMount(async () => {
     await validated;
     if (localStorage.getItem('processing.preload') !== 'true') return;
+    if (!catalog.length) {
+      preloadStatus = 'Catalog unavailable. Preload skipped. Retry in Models.';
+      return;
+    }
     preloadStatus = 'Preloading model…';
     invoke<string>('preload_model', { model, cpu: device === 'cpu' })
       .then(label => preloadStatus = 'Preloaded · ' + label)
@@ -304,7 +312,7 @@
       ++check;
       status = saved ? ['checking', 'Checking save…'] : ['empty', ''];
       if (photo?.result) URL.revokeObjectURL(photo.result);
-      photo = { id, model, url: replacePreview(photo?.url, png), name: file.name,
+      photo = { id, model: catalog.length ? model : 'lite', url: replacePreview(photo?.url, png), name: file.name,
         saved, editing: false, running: false };
       previewFailed = loadingPreview = false;
       void checkSave();
@@ -343,7 +351,7 @@
   {:else}<span class="shrink-0 text-muted">Private · in memory only</span>{/if}
 {/snippet}
 
-<Header bind:model {device} {home} disabled={exporting || adjusting || !!photo?.editing} goHome={() => navigate(true)} />
+<Header {loadCatalog} bind:model {device} {home} disabled={exporting || adjusting || !!photo?.editing} goHome={() => navigate(true)} />
 {#if closeBlocked && !busy}
   <p role="alert" class="text-center">Weedout stayed open while opening a photo. Try closing again.</p>
 {/if}
@@ -406,7 +414,7 @@
               <Button disabled={loadingPreview} onclick={() => photo && loadResult(photo.id)}>Retry preview</Button>
             </div>
           {:else}
-            <Processing model={photo.model} bind:cpu={device} photoId={photo.id} bind:result={photo.result} bind:running={photo.running} disabled={photo.editing || exporting || adjusting} />
+            <Processing model={photo.model} modelLabel={catalog.find(item => item.id === photo?.model)?.label ?? photo.model} bind:cpu={device} photoId={photo.id} bind:result={photo.result} bind:running={photo.running} disabled={photo.editing || exporting || adjusting} />
           {/if}
           {#if photo.result}
             <fieldset disabled={photo.running || photo.editing || adjusting || photo.displayed !== photo.result} class="min-w-0">

@@ -12,19 +12,35 @@
 <script lang="ts">
   import { Button } from '@weedout/ui';
   import { Channel, invoke } from '@tauri-apps/api/core';
-  import { tick } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import Reference from './Reference.svelte';
   let reviewing = $state(false);
   let setupButton = $state<HTMLButtonElement>();
   let cancelButton = $state<HTMLButtonElement>();
-  function checkSupport(_node: HTMLElement) {
+  onMount(checkSupport);
+
+  export function rescan() {
+    if (busy) return;
+    error = '';
+    checkSupport();
+  }
+
+  function checkSupport() {
     reviewing = false;
-    if (busy || action === 'Installed') return;
+    if (busy) return;
     const id = ++request;
     action = 'Checking';
     invoke<[string, number]>('nvidia_status')
-      .then(status => { if (id === request) [action, total] = status; })
-      .catch(() => { if (id === request) action = 'Unavailable'; });
+      .then(status => {
+        if (id !== request) return;
+        [action, total] = status;
+        if (action === 'Verify' || action === 'Unavailable') error = '';
+      })
+      .catch(() => {
+        if (id !== request) return;
+        action = 'Unknown';
+        error = 'Could not check NVIDIA support. Try again.';
+      });
   }
 
   async function review(show: boolean) {
@@ -55,6 +71,7 @@
   }
 
   async function cancelDownload() {
+    setupButton?.focus();
     cancelling = true;
     try {
       await invoke('cancel_nvidia');
@@ -67,8 +84,9 @@
 
 <section aria-label="Optional acceleration" class="grid gap-2">
   <h3 class="font-semibold">Optional NVIDIA acceleration</h3>
-  <div use:checkSupport role="status" class="grid gap-2 border-t border-line pt-3">
+  <div role="status" class="grid gap-2 border-t border-line pt-3">
     {#if action === 'Checking'}Checking NVIDIA support…
+    {:else if action === 'Unknown'}NVIDIA status unknown.
     {:else if action === 'Unavailable'}Optional CUDA setup requires a supported NVIDIA GPU and driver on Windows x64.
     {:else if action === 'Installed'}Verified. Restart Weedout with Automatic selected to try CUDA.
     {:else if action === 'Verify'}NVIDIA libraries verified. Use Automatic to try CUDA.

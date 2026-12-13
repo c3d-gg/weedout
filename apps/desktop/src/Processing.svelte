@@ -3,8 +3,8 @@
   import { Button } from '@weedout/ui';
   import { Channel, invoke } from '@tauri-apps/api/core';
 
-  let { model, cpu = $bindable(), photoId, result = $bindable(), running = $bindable(false), disabled = false }:
-    { model: string; cpu: string; photoId: number; result?: string; running?: boolean; disabled?: boolean } = $props();
+  let { model, modelLabel, cpu = $bindable(), photoId, result = $bindable(), running = $bindable(false), disabled = false }:
+    { model: string; modelLabel: string; cpu: string; photoId: number; result?: string; running?: boolean; disabled?: boolean } = $props();
   let stages = $state<string[]>([]);
   let error = $state('');
 
@@ -40,7 +40,7 @@
       <option value="auto">Automatic</option>
       <option value="cpu">CPU only</option>
     </select>
-    <span class="text-xs text-muted">Next · {model === 'general' ? 'General' : 'Lite'}</span>
+    <span class="text-xs text-muted">Next · {modelLabel}</span>
     <Button aria-disabled={running || disabled} aria-busy={running} onclick={process}>
       {running ? 'Processing…' : error ? 'Retry' : result ? 'Run again' : 'Remove background'}
     </Button>

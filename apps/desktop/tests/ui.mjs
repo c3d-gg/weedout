@@ -126,8 +126,9 @@ try {
   await page.getByRole('dialog').waitFor({ state: 'hidden' });
   await page.keyboard.press('Control+m');
   await page.getByText(/500 of 2000 MB/).waitFor();
-  await page.getByRole('button', { name: 'Cancel download' }).click();
+  await page.getByRole('button', { name: 'Cancel download' }).press('Enter');
   await page.getByText('NVIDIA setup cancelled.').waitFor();
+  assert.ok(await page.getByRole('button', { name: 'Retry NVIDIA setup' }).evaluate(el => el === document.activeElement));
   await page.getByRole('button', { name: 'Retry NVIDIA setup' }).click();
   await accept.waitFor();
   assert.equal(await page.evaluate(() => window.downloads), 2);

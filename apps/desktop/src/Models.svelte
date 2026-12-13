@@ -1,3 +1,13 @@
+<script module lang="ts">
+  import type references from './references.json';
+
+  export type Entry = {
+    id: string; label: string; purpose: string; refinement: boolean;
+    notice: string; references: (keyof typeof references)[];
+  };
+  export type LoadCatalog = () => Promise<Entry[]>;
+</script>
+
 <script lang="ts">
   import { tick, untrack } from 'svelte';
   import { Channel, invoke } from '@tauri-apps/api/core';
@@ -5,29 +15,24 @@
   import Acceleration from './Acceleration.svelte';
   import Reference from './Reference.svelte';
 
-  import type references from './references.json';
-
-  type Entry = {
-    id: string; label: string; purpose: string; refinement: boolean;
-    notice: string; references: (keyof typeof references)[];
-  };
   type Info = [source: string, bytes: number, status: string, external: boolean, digest: string];
   type Advice = [id: string, threads: number, memory: number | null, eligible: boolean];
-  let { model = $bindable(), device }: { model: string; device: string } = $props();
+  let { model = $bindable(), device, loadCatalog }: { loadCatalog: LoadCatalog; model: string; device: string } = $props();
   let selector = $state<HTMLSelectElement>();
+  let cancel = $state<HTMLButtonElement>();
   let action = $state<HTMLButtonElement>();
   let entries = $state<Entry[]>([]);
   let selected = $state('');
   let entry = $derived(entries.find(item => item.id === selected));
   let info = $state<Record<string, Info | undefined>>({});
-  let advice = $state<Advice>();
+  let advice = $state<Advice | null>();
   let probe = 0;
-  let rescan = $state(0);
+  let acceleration = $state<ReturnType<typeof Acceleration>>();
   let scanning = $state(false);
   let running = $state(false);
   let received = $state(0);
   let error = $state('');
-  let failed = $state('');
+  let failure = $state<{ id: string; message: string }>();
   const label = (id: string) => entries.find(item => item.id === id)?.label ?? id;
   const verified = (id: string) => info[id]?.[2].startsWith('Verified');
   const groups = ['Installed', 'Available', 'Optional refinement'];
@@ -38,23 +43,31 @@
     advice = undefined;
     void invoke<Advice>('model_recommendation', { cpu: device === 'cpu' })
       .then(value => { if (probe === request) advice = value; })
-      .catch(() => { if (probe === request) advice = ['lite', 0, null, false]; });
+      .catch(() => { if (probe === request) advice = null; });
     if (running || scanning) return;
     scanning = true;
     error = '';
     info = {};
     try {
-      entries = await invoke<Entry[]>('model_catalog');
+      entries = await loadCatalog();
       if (!entries.some(item => item.id === selected)) selected = model;
       if (!entries.some(item => item.id === selected)) selected = entries[0]?.id ?? '';
       await Promise.all(entries.map(async ({ id }) => {
         info[id] = await invoke<Info>('model_status', { model: id }).catch(() => undefined);
       }));
     } catch {
+      entries = [];
       error = 'Could not load the catalog.';
     } finally {
       scanning = false;
     }
+  }
+
+  function recheck() {
+    selector?.focus();
+    failure = undefined;
+    acceleration?.rescan();
+    void scan();
   }
 
   async function download() {
@@ -62,21 +75,21 @@
     const id = selected;
     const details = info[id];
     if (!details || details[3] || verified(id)) return;
-    failed = error = '';
+    failure = undefined;
+    error = '';
     received = 0;
     running = true;
     const progress = new Channel<number>();
     progress.onmessage = bytes => received = bytes;
     await tick();
-    const initial = document.activeElement;
+    cancel?.focus();
     try {
       await invoke('download_model', { progress, model: id });
       details[2] = 'Verified · SHA-256';
     } catch (reason) {
-      failed = id;
-      error = typeof reason === 'string' ? reason : 'Download interrupted.';
+      failure = { id, message: typeof reason === 'string' ? reason : 'Download interrupted.' };
     } finally {
-      const restore = initial === document.activeElement;
+      const restore = cancel === document.activeElement;
       running = false;
       await tick();
       if (restore) (action ?? selector)?.focus();
@@ -93,22 +106,27 @@
       <p class="text-xs text-muted">{advice[1] || 'Unknown'} threads · {advice[2] === null ? 'Memory unknown' : advice[2] + ' GiB RAM'} ·
         {device === 'cpu' ? 'CPU only' : advice[3] ? 'NVIDIA eligible · CUDA unconfirmed' : 'No eligible GPU detected'}.
         General needs 16 GiB and either 8 threads or an eligible GPU in Automatic for this recommendation. Otherwise we suggest Lite.</p>
+    {:else if advice === null}
+      <p role="status">Hardware check failed. Rescan to retry the recommendation.</p>
     {/if}
     <p>New photos · {label(model)}</p>
     <select bind:this={selector} aria-label="Model" class="w-full rounded border border-line bg-panel p-2"
       disabled={running} bind:value={selected} onchange={() => error = ''}>
       {#each groups as name, index}
-        <optgroup label={name}>
-          {#each entries.filter(item => group(item) === index) as item (item.id)}
-            <option value={item.id}>{item.label}</option>
-          {/each}
-        </optgroup>
+        {@const members = entries.filter(item => group(item) === index)}
+        {#if members.length}
+          <optgroup label={name}>
+            {#each members as item (item.id)}
+              <option value={item.id}>{item.label}</option>
+            {/each}
+          </optgroup>
+        {/if}
       {/each}
     </select>
     {#if entry}
       <p>{entry.purpose}</p>
       {#if !entry.refinement && selected !== model}
-        <Button variant="ghost" onclick={() => model = selected}>Use for new photos</Button>
+        <Button variant="ghost" onclick={() => { model = selected; selector?.focus(); }}>Use for new photos</Button>
       {/if}
     {/if}
     {#if info[selected]}
@@ -128,20 +146,23 @@
       {#if running}
         <progress aria-label="Model download" class="w-full" value={received} max={size}></progress>
         <p role="status">{received === size ? 'Verifying SHA-256…' : 'Downloading · ' + Math.floor(100 * received / size) + '%'}</p>
-        <Button disabled={received === size} onclick={() => invoke('cancel_model').catch(() => error = 'Could not cancel. Try again.')}>Cancel</Button>
+        <Button bind:ref={cancel} aria-disabled={received === size} onclick={() => received !== size && invoke('cancel_model').catch(() => error = 'Could not cancel. Try again.')}>Cancel</Button>
       {:else if external}
         <p>Using WEEDOUT_WEIGHTS. Clear it and restart to download here.</p>
       {:else if !verified(selected)}
-        <Button bind:ref={action} disabled={scanning} onclick={download}>{failed === selected ? 'Retry' : status === 'Not installed' ? 'Download' : 'Repair'}</Button>
+        <Button bind:ref={action} disabled={scanning} onclick={download}>{failure?.id === selected ? 'Retry' : status === 'Not installed' ? 'Download' : 'Repair'}</Button>
       {/if}
     {:else if scanning}
       <p role="status">Checking local models…</p>
     {:else}
       <p role="alert">{error || 'Could not check the model.'}</p>
-      <Button onclick={scan}>Retry</Button>
+      <Button onclick={recheck}>Retry</Button>
+    {/if}
+    {#if failure?.id === selected && info[selected] && !verified(selected)}
+      <p role="alert" class="text-error">{failure.message}</p>
     {/if}
     {#if error && info[selected]}<p role="alert" class="text-error">{error}</p>{/if}
-    <Button variant="ghost" disabled={running || scanning} onclick={() => { rescan++; void scan(); }}>Rescan</Button>
-    {#key rescan}<Acceleration />{/key}
+    <Button variant="ghost" disabled={running || scanning} onclick={recheck}>Rescan</Button>
+    <Acceleration bind:this={acceleration} />
   </section>
 </Dialog>

@@ -107,15 +107,39 @@ fn general_requires_memory_and_either_eligible_auto_or_enough_threads() {
 fn catalog_distinguishes_removal_from_refinement() {
     use weedout_setup::{Asset, SegmenterId};
     let entries = weedout_setup::catalog();
-    for id in [SegmenterId::Lite, SegmenterId::General] {
+    for id in [
+        SegmenterId::Lite,
+        SegmenterId::General,
+        SegmenterId::Portrait,
+    ] {
         let entry = entries.iter().find(|e| e.label == id.label()).unwrap();
         assert!(matches!(entry.id, Asset::Segmenter(value) if value == id));
         assert!(!entry.refinement);
         assert!(!entry.purpose.is_empty());
+        assert!(!entry.notice.is_empty());
+        if id == SegmenterId::Portrait {
+            assert_eq!(entry.references, &["rembg release"]);
+        }
     }
     assert!(
         entries
             .iter()
             .any(|e| e.refinement && matches!(e.id, Asset::Matte))
     );
+}
+
+#[test]
+fn portrait_uses_the_epoch_150_release() {
+    use weedout_setup::SegmenterId::Portrait;
+    let (model, source) = Portrait.release();
+    assert_eq!(model.size, 972_666_916);
+    assert_eq!(
+        model.sha256,
+        "1ba1c8ff5a7bbfadc8d8d13fb11d7be793f91f23d9d466549e37a854f6668f99"
+    );
+    assert_eq!(
+        source,
+        "https://github.com/danielgatis/rembg/releases/download/v0.0.0/BiRefNet-portrait-epoch_150.onnx"
+    );
+    assert_eq!(Portrait.filename(), "birefnet-portrait.onnx");
 }
