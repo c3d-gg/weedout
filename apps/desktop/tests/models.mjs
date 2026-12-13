@@ -10,11 +10,11 @@ const online = process.argv.includes('--download');
 const root = await mkdtemp(resolve(tmpdir(), 'weedout-model-'));
 async function launch(offline) {
   const profile = resolve(root, offline ? 'offline' : 'fresh');
-  const env = { ...process.env, WEEDOUT_LIBRARY_DIR: resolve(root, 'library'), WEEDOUT_MODEL_DIR: root, WEEDOUT_CUDA_DIR: resolve(root, 'cuda'), WEBVIEW2_USER_DATA_FOLDER: profile,
+  const env = { ...process.env, WEEDOUT_WINDOW_DIR: resolve(root, 'window'), WEEDOUT_LIBRARY_DIR: resolve(root, 'library'), WEEDOUT_MODEL_DIR: root, WEEDOUT_CUDA_DIR: resolve(root, 'cuda'), WEBVIEW2_USER_DATA_FOLDER: profile,
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=0 --disable-background-networking --host-resolver-rules="MAP * ~NOTFOUND"' };
   delete env.WEEDOUT_WEIGHTS;
   if (offline) env.HTTPS_PROXY = env.https_proxy = 'http://127.0.0.1:1';
-  const app = spawn(resolve('../../target/debug/weedout.exe'), [], { env });
+  const app = spawn(resolve(process.env.CARGO_TARGET_DIR || '../../target', 'debug/weedout.exe'), [], { env });
   let browser;
   try {
     const deadline = Date.now() + 15000;
@@ -34,7 +34,13 @@ async function launch(offline) {
     await page.getByText(/224,005,088 bytes/).waitFor();
     if (!offline) {
       await page.getByText('Not installed').waitFor();
-      if (!online) return;
+      if (!online) {
+        await page.getByLabel('Model', { exact: true }).selectOption('general');
+        await page.getByText(/972,666,916 bytes/).waitFor();
+        await page.getByText(/58f621f00f5d756097615970a88a791584600dcf7c45b18a0a6267535a1ebd3c/).waitFor();
+        await page.getByText('Not installed').waitFor();
+        return;
+      }
       await button('Download').click();
       await button('Cancel').click();
       await page.getByText('Download cancelled.').waitFor();

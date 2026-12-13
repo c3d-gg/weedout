@@ -4086,6 +4086,7 @@ dependencies = [
  "sha2",
  "tempfile",
  "weedout-acceleration",
+ "weedout-setup",
  "windows-sys 0.61.2",
 ]
 
@@ -4094,6 +4095,7 @@ name = "weedout-setup"
 version = "0.1.0"
 dependencies = [
  "reqwest",
+ "serde",
  "sha2",
  "tempfile",
  "tokio",

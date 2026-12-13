@@ -160,15 +160,17 @@ preview URL and Rust session. The illustrated comparison is an example.
 
 Before launch, set `ORT_DYLIB_PATH` to the absolute path of a trusted
 [ONNX Runtime 1.26 CPU library](../../crates/processing/README.md).
-Open **Models** to check BiRefNet General Lite locally. Choose **Download**
-to fetch 224,005,088 bytes from the displayed rembg release on GitHub.
+Open **Models** and select BiRefNet General Lite (224,005,088 bytes) or
+BiRefNet General (972,666,916 bytes) for the next run. Selecting ViTMatte
+only checks the optional refiner. Review the source and SHA-256, then
+choose **Download** to fetch that file from the displayed rembg release.
 Cancel stops the transfer. Retry starts from scratch. Only a complete file
 with the expected SHA-256 replaces the model in
 `%LOCALAPPDATA%\gg.c3d.weedout\models`. After setup, choose Retry on an
 open photo or Remove background on a new one, even offline.
 
 For isolated storage set `WEEDOUT_MODEL_DIR` before launch. An explicit
-`WEEDOUT_WEIGHTS` file takes precedence and disables downloads. Restart
+`WEEDOUT_WEIGHTS` file overrides Lite and disables Lite downloads only. Restart
 after changing environment variables. Weedout never searches other installs.
 
 After building the embedded app, run

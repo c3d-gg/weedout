@@ -13,13 +13,15 @@
   import Library, { type Entry } from './Library.svelte';
   import Comparison from './Comparison.svelte';
 
+  let model = $state(localStorage.getItem('processing.model') === 'general' ? 'general' : 'lite');
+  $effect(() => localStorage.setItem('processing.model', model));
   let device = $state(localStorage.getItem('processing.device') === 'cpu' ? 'cpu' : 'auto');
   let preloadStatus = $state('');
   $effect(() => localStorage.setItem('processing.device', device));
   onMount(() => {
     if (localStorage.getItem('processing.preload') !== 'true') return;
     preloadStatus = 'Preloading model…';
-    invoke<string>('preload_model', { cpu: device === 'cpu' })
+    invoke<string>('preload_model', { model, cpu: device === 'cpu' })
       .then(label => preloadStatus = 'Preloaded · ' + label)
       .catch(() => preloadStatus = 'Preload failed. Check the model and runtime, then retry processing.');
   });
@@ -321,7 +323,7 @@
   {:else}<span class="shrink-0 text-muted">Private · in memory only</span>{/if}
 {/snippet}
 
-<Header {home} disabled={exporting || adjusting || !!photo?.editing} goHome={() => navigate(true)} />
+<Header bind:model {home} disabled={exporting || adjusting || !!photo?.editing} goHome={() => navigate(true)} />
 {#if closeBlocked && !busy}
   <p role="alert" class="text-center">Weedout stayed open while opening a photo. Try closing again.</p>
 {/if}
@@ -384,7 +386,7 @@
               <Button disabled={loadingPreview} onclick={() => photo && loadResult(photo.id)}>Retry preview</Button>
             </div>
           {:else}
-            <Processing bind:cpu={device} photoId={photo.id} bind:result={photo.result} bind:running={photo.running} disabled={photo.editing || exporting || adjusting} />
+            <Processing {model} bind:cpu={device} photoId={photo.id} bind:result={photo.result} bind:running={photo.running} disabled={photo.editing || exporting || adjusting} />
           {/if}
           {#if photo.result}
             <fieldset disabled={photo.running || photo.editing || adjusting || photo.displayed !== photo.result} class="min-w-0">

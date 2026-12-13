@@ -44,3 +44,17 @@ fn standard_cpu_cutout_matches_reference_alpha() {
             .eq(expected.pixels().map(|p| p[3]))
     );
 }
+
+#[test]
+fn general_rejects_invalid_weights_before_loading_runtime() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("model.onnx");
+    std::fs::write(&path, b"damaged").unwrap();
+    let error = CpuSegmenter::load_model(weedout_processing::SegmenterId::General, &path)
+        .err()
+        .unwrap();
+    assert_eq!(
+        error.to_string(),
+        "Invalid weights. Reinstall BiRefNet General."
+    );
+}

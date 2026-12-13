@@ -4,6 +4,20 @@ Run `cargo test --locked -p weedout-processing` from the workspace root.
 After the crates are cached, add `--offline`. The default checks need no
 runtime library, model, GPU or private image.
 
+## General and Lite on Windows x64
+
+Use the two files from the [catalog](../setup/src/lib.rs). Set
+`WEEDOUT_WEIGHTS` to Lite, `WEEDOUT_GENERAL` to General and `WEEDOUT_INPUT` to
+a synthetic RGB PNG. For CPU, set `ORT_DYLIB_PATH` as below and supply independent
+full-resolution Standard PNGs in `WEEDOUT_EXPECTED` (Lite) and
+`WEEDOUT_GENERAL_EXPECTED` (General). For CUDA, set `WEEDOUT_CUDA_DIR` to the
+verified acceleration directory. Run these tests in separate processes.
+
+```powershell
+cargo test --locked --offline -p weedout-application --test segmenters standard_switches -- --ignored
+cargo test --locked --offline -p weedout-application --test segmenters automatic_runs -- --ignored
+```
+
 ## Real-model check
 
 Obtain these separately and keep both outside the checkout.

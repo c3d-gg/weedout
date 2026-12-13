@@ -225,3 +225,25 @@ fn processing_and_export_reserve_the_result_until_completion_or_drop() {
     drop(export);
     assert!(session.start_processing(Mode::Auto).is_some());
 }
+
+#[test]
+fn switching_segmenters_evicts_old_sessions_and_reuses_the_current_one() {
+    use weedout_application::SegmenterId::{General, Lite};
+    let loads = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let record = loads.clone();
+    let mut worker = Processor::with_model_loader(move |id| {
+        record.lock().unwrap().push(id);
+        Ok(Solid)
+    });
+    let mut doc = Session::open(RgbImage::new(12, 8)).unwrap();
+    for id in [General, General, Lite, Lite, General] {
+        let done = doc
+            .start_processing(Mode::Cpu)
+            .unwrap()
+            .with_model(id)
+            .run(&mut worker, |_| {});
+        doc.complete_processing(done).unwrap();
+        assert_eq!(doc.last_model(), Some(id));
+    }
+    assert_eq!(*loads.lock().unwrap(), [General, Lite, General]);
+}

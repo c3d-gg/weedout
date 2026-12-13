@@ -10,7 +10,7 @@ mod edges;
 mod models;
 use weedout::Workspace;
 mod acceleration;
-use weedout_application::{Device, Mode, ProcessingError, Processor, Stage};
+use weedout_application::{Device, Mode, ProcessingError, Processor, SegmenterId, Stage};
 
 mod export_command;
 #[cfg(windows)]
@@ -88,6 +88,7 @@ async fn process_photo(
     window: tauri::Window,
     photo_id: u32,
     cpu: bool,
+    model: SegmenterId,
     progress: Channel<String>,
     workspace: tauri::State<'_, State>,
     worker: tauri::State<'_, Worker>,
@@ -106,7 +107,7 @@ async fn process_photo(
             Err(_) => return Err(FAILED),
         };
 
-        let done = job.run(&mut processor, |event| {
+        let done = job.with_model(model).run(&mut processor, |event| {
             if !workspace
                 .lock()
                 .is_ok_and(|w| w.active().is_some_and(|s| s.accepts(&event)))
@@ -118,7 +119,7 @@ async fn process_photo(
                 Stage::Segmenting => "Removing background",
             };
             let device = label(event.device);
-            let _ = progress.send(format!("{stage} · {device}"));
+            let _ = progress.send(format!("{stage} · {} · {device}", model.label()));
         });
         drop(processor);
         let result = workspace.lock().map_err(|_| FAILED)?.finish(done);
@@ -128,6 +129,9 @@ async fn process_photo(
                 preview.encode().map(Response::new)
             }
             Err(ProcessingError::Obsolete) => Ok(Response::new(Vec::<u8>::new())),
+            Err(ProcessingError::ModelUnavailable) if model == SegmenterId::General => Err(
+                "Open Models to install BiRefNet General. Check ONNX Runtime 1.26 or set ORT_DYLIB_PATH, then restart."
+            ),
             Err(ProcessingError::ModelUnavailable) => Err(concat!(
                 "Open Models to install BiRefNet General Lite or set WEEDOUT_WEIGHTS. ",
                 "Extract the full package or set ORT_DYLIB_PATH to ONNX Runtime 1.26, then restart. ",
@@ -187,13 +191,17 @@ fn label(device: Device) -> String {
 }
 
 #[tauri::command]
-async fn preload_model(cpu: bool, worker: tauri::State<'_, Worker>) -> Result<String, ()> {
+async fn preload_model(
+    model: SegmenterId,
+    cpu: bool,
+    worker: tauri::State<'_, Worker>,
+) -> Result<String, ()> {
     let worker = Arc::clone(worker.inner());
     tauri::async_runtime::spawn_blocking(move || {
         worker
             .lock()
             .map_err(|_| ())?
-            .preload(if cpu { Mode::Cpu } else { Mode::Auto })
+            .preload_model(model, if cpu { Mode::Cpu } else { Mode::Auto })
             .map(label)
             .map_err(|_| ())
     })
@@ -270,8 +278,9 @@ fn main() {
             let dir = std::env::var_os("WEEDOUT_CUDA_DIR")
                 .map(std::path::PathBuf::from)
                 .unwrap_or(app.path().app_local_data_dir()?.join("cuda12-v1"));
-            app.manage(Arc::new(Mutex::new(Processor::accelerated(
-                models.path.clone(),
+            app.manage(Arc::new(Mutex::new(Processor::catalog(
+                models.lite.clone(),
+                models.general.clone(),
                 dir.clone(),
             ))));
             app.manage(Arc::new(Mutex::new(weedout_application::Matting::new(

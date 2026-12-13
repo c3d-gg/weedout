@@ -10,10 +10,14 @@ pub use matte::Matte;
 
 const SIDE: usize = 1024;
 const AREA: usize = SIDE * SIDE;
-const MODEL_SIZE: u64 = 224_005_088;
-const SHA256: &str = "5600024376f572a557870a5eb0afb1e5961636bef4e1e22132025467d0f03333";
+pub use weedout_setup::SegmenterId;
 
-/// Reuse one verified BiRefNet General Lite session across photos.
+fn verified(id: SegmenterId, path: &Path) -> Result<Vec<u8>> {
+    let (model, _) = id.release();
+    weights(path, model.size, model.sha256, id.label())
+}
+
+/// Reuse one verified BiRefNet session across photos.
 pub struct Segmenter {
     session: Session,
     cuda: bool,
@@ -64,7 +68,11 @@ static RUNTIME: std::sync::Mutex<Option<(ort::environment::Environment, bool)>> 
 
 impl Segmenter {
     pub fn load(path: &Path) -> Result<Self> {
-        Self::cpu_bytes(weights(path, MODEL_SIZE, SHA256, "BiRefNet General Lite")?)
+        Self::load_model(SegmenterId::Lite, path)
+    }
+
+    pub fn load_model(id: SegmenterId, path: &Path) -> Result<Self> {
+        Self::cpu_bytes(verified(id, path)?)
     }
 
     fn cpu_bytes(bytes: Vec<u8>) -> Result<Self> {
@@ -97,10 +105,12 @@ impl Segmenter {
 
     #[cfg(all(windows, target_arch = "x86_64"))]
     pub fn cuda(path: &Path, dir: &Path) -> Result<Self, &'static str> {
-        Self::cuda_bytes(
-            || weights(path, MODEL_SIZE, SHA256, "BiRefNet General Lite"),
-            dir,
-        )
+        Self::cuda_model(SegmenterId::Lite, path, dir)
+    }
+
+    #[cfg(all(windows, target_arch = "x86_64"))]
+    pub fn cuda_model(id: SegmenterId, path: &Path, dir: &Path) -> Result<Self, &'static str> {
+        Self::cuda_bytes(|| verified(id, path), dir)
     }
 
     #[cfg(all(windows, target_arch = "x86_64"))]
