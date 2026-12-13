@@ -1,7 +1,7 @@
 import { imagePoint, type View } from '@weedout/viewport';
 
 export type EditState = {
-  width: number; height: number; undo: boolean; redo: boolean;
+  width: number; height: number; undo: boolean; redo: boolean; reset: boolean;
   settings: number[]; edge: string;
 };
 export type Tool = 'compare' | 'erase' | 'restore';
