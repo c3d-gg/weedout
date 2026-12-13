@@ -25,6 +25,7 @@ apps/desktop/src-tauri/src/library.rs
 apps/desktop/src-tauri/src/main.rs
 apps/desktop/src-tauri/src/models.rs
 apps/desktop/src-tauri/src/placement.rs
+apps/desktop/src-tauri/src/switching.rs
 apps/desktop/src-tauri/src/window_frame.rs
 apps/desktop/src-tauri/tauri.conf.json
 apps/desktop/src-tauri/tauri.windows.conf.json

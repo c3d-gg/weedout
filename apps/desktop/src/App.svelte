@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Cutout } from './stroke';
   import { replacePreview } from './preview';
   import { listen } from '@tauri-apps/api/event';
   import { invoke, isTauri } from '@tauri-apps/api/core';
@@ -28,7 +29,7 @@
   });
 
   let picker: HTMLInputElement;
-  let photo = $state<{ id: number; url: string; result?: string; displayed?: string; name: string; saved: boolean; editing: boolean; running: boolean }>();
+  let photo = $state<{ id: number; url: string; metadata?: Cutout; result?: string; displayed?: string; name: string; saved: boolean; editing: boolean; running: boolean }>();
   let home = $state(true);
   let dragging = $state(false);
   let adjusting = $state(false);
@@ -184,7 +185,7 @@
 
   function shortcut(event: KeyboardEvent) {
     if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey ||
-        event.metaKey || notice.open || document.querySelector('[role="dialog"]')) return;
+        event.metaKey || document.querySelector('[role="dialog"], dialog[open]')) return;
     const key = event.key.toUpperCase();
     if (event.ctrlKey && (home ? key === 'O' : ['S', 'Z', 'Y'].includes(key))) {
       event.preventDefault();
@@ -382,7 +383,7 @@
   {#key photo.url}
     <div hidden={home}>
       <main class="grid min-h-[calc(100dvh-40px)] grid-cols-1 grid-rows-[1fr_auto_auto] gap-1 p-2 sm:gap-4 sm:p-5">
-        <PhotoViewport photoId={photo.id} original={photo.url} bind:displayed={photo.displayed} bind:result={photo.result} name={photo.name}
+        <PhotoViewport bind:metadata={photo.metadata} photoId={photo.id} original={photo.url} bind:displayed={photo.displayed} bind:result={photo.result} name={photo.name}
           bind:adjusting cpu={device} bind:editing={photo.editing} disabled={home || photo.running || exporting} />
         <div class="grid gap-2">
           {#if previewFailed}
@@ -391,7 +392,7 @@
               <Button disabled={loadingPreview} onclick={() => photo && loadResult(photo.id)}>Retry preview</Button>
             </div>
           {:else}
-            <Processing {model} bind:cpu={device} photoId={photo.id} bind:result={photo.result} bind:running={photo.running} disabled={photo.editing || exporting || adjusting} />
+            <Processing bind:model metadata={photo.metadata} bind:cpu={device} photoId={photo.id} bind:result={photo.result} bind:running={photo.running} disabled={photo.editing || exporting || adjusting} />
           {/if}
           {#if photo.result}
             <fieldset disabled={photo.running || photo.editing || adjusting || photo.displayed !== photo.result} class="min-w-0">

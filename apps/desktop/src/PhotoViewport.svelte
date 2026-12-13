@@ -3,13 +3,13 @@
   import Edges from './Edges.svelte';
   import Backdrop from './Backdrop.svelte';
   import { invoke } from '@tauri-apps/api/core';
-  import { brushPoint, sourceView, startStroke, type EditState, type Tool } from './stroke';
+  import { brushPoint, sourceView, startStroke, type Cutout, type EditState, type Tool } from './stroke';
   import { untrack } from 'svelte';
   import { Button } from '@weedout/ui';
   import { divider, fit, fitScale, pan, zoomAt, resize, type View } from '@weedout/viewport';
 
-  let { adjusting = $bindable(false), cpu = "auto", original, displayed = $bindable(), result = $bindable(), name, photoId, editing = $bindable(false), disabled = false }:
-    { adjusting?: boolean; cpu?: string; original: string; displayed?: string; result?: string; name: string; photoId?: number; editing?: boolean; disabled?: boolean } = $props();
+  let { metadata = $bindable(), adjusting = $bindable(false), cpu = "auto", original, displayed = $bindable(), result = $bindable(), name, photoId, editing = $bindable(false), disabled = false }:
+    { metadata?: Cutout; adjusting?: boolean; cpu?: string; original: string; displayed?: string; result?: string; name: string; photoId?: number; editing?: boolean; disabled?: boolean } = $props();
   let canvas: HTMLCanvasElement;
   let source = $state<HTMLImageElement>();
   let loaded = $state<HTMLImageElement>();
@@ -151,6 +151,7 @@
     try {
       const info = await invoke<EditState>('edit_state', { photoId });
       if (!disposed && image.src === result && loaded === image) {
+        metadata = { url: image.src, model: info.model, device: info.device, corrected: info.corrected };
         editState = info;
         editPreview = image.src;
         if (!adjusting) {

@@ -375,3 +375,30 @@ fn failed_general_switch_preserves_edited_lite_pixels_and_device() {
     }
     assert_eq!(export.pixels().get_pixel(0, 0)[3], 255);
 }
+
+#[test]
+fn undo_and_branch_restore_the_model_and_device_even_for_identical_masks() {
+    use weedout_application::SegmenterId::{General, Lite};
+    let mut worker = Processor::with_model_loader(|_| Ok(Solid));
+    let mut doc = Session::open(RgbImage::new(8, 8)).unwrap();
+    for (id, mode) in [(Lite, Mode::Auto), (General, Mode::Cpu)] {
+        let done = doc
+            .start_processing(mode)
+            .unwrap()
+            .with_model(id)
+            .run(&mut worker, |_| {});
+        doc.complete_processing(done).unwrap();
+    }
+    assert!(doc.undo());
+    assert_eq!(doc.last_model(), Some(Lite));
+    assert!(matches!(doc.last_device(), Some(Device::CpuFallback(_))));
+    assert!(doc.redo());
+    assert_eq!(doc.last_model(), Some(General));
+    assert_eq!(doc.last_device(), Some(Device::Cpu));
+    assert!(doc.undo());
+    assert!(doc.apply_mask(GrayImage::new(8, 8)));
+    assert_eq!(doc.last_model(), None);
+    assert!(!doc.can_redo());
+    assert!(doc.undo());
+    assert_eq!(doc.last_model(), Some(Lite));
+}

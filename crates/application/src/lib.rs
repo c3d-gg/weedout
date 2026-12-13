@@ -30,8 +30,7 @@ pub struct Session {
     exporting: Weak<()>,
     exported: Option<u64>,
     processing: Weak<u64>,
-    last_device: Option<Device>,
-    last_model: Option<SegmenterId>,
+    origins: Vec<Option<(SegmenterId, Device)>>,
 }
 
 impl Session {
@@ -46,8 +45,7 @@ impl Session {
             exporting: Weak::new(),
             exported: None,
             processing: Weak::new(),
-            last_device: None,
-            last_model: None,
+            origins: Vec::new(),
         })
     }
 
@@ -110,6 +108,10 @@ impl Session {
             };
             self.document = Some(doc);
         }
+        let index = self.document.as_ref().unwrap().segmentation_index();
+        // Drop any redo branch. Reopened and externally supplied masks can have unknown origin.
+        self.origins.resize(index, None);
+        self.origins.push(None);
         self.revision += 1;
         true
     }
@@ -171,6 +173,12 @@ impl Session {
 
     pub fn cancel(&mut self) {
         self.preview = None;
+    }
+
+    pub fn has_corrections(&self) -> bool {
+        self.document
+            .as_ref()
+            .is_some_and(|doc| doc.can_reset() || doc.refinement() != "standard")
     }
 
     pub fn can_reset_mask(&self) -> bool {
