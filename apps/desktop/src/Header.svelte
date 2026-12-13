@@ -22,16 +22,22 @@
 
   onMount(() => {
     if (!isTauri()) return;
-    void invoke<boolean>('plugin:window|is_decorated').then(decorated => {
+    const listener = invoke<boolean>('plugin:window|is_decorated').then(async decorated => {
       if (decorated === false) {
         caption = getCurrentWindow();
+        // A native maximize can leave the CSS viewport dimensions unchanged.
+        const unlisten = await caption.onResized(sync).catch(() => {
+          window.addEventListener('resize', sync);
+          return () => window.removeEventListener('resize', sync);
+        });
         void sync();
+        return unlisten;
       }
     }).catch(() => {});
+    return () => { void listener.then(unlisten => unlisten?.()); };
   });
 </script>
 
-<svelte:window onresize={sync} />
 <header data-tauri-drag-region={caption ? '' : undefined}
   class="sticky top-0 z-30 flex h-10 select-none items-center gap-[7px] bg-panel pl-[15px]">
   {#if home}

@@ -73,6 +73,13 @@ Repeat on the combined candidate before the first commit and again on
 the exact accepted commit. Use clean disposable VMs with synthetic test
 data. Keep clipboard history and host folder sharing disabled.
 
+On Windows, run the isolated restart journey against the extracted ZIP
+before testing with default settings. From the source checkout, run
+`pnpm --filter @weedout/desktop exec node tests/window.mjs "C:\path\to\weedout.exe"`
+with the absolute installed path. Repeat with mixed display scales and
+check physical header dragging and edge resizing on Home and in the editor.
+On Ubuntu, verify the desktop still provides the only window controls.
+
 1. Record OS, tools, commit or source inventory, package SHA-256 and
    prerequisite versions. Set up dummy unrelated files and a simulated
    older installation. Record hashes and monitor file access for both.

@@ -18,25 +18,6 @@ struct Placement {
     maximized: bool,
 }
 
-impl Placement {
-    fn normal_rect(
-        &self,
-        origin: PhysicalPosition<i32>,
-        scale: f64,
-        width: i32,
-        height: i32,
-    ) -> RECT {
-        let left = origin.x.saturating_add((self.x * scale).round() as i32);
-        let top = origin.y.saturating_add((self.y * scale).round() as i32);
-        RECT {
-            left,
-            top,
-            right: left.saturating_add(width),
-            bottom: top.saturating_add(height),
-        }
-    }
-}
-
 fn path(window: &impl Manager<tauri::Wry>) -> Option<PathBuf> {
     let dir = match env::var_os("WEEDOUT_WINDOW_DIR").filter(|s| !s.is_empty()) {
         Some(dir) => PathBuf::from(dir),
@@ -116,13 +97,26 @@ pub fn show(window: tauri::WebviewWindow) -> tauri::Result<()> {
         if let Ok(hwnd) = window.hwnd() {
             // SAFETY: setup owns a live, hidden HWND and both structures are sized for Win32.
             unsafe {
-                if let Some(p) = &saved {
+                if let Some([left_px, top_px, right, bottom]) = saved.as_ref().and_then(|p| {
+                    let origin = monitor.position();
+                    weedout::window_frame::workspace_rect(
+                        (origin.x, origin.y),
+                        (p.x, p.y),
+                        scale,
+                        (width, height),
+                    )
+                }) {
                     // Only Windows translates workspace coordinates to screen coordinates.
                     // A taskbar on another display need not have the same inset.
                     let state = WINDOWPLACEMENT {
                         length: size_of::<WINDOWPLACEMENT>() as u32,
                         showCmd: SW_HIDE as u32,
-                        rcNormalPosition: p.normal_rect(*monitor.position(), scale, width, height),
+                        rcNormalPosition: RECT {
+                            left: left_px,
+                            top: top_px,
+                            right,
+                            bottom,
+                        },
                         ..Default::default()
                     };
                     let mut screen = RECT::default();
@@ -149,19 +143,4 @@ pub fn show(window: tauri::WebviewWindow) -> tauri::Result<()> {
         let _ = window.maximize();
     }
     window.show()
-}
-
-#[test]
-fn secondary_workspace_preserves_signed_offsets_before_windows_applies_taskbar_insets() {
-    // A left/top inset can put workspace coordinates before the monitor origin.
-    // Preserve them even when restoring on a display now scaled to 150%.
-    let saved: Placement = serde_json::from_str(
-        r#"{"monitor":"secondary","x":-16,"y":-8,"width":650,"height":401,"maximized":true}"#,
-    )
-    .unwrap();
-    let rect = saved.normal_rect(PhysicalPosition::new(-1920, -1080), 1.5, 975, 602);
-    assert_eq!(
-        (rect.left, rect.top, rect.right, rect.bottom),
-        (-1944, -1092, -969, -490)
-    );
 }

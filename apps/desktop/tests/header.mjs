@@ -9,14 +9,25 @@ try {
   page.setDefaultTimeout(3000);
   await page.addInitScript(() => {
     window.isTauri = true;
-    let maximized = false;
+    let maximized = location.search === '?maximized';
+    const callbacks = [];
+    let resized;
+    window.nativeMaximize = () => {
+      maximized = true;
+      resized?.({ event: 'tauri://resize', payload: { width: innerWidth, height: innerHeight } });
+    };
     window.__TAURI_INTERNALS__ = {
       metadata: { currentWindow: { label: 'main' } },
-      transformCallback: () => 1,
-      invoke: async command => {
+      transformCallback: handler => callbacks.push(handler),
+      invoke: async (command, args) => {
         switch (command) {
-          case 'plugin:event|listen': return 1;
+          case 'plugin:event|listen':
+            if (args.event === 'tauri://resize' && location.search === '?maximized')
+              throw new Error('Resize events unavailable');
+            if (args.event === 'tauri://resize') resized = callbacks[args.handler - 1];
+            return args.handler;
           case 'library_entries': return [];
+          case 'open_photo': return args;
           case 'plugin:window|is_decorated': return location.search === '?native';
           case 'plugin:window|is_maximized': return maximized;
           case 'plugin:window|toggle_maximize': maximized = !maximized; return;
@@ -29,7 +40,7 @@ try {
   const button = name => header.getByRole('button', { name, exact: true });
   await page.goto(server.resolvedUrls.local[0]);
   await button('Maximize').waitFor();
-  for (const width of [960, 760, 480, 320]) {
+  async function checkLayout(width) {
     await page.setViewportSize({ width, height: 360 });
     const bounds = await button('Close').boundingBox();
     assert.equal(bounds.width, width > 760 ? 46 : 36);
@@ -44,6 +55,7 @@ try {
       return false;
     }));
   }
+  for (const width of [960, 760, 480, 320]) await checkLayout(width);
   for (const name of ['Minimize', 'Maximize', 'Close'])
     assert.equal(await button(name).evaluate(el => el.type), 'button');
   await button('Maximize').hover();
@@ -56,9 +68,23 @@ try {
   await page.keyboard.press('Enter');
   await button('Restore').press('Space');
   await button('Maximize').waitFor();
+  // Maximizing an already work-area-sized frame need not resize the CSS viewport.
+  await page.evaluate(() => window.nativeMaximize());
+  await button('Restore').waitFor();
+  const png = await page.evaluate(() => document.createElement('canvas').toDataURL().split(',')[1]);
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'private.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64'),
+  });
+  await button('← Home').waitFor();
+  for (const width of [960, 760, 480, 421, 320]) await checkLayout(width);
+  await button('← Home').click();
+  await page.getByText('Local background removal').waitFor();
+  await page.goto(server.resolvedUrls.local[0] + '?maximized');
+  await button('Restore').waitFor();
   await page.goto(server.resolvedUrls.local[0] + '?native');
   await button('Models').waitFor();
   assert.equal(await button('Close').count(), 0);
+  assert.equal(await header.getAttribute('data-tauri-drag-region'), null);
 } finally {
   await browser.close();
   await server.httpServer.close();
