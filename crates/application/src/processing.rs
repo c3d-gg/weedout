@@ -1,6 +1,8 @@
-use super::Session;
+use super::{Run, RunStage, Session};
 use image::{GrayImage, RgbImage};
+use std::time::Instant;
 use std::{fmt, path::PathBuf, sync::Arc};
+use weedout_editing::Cleanup;
 use weedout_processing::CpuSegmenter;
 pub use weedout_processing::SegmenterId;
 
@@ -241,6 +243,7 @@ pub struct ProcessingJob {
     model: SegmenterId,
     ticket: Arc<u64>,
     photo: Arc<RgbImage>,
+    alpha: Option<Arc<GrayImage>>,
     mode: Mode,
 }
 
@@ -248,7 +251,7 @@ pub struct ProcessingJob {
 pub struct ProcessingCompletion {
     model: SegmenterId,
     ticket: Arc<u64>,
-    result: Result<GrayImage, ProcessingError>,
+    result: Result<(GrayImage, Cleanup, Run), ProcessingError>,
     device: Device,
 }
 
@@ -263,6 +266,7 @@ impl Session {
             model: SegmenterId::Lite,
             ticket,
             photo: self.photo.clone(),
+            alpha: self.alpha.clone(),
             mode,
         })
     }
@@ -307,9 +311,12 @@ impl Session {
             return Err(ProcessingError::Obsolete);
         }
         self.processing = Default::default();
-        self.apply_mask(done.result?)
+        let (mask, cleanup, run) = done.result?;
+        self.apply_mask(mask)
             .then_some(())
             .ok_or(ProcessingError::Inference)?;
+        self.document.as_mut().unwrap().default_cleanup(cleanup);
+        self.record_run(Some(run));
         *self.origins.last_mut().unwrap() = Some((done.model, done.device));
         Ok(())
     }
@@ -326,6 +333,7 @@ impl ProcessingJob {
         worker: &mut Processor,
         mut report: impl FnMut(Progress),
     ) -> ProcessingCompletion {
+        let start = Instant::now();
         let mut device = Device::Cpu;
         let mut emit = |stage, d| {
             device = d;
@@ -355,6 +363,36 @@ impl ProcessingJob {
                 }
                 result
             });
+        let result = result.and_then(|mask| {
+            if mask.dimensions() != self.photo.dimensions() {
+                return Err(ProcessingError::Inference);
+            }
+            let segmentation = start.elapsed();
+            let timer = Instant::now();
+            let cleanup = Cleanup::prepare(&self.photo, &mask, self.alpha.as_deref());
+            let stages = vec![
+                RunStage {
+                    name: "Segmentation",
+                    device: Some(device),
+                    cached: false,
+                    elapsed: segmentation,
+                },
+                RunStage {
+                    name: "Cleanup",
+                    device: Some(Device::Cpu),
+                    cached: false,
+                    elapsed: timer.elapsed(),
+                },
+            ];
+            Ok((
+                mask,
+                cleanup,
+                Run {
+                    stages,
+                    elapsed: start.elapsed(),
+                },
+            ))
+        });
         ProcessingCompletion {
             model: self.model,
             ticket: self.ticket,

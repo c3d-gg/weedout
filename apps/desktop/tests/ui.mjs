@@ -155,6 +155,7 @@ try {
             window.failState = reject;
           });
           return { corrected: window.model === 'lite',
+            run: '35 ms total · Segmentation · CPU only · 30 ms · Cleanup · CPU · 5 ms',
             model: window.model === 'lite' ? 'BiRefNet General Lite' : 'BiRefNet General', device: 'CPU only',
             width: 300, height: 150, undo: true, redo: false, reset: !window.didReset,
             settings: window.settings ?? [0,0,0], edge: window.edge ?? 'standard' };
@@ -447,6 +448,9 @@ try {
   await page.waitForFunction(() => window.settings[2] === 5);
   await page.getByRole('button', {name:'ViTMatte',exact:true}).click();
   await page.getByText(/Check ViTMatte/).waitFor();
+  assert.ok(await page.getByRole('button', { name: 'Set up ViTMatte' }).isVisible());
+  assert.ok(await page.getByText(/300 × 150.*35 ms total/).isVisible());
+  assert.ok(await page.getByRole('button', { name: 'Standard', exact: true }).getAttribute('title').then(text => text?.includes('source colors')));
   assert.ok(await save.isEnabled());
 
   const clean = page.getByRole('button', { name: 'Decontaminate' });

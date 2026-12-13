@@ -4,6 +4,7 @@ import { copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { checkEdges } from './fixtures/edges.mjs';
 import { chromium } from 'playwright-core';
 
 const online = process.argv.includes('--download');
@@ -118,6 +119,7 @@ async function launch(offline) {
       await button('Undo').click();
       await page.waitForFunction(() => document.querySelector('[aria-label="Feather"]').value === '1');
       await lite.waitFor();
+      await checkEdges(page, root);
     }
   } catch (error) {
     console.error(await browser?.contexts()[0]?.pages()[0]?.locator('body').innerText());

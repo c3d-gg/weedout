@@ -151,7 +151,7 @@
     try {
       const info = await invoke<EditState>('edit_state', { photoId });
       if (!disposed && image.src === result && loaded === image) {
-        metadata = { url: image.src, model: info.model, device: info.device, corrected: info.corrected };
+        metadata = { ...info, url: image.src };
         editState = info;
         editPreview = image.src;
         if (!adjusting) {
@@ -314,7 +314,7 @@
     {#if error}<p role="alert" class="text-error">{error}</p>{/if}
   </div>
   {#if editState && photoId !== undefined}
-    <Edges {photoId} {cpu} {pending} bind:adjusting bind:values bind:edge bind:result disabled={disabled || editing || !!drag} />
+    <Edges run={editState.run} {photoId} {cpu} {pending} bind:adjusting bind:values bind:edge bind:result disabled={disabled || editing || !!drag} />
   {/if}
 </div>
 

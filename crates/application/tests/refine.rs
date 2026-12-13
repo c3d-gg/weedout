@@ -281,7 +281,7 @@ fn alpha_matting_matches_reference_and_reopens_offline() {
 }
 
 #[test]
-fn alpha_matting_keeps_hidden_source_rgb_and_limits_opacity() {
+fn offline_edges_keep_hidden_source_rgb_and_limit_opacity() {
     let photo = image::RgbaImage::from_fn(32, 16, |x, _| {
         let a = ((x as i32 - 8) * 32).clamp(0, 255) as u8;
         image::Rgba([
@@ -304,13 +304,15 @@ fn alpha_matting_keeps_hidden_source_rgb_and_limits_opacity() {
         }])))
     );
     let mut worker = Matting::new("missing".into(), "missing".into());
-    let done = s
-        .start_refinement(Edge::AlphaMatting)
-        .unwrap()
-        .run(&mut worker, Mode::Cpu, |_| {});
-    s.complete_refinement(done).unwrap();
-    let export = s.start_export().unwrap();
-    assert_eq!(export.pixels()[(12, 8)], photo[(12, 8)]);
-    assert_eq!(export.pixels()[(13, 8)][3], 51);
-    assert_eq!(s.snapshot().unwrap().pixels().0[(12, 8)].0, [128, 80, 127]);
+    for edge in [Edge::AlphaMatting, Edge::Standard, Edge::Clean] {
+        let done = s
+            .start_refinement(edge)
+            .unwrap()
+            .run(&mut worker, Mode::Cpu, |_| {});
+        s.complete_refinement(done).unwrap();
+        let export = s.start_export().unwrap();
+        assert_eq!(export.pixels()[(12, 8)], photo[(12, 8)]);
+        assert_eq!(export.pixels()[(13, 8)][3], 51);
+        assert_eq!(s.snapshot().unwrap().pixels().0[(12, 8)].0, [128, 80, 127]);
+    }
 }

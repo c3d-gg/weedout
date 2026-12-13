@@ -95,6 +95,7 @@
   <div role="status" class="text-center text-xs text-muted">
     {#if visible}
       <p>Showing · {visible.model ?? 'Model unknown'}{visible.device ? ' · ' + visible.device : ''}</p>
+      <p>{visible.width} × {visible.height} px{visible.run ? ' · ' + visible.run : ' · Saved cutout'}</p>
     {/if}
     {#if running || error || !visible}
       {#each stages as stage}<p>{stage}</p>{/each}

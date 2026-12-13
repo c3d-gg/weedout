@@ -4,10 +4,10 @@
   import { Button, Dialog } from '@weedout/ui';
   import Reference from './Reference.svelte';
 
-  let { model = $bindable() }: { model: string } = $props();
+  let { model = $bindable('lite'), matteOnly = false }: { model?: string; matteOnly?: boolean } = $props();
   let selector = $state<HTMLSelectElement>();
   let action = $state<HTMLButtonElement>();
-  let matte = $state(false);
+  let matte = $state(untrack(() => matteOnly));
   let checkId = 0;
   let source = $state('');
   let size = $state(0);
@@ -57,8 +57,9 @@
 </script>
 
 <Dialog title="Models">
-  {#snippet trigger()}Models{/snippet}
+  {#snippet trigger()}{matteOnly ? 'Set up ViTMatte' : 'Models'}{/snippet}
   <section {@attach () => { void untrack(check); }} class="mt-4 grid gap-3 text-sm">
+    {#if !matteOnly}
     <select bind:this={selector} aria-label="Model" class="w-full rounded border border-line bg-panel p-2" disabled={running}
       onchange={event => { matte = event.currentTarget.value === 'matte'; if (!matte) model = event.currentTarget.value; void check(); }}>
       <option selected={!matte && model === 'lite'} value="lite">BiRefNet General Lite</option>
@@ -67,6 +68,9 @@
       <option selected={matte} value="matte">ViTMatte · Optional</option>
     </select>
     <p>Next background removal · <span class="capitalize">{model}</span></p>
+    {:else}
+      <h3>ViTMatte</h3>
+    {/if}
     {#if source}
       <p class="break-all text-xs text-muted">{source}</p>
       <p class="break-all text-xs text-muted">SHA-256 · {digest}</p>

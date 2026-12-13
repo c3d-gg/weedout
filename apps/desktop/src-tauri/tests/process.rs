@@ -104,7 +104,7 @@ fn one_batch_is_one_full_resolution_edit() {
     assert_eq!((state.width, state.height), (3072, 16));
     assert!(state.undo && !state.redo);
     assert_eq!(state.settings, [0; 3]);
-    assert_eq!(state.edge, "standard");
+    assert_eq!(state.edge, "clean");
     workspace.edit(7, "undo", [0, 100], &[]).unwrap();
     assert_eq!(alpha(&workspace, 2000), 255);
     assert_eq!(alpha(&workspace, 2040), 255);
@@ -192,7 +192,7 @@ fn slider_drag_has_one_revision_and_replays_at_full_size() {
     assert_eq!(w.start_export(1).unwrap().pixels()[(1534, 8)][3], 255);
     w.edit(1, "undo", [0, 100], &[]).unwrap();
     assert_eq!(w.start_export(1).unwrap().pixels()[(1534, 8)][3], 0);
-    assert_eq!(w.active().unwrap().adjustments(), ([0, 0, 0], "standard"));
+    assert_eq!(w.active().unwrap().adjustments(), ([0, 0, 0], "clean"));
     assert!(w.adjust(2, [0, 1, 0], true).is_err());
 }
 
@@ -300,7 +300,7 @@ fn refinement_progress_belongs_to_one_session_and_ticket() {
         weedout_application::Matting::new(dir.path().join("missing"), dir.path().join("cuda"));
     let done = second.run(&mut matte, Mode::Cpu, |_| {});
     assert!(w.finish_refinement(done).is_err());
-    assert_eq!(w.edit_state(1).unwrap().edge, "standard");
+    assert_eq!(w.edit_state(1).unwrap().edge, "clean");
 }
 
 #[test]
@@ -371,6 +371,13 @@ fn only_the_latest_confirmed_switch_can_replace_the_displayed_cutout() {
     let first = run(w.switch(7, 1, Mode::Cpu, false).unwrap(), &mut worker);
     w.stage(1, first).unwrap();
     w.accept_switch(7, 1).unwrap();
+    let state = w.edit_state(7).unwrap();
+    assert!(!state.corrected && !state.undo);
+    let summary = state.run.unwrap();
+    assert!(summary.contains("Segmentation · CPU only"));
+    assert!(summary.contains("Cleanup · CPU"));
+    assert!(summary.contains("ms"));
+    assert!(!summary.contains("cached"));
     w.adjust(7, [20, 0, 0], true).unwrap();
     assert!(w.edit_state(7).unwrap().corrected);
     assert!(w.switch(7, 2, Mode::Cpu, false).is_err());

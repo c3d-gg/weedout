@@ -30,6 +30,7 @@ pub struct Session {
     exporting: Weak<()>,
     exported: Option<u64>,
     processing: Weak<u64>,
+    runs: Vec<Option<Run>>,
     origins: Vec<Option<(SegmenterId, Device)>>,
 }
 
@@ -45,6 +46,7 @@ impl Session {
             exporting: Weak::new(),
             exported: None,
             processing: Weak::new(),
+            runs: Vec::new(),
             origins: Vec::new(),
         })
     }
@@ -112,6 +114,7 @@ impl Session {
         // Drop any redo branch. Reopened and externally supplied masks can have unknown origin.
         self.origins.resize(index, None);
         self.origins.push(None);
+        self.record_run(None);
         self.revision += 1;
         true
     }
@@ -178,7 +181,7 @@ impl Session {
     pub fn has_corrections(&self) -> bool {
         self.document
             .as_ref()
-            .is_some_and(|doc| doc.can_reset() || doc.refinement() != "standard")
+            .is_some_and(|doc| doc.can_reset() || doc.edge_changed())
     }
 
     pub fn can_reset_mask(&self) -> bool {
@@ -343,4 +346,4 @@ pub use processing::{
 };
 
 mod refinement;
-pub use refinement::{Edge, Matting, Refined, Refinement};
+pub use refinement::{Edge, Matting, Refined, Refinement, Run, RunStage};

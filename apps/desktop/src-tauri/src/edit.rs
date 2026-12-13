@@ -7,6 +7,7 @@ const INVALID: &str = "Couldn’t apply this edit. Try again.";
 pub struct EditState {
     pub width: u32,
     pub height: u32,
+    pub run: Option<String>,
     pub corrected: bool,
     pub model: Option<&'static str>,
     pub device: Option<String>,
@@ -28,6 +29,29 @@ impl Workspace {
         Ok(EditState {
             width: mask.width(),
             height: mask.height(),
+            run: session.last_run().map(|run| {
+                let mut parts = vec![format!("{} ms total", run.elapsed.as_millis())];
+                for stage in &run.stages {
+                    let mut text = stage.name.to_owned();
+                    if let Some(device) = stage.device {
+                        let label = if device == weedout_application::Device::Cpu
+                            && matches!(stage.name, "Cleanup" | "Alpha Matting")
+                        {
+                            "CPU".to_owned()
+                        } else {
+                            super::label(device)
+                        };
+                        text.push_str(&format!(" · {label}"));
+                    }
+                    if stage.cached {
+                        text.push_str(" · cached");
+                    } else {
+                        text.push_str(&format!(" · {} ms", stage.elapsed.as_millis()));
+                    }
+                    parts.push(text);
+                }
+                parts.join(" · ")
+            }),
             corrected: session.has_corrections(),
             model: session.last_model().map(|id| id.label()),
             device: session.last_device().map(super::label),

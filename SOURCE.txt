@@ -63,6 +63,7 @@ apps/desktop/svelte.config.js
 apps/desktop/tests/access.mjs
 apps/desktop/tests/fixtures/backdrop.mjs
 apps/desktop/tests/fixtures/brush.mjs
+apps/desktop/tests/fixtures/edges.mjs
 apps/desktop/tests/fixtures/mask.mjs
 apps/desktop/tests/fixtures/viewport.html
 apps/desktop/tests/header.mjs

@@ -1,11 +1,12 @@
 <script lang="ts">
+  import Models from './Models.svelte';
   import { replacePreview } from './preview';
   import { Channel, invoke } from '@tauri-apps/api/core';
   import { Button } from '@weedout/ui';
 
-  let { photoId, cpu, disabled, pending, adjusting = $bindable(), values = $bindable(),
+  let { run, photoId, cpu, disabled, pending, adjusting = $bindable(), values = $bindable(),
     edge = $bindable(), result = $bindable() }: {
-    photoId: number; cpu: string; disabled: boolean; pending: boolean; adjusting: boolean;
+    run: string | null; photoId: number; cpu: string; disabled: boolean; pending: boolean; adjusting: boolean;
     values: number[]; edge: string; result?: string;
   } = $props();
 
@@ -14,7 +15,14 @@
     { label: 'Expansion', min: -20, max: 20 },
     { label: 'Feather', min: 0, max: 30 },
   ];
-  const modes = [['standard', 'Standard'], ['clean', 'Decontaminate'], ['alpha', 'Alpha Matting'], ['matte', 'ViTMatte']];
+  const modes = [
+    ['standard', 'Standard', 'Fastest. Keeps source colors and the original mask. No extra model.'],
+    ['clean', 'Decontaminate', 'Default. CPU cleanup removes color fringes without changing opacity. No extra model.'],
+    ['alpha', 'Alpha Matting', 'Slower CPU refinement for soft edges, followed by color cleanup. No extra model.'],
+    ['matte', 'ViTMatte', 'Runs the optional ViTMatte model on GPU or CPU, then cleans colors on CPU. Speed depends on your device.'],
+  ];
+  let setup = $state(false);
+  let completed = $state<string>();
   let refining = $state(false);
   let error = $state('');
   let stages = $state<string[]>([]);
@@ -40,6 +48,7 @@
     adjusting = refining = true;
     error = '';
     stages = [];
+    setup = false;
     const progress = new Channel<string>();
     const id = photoId;
     const run = stages;
@@ -53,8 +62,10 @@
       if (disposed || photoId !== id) return;
       edge = mode;
       display(png);
+      completed = result;
     } catch (reason) {
       if (disposed || photoId !== id) return;
+      setup = mode === 'matte';
       error = typeof reason === 'string' ? reason : 'Refinement failed. Retry or use Decontaminate.';
     } finally {
       if (!disposed && photoId === id) adjusting = refining = false;
@@ -131,9 +142,10 @@
   <details>
     <summary class="cursor-pointer text-muted">Edges</summary>
     <div class="flex flex-wrap items-center justify-center gap-2">
-      {#each modes as [mode, label]}
-        <Button variant={edge === mode ? 'default' : 'ghost'} aria-pressed={edge === mode}
+      {#each modes as [mode, label, description]}
+        <Button title={description} aria-describedby={"edge-" + mode} variant={edge === mode ? 'default' : 'ghost'} aria-pressed={edge === mode}
           disabled={disabled || pending || adjusting || edge === mode} onclick={() => refine(mode)}>{label}</Button>
+        <span id={"edge-" + mode} class="sr-only">{description}</span>
       {/each}
       {#each sliders as {label, min, max}, i}
         <label class="grid tabular-nums text-xs">
@@ -145,12 +157,15 @@
         </label>
       {/each}
     </div>
+    <p class="text-xs text-muted">{modes.find(([mode]) => mode === edge)?.[2]}</p>
   </details>
   <div role="status" class="text-xs text-muted">
     {#if refining}Refining edges… {/if}
-    {#if stages.length && (edge !== 'standard' || refining || error)}
+    {#if stages.length && (refining || error || (!run && completed === result))}
       <span>Last edge run · </span><span>{stages.join(' · ')}</span>
     {/if}
   </div>
-  {#if error}<p role="alert" class="text-error">{error}</p>{/if}
+  {#if error}<p role="alert" class="text-error">{error}</p>
+    {#if setup}<Models matteOnly />{/if}
+  {/if}
 </div>

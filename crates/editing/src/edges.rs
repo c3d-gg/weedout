@@ -122,6 +122,8 @@ pub fn decontaminate(photo: &RgbImage, mask: &GrayImage) -> RgbImage {
     assert_eq!(photo.dimensions(), mask.dimensions());
     let (width, height) = (photo.width() as usize, photo.height() as usize);
     if width == 0 || height == 0 || width.max(height) == 1 || mask.as_raw().iter().all(|a| *a == 0)
+        // With no color contrast there is no fringe to remove. Avoid rounding drift.
+        || photo.pixels().all(|pixel| *pixel == photo[(0, 0)])
     {
         return photo.clone();
     }

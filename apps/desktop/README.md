@@ -126,15 +126,18 @@ Brush corrections remain above these controls.
 It keeps the current cutout and edge treatment without running the model again.
 Choose **Undo** to recover all corrections in one step, or **Redo** to reset again.
 
-**Decontaminate** removes background color from the foreground on CPU using the
+**Decontaminate** is the default after each model run. It removes background color from the foreground on CPU using the
 cached segmentation. **Standard** restores the original colors and base
 mask. Neither option needs a model. **Alpha Matting** uses the original segmentation
 and photo to refine translucent edges on CPU, then cleans foreground colors.
 It needs no download and stops at one million uncertain pixels or 1,500 solver
 iterations. If it fails, try **Decontaminate**. **ViTMatte** estimates a new alpha
 from the source photo and cached segmentation before CPU cleanup. A failed
-attempt keeps the last cutout. The stage labels include any CPU fallback
-reason.
+attempt keeps the last cutout. The editor shows the original dimensions, elapsed processing time and
+device for each stage, including any CPU fallback reason. Cached segmentation
+retains the device of the original run. Switching edges replays the sliders
+and brush strokes even after the segmenter has been removed. Reopening a saved
+cutout does not invent timing or device information.
 
 To install the optional model, select ViTMatte in **Models**, review the
 source and size (114,423,212 bytes), then choose **Download**. Weedout

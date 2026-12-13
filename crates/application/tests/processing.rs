@@ -402,3 +402,102 @@ fn undo_and_branch_restore_the_model_and_device_even_for_identical_masks() {
     assert!(doc.undo());
     assert_eq!(doc.last_model(), Some(Lite));
 }
+
+#[test]
+fn automatic_cleanup_is_the_unedited_baseline_even_after_reopen_and_switch() {
+    use weedout_application::{Edge, Library, Matting};
+    let dir = tempfile::tempdir().unwrap();
+    let lib = Library::new(dir.path());
+    let mut s = lib.import("edge.png", RgbImage::new(8, 8)).unwrap();
+    let mut worker = Processor::with_loader(|| Ok(Solid));
+    let mut matte = Matting::new("missing".into(), "missing".into());
+    for pass in 0..2 {
+        let done = s
+            .start_processing(Mode::Cpu)
+            .unwrap()
+            .run(&mut worker, |_| {});
+        s.complete_processing(done).unwrap();
+        assert_eq!(s.adjustments().1, "clean");
+        assert!(!s.has_corrections());
+        if pass == 0 {
+            assert!(!s.can_undo());
+            let save = s.start_save().unwrap().write();
+            s.complete_save(save);
+            s = lib.reopen(&lib.entries().unwrap()[0].id).unwrap();
+            assert!(!s.has_corrections());
+            let done =
+                s.start_refinement(Edge::Standard)
+                    .unwrap()
+                    .run(&mut matte, Mode::Cpu, |_| {});
+            s.complete_refinement(done).unwrap();
+            assert!(s.has_corrections());
+        }
+    }
+    assert!(s.undo());
+    assert_eq!(s.adjustments().1, "standard");
+    assert!(s.has_corrections());
+    assert!(s.undo());
+    assert_eq!(s.adjustments().1, "clean");
+    assert!(!s.has_corrections());
+}
+
+#[test]
+fn edge_runs_report_only_work_done_and_replay_without_another_segmentation() {
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+    use weedout_application::{Edge, Matting};
+    struct Count(Arc<AtomicUsize>);
+    impl CpuModel for Count {
+        fn segment(&mut self, _: &RgbImage) -> Result<GrayImage, ProcessingError> {
+            self.0.fetch_add(1, Ordering::Relaxed);
+            Ok(GrayImage::from_raw(3, 1, vec![0, 128, 255]).unwrap())
+        }
+    }
+    let calls = Arc::new(AtomicUsize::new(0));
+    let count = calls.clone();
+    let mut worker = Processor::with_loader(move || Ok(Count(count.clone())));
+    let mut matte = Matting::new("missing".into(), "missing".into());
+    let photo = RgbImage::from_raw(3, 1, vec![0, 0, 255, 128, 0, 127, 255, 0, 0]).unwrap();
+    let mut s = Session::open(photo).unwrap();
+    let done = s
+        .start_processing(Mode::Auto)
+        .unwrap()
+        .run(&mut worker, |_| {});
+    s.complete_processing(done).unwrap();
+    let first = s.last_run().unwrap().clone();
+    assert_eq!(first.stages.len(), 2);
+    assert_eq!(first.stages[0].device, s.last_device());
+    assert!(!first.stages[0].cached);
+    assert!(!first.stages[1].cached);
+    assert_eq!(first.stages[1].device, Some(Device::Cpu));
+    assert!(first.elapsed >= first.stages.iter().map(|s| s.elapsed).sum());
+    let cleaned = s.start_export().unwrap().pixels().clone();
+    assert!(cleaned[(1, 0)][0] > 128);
+    for _ in 0..3 {
+        for edge in [Edge::Standard, Edge::Clean] {
+            let done = s
+                .start_refinement(edge)
+                .unwrap()
+                .run(&mut matte, Mode::Cpu, |_| {});
+            s.complete_refinement(done).unwrap();
+            let run = s.last_run().unwrap();
+            assert!(run.stages.iter().all(|stage| stage.cached));
+            assert_eq!(run.stages[0].device, first.stages[0].device);
+            if edge == Edge::Standard {
+                assert_eq!(run.stages.len(), 1);
+                assert_eq!(
+                    s.start_export().unwrap().pixels().as_raw(),
+                    &[0, 0, 255, 0, 128, 0, 127, 128, 255, 0, 0, 255]
+                );
+            } else {
+                assert_eq!(run.stages.len(), 2);
+                assert_eq!(s.start_export().unwrap().pixels(), &cleaned);
+            }
+        }
+    }
+    assert!(s.undo());
+    assert_eq!(s.last_run().unwrap().stages.len(), 1);
+    assert_eq!(calls.load(Ordering::Relaxed), 1);
+}

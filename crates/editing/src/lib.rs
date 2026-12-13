@@ -20,13 +20,15 @@ enum Edit {
     Adjust(Settings),
     Brush(Stroke),
     Reset,
-    Reprocess(Arc<GrayImage>),
+    Reprocess(Arc<GrayImage>, Option<Arc<Edge>>),
 }
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Edits {
     #[serde(default)]
     clean: bool,
+    #[serde(default)]
+    default_clean: bool,
     #[serde(default)]
     closed_form: bool,
     #[serde(default)]
@@ -60,6 +62,7 @@ struct Stroke {
 #[derive(Clone)]
 pub struct Document {
     automatic: Arc<GrayImage>,
+    initial_edge: Option<Arc<Edge>>,
     mask: Arc<GrayImage>,
     history: Vec<Edit>,
     cursor: usize,
@@ -87,6 +90,25 @@ impl Snapshot {
     }
 }
 
+/// Computed on the processing worker, before taking the editor lock.
+pub struct Cleanup(Arc<Edge>);
+
+impl Cleanup {
+    fn empty() -> Self {
+        Self(Arc::new(Edge {
+            closed_form: false,
+            matte: None,
+            foreground: OnceLock::new(),
+        }))
+    }
+
+    pub fn prepare(photo: &RgbImage, mask: &GrayImage, source: Option<&GrayImage>) -> Self {
+        let edge = Self::empty();
+        edge.0.foreground(photo, mask, source);
+        edge
+    }
+}
+
 impl Edge {
     fn foreground(
         &self,
@@ -97,9 +119,7 @@ impl Edge {
         self.foreground.get_or_init(|| {
             let mut result =
                 edges::decontaminate(photo, self.matte.as_ref().unwrap_or(segmentation));
-            if self.closed_form
-                && let Some(source) = source
-            {
+            if let Some(source) = source {
                 for ((pixel, original), &opacity) in
                     result.pixels_mut().zip(photo.pixels()).zip(source.iter())
                 {
@@ -168,7 +188,7 @@ impl Document {
     pub fn segmentation_index(&self) -> usize {
         self.history[..self.cursor]
             .iter()
-            .filter(|e| matches!(e, Edit::Reprocess(_)))
+            .filter(|e| matches!(e, Edit::Reprocess(..)))
             .count()
     }
 
@@ -181,7 +201,7 @@ impl Document {
             .iter()
             .rev()
             .find_map(|edit| match edit {
-                Edit::Reprocess(mask) => Some(mask),
+                Edit::Reprocess(mask, _) => Some(mask),
                 _ => None,
             })
             .unwrap_or(&self.automatic)
@@ -192,7 +212,7 @@ impl Document {
             return false;
         }
         self.finish();
-        self.commit(Edit::Reprocess(Arc::new(mask)));
+        self.commit(Edit::Reprocess(Arc::new(mask), None));
         self.replay();
         true
     }
@@ -202,7 +222,7 @@ impl Document {
         self.history[..self.cursor]
             .iter()
             .rev()
-            .take_while(|edit| !matches!(edit, Edit::Reprocess(_)))
+            .take_while(|edit| !matches!(edit, Edit::Reprocess(..)))
     }
 
     fn edge(&self) -> Option<&Arc<Edge>> {
@@ -211,7 +231,48 @@ impl Document {
                 return edge.as_ref();
             }
         }
-        None
+        self.default_edge()
+    }
+
+    fn default_edge(&self) -> Option<&Arc<Edge>> {
+        for edit in self.history[..self.cursor].iter().rev() {
+            if let Edit::Reprocess(_, edge) = edit {
+                return edge.as_ref();
+            }
+        }
+        self.initial_edge.as_ref()
+    }
+
+    /// Attach cleanup to a fresh segmentation without adding an undo step.
+    pub fn default_cleanup(&mut self, cleanup: Cleanup) {
+        let edge = Some(cleanup.0);
+        match self.history[..self.cursor].last_mut() {
+            Some(Edit::Reprocess(_, base)) => *base = edge,
+            None => self.initial_edge = edge,
+            _ => {}
+        }
+    }
+
+    pub fn foreground_cached(&self) -> bool {
+        self.edge()
+            .is_some_and(|edge| edge.foreground.get().is_some())
+    }
+
+    /// Index in the processing history, independent of brush and slider gestures.
+    pub fn run_index(&self) -> usize {
+        self.history[..self.cursor]
+            .iter()
+            .filter(|edit| matches!(edit, Edit::Reprocess(..) | Edit::Refine(_)))
+            .count()
+    }
+
+    pub fn edge_changed(&self) -> bool {
+        self.refinement()
+            != if self.default_edge().is_some() {
+                "clean"
+            } else {
+                "standard"
+            }
     }
 
     pub fn refinement(&self) -> &'static str {
@@ -265,6 +326,7 @@ impl Document {
                     }
                     _ => None,
                 })
+                .or_else(|| self.default_edge().filter(|_| matte.is_none()).cloned())
                 .unwrap_or_else(|| {
                     Arc::new(Edge {
                         closed_form,
@@ -286,6 +348,7 @@ impl Document {
         let scratch = Scratch::new(&mask);
         Self {
             automatic: Arc::new(mask.clone()),
+            initial_edge: None,
             mask: Arc::new(mask),
             history: Vec::new(),
             cursor: 0,
@@ -300,6 +363,7 @@ impl Document {
     pub fn edits(&self) -> Edits {
         Edits {
             clean: self.edge().is_some(),
+            default_clean: self.default_edge().is_some(),
             closed_form: self.edge().is_some_and(|edge| edge.closed_form),
             matte: self
                 .edge()
@@ -330,12 +394,15 @@ impl Document {
             return None;
         }
         let mut doc = Self::from_alpha(width, height, alpha)?;
+        if edits.default_clean {
+            doc.default_cleanup(Cleanup::empty());
+        }
         if edits.closed_form {
             if !edits.clean {
                 return None;
             }
             doc.refine_alpha(edits.matte?)?;
-        } else if edits.clean || edits.matte.is_some() {
+        } else if edits.clean != edits.default_clean || edits.matte.is_some() {
             doc.refine(edits.clean, edits.matte)?;
         }
         if edits.settings != (0, 0, 0) {
@@ -410,7 +477,7 @@ impl Document {
         for edit in self.history[..self.cursor].iter().rev() {
             match edit {
                 Edit::Adjust(s) => return *s,
-                Edit::Reset | Edit::Reprocess(_) => break,
+                Edit::Reset | Edit::Reprocess(..) => break,
                 Edit::Brush(_) | Edit::Refine(_) => {}
             }
         }
@@ -488,7 +555,7 @@ impl Document {
     fn start(&self) -> usize {
         self.history[..self.cursor]
             .iter()
-            .rposition(|edit| matches!(edit, Edit::Reset | Edit::Reprocess(_)))
+            .rposition(|edit| matches!(edit, Edit::Reset | Edit::Reprocess(..)))
             .map_or(0, |i| i + 1)
     }
 

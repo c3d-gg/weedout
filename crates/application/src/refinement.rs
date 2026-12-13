@@ -1,4 +1,19 @@
 use super::{Device, Mode, Session};
+use std::time::{Duration, Instant};
+
+#[derive(Clone)]
+pub struct RunStage {
+    pub name: &'static str,
+    pub device: Option<Device>,
+    pub cached: bool,
+    pub elapsed: Duration,
+}
+
+#[derive(Clone)]
+pub struct Run {
+    pub stages: Vec<RunStage>,
+    pub elapsed: Duration,
+}
 use image::{GrayImage, RgbImage};
 use std::{path::PathBuf, sync::Arc};
 use weedout_editing::Document;
@@ -101,14 +116,26 @@ pub struct Refinement {
     doc: Document,
     photo: Arc<RgbImage>,
     edge: Edge,
+    origin: Option<Device>,
 }
 
 pub struct Refined {
     ticket: Arc<u64>,
+    run: Run,
     doc: Result<Document, &'static str>,
 }
 
 impl Session {
+    pub fn last_run(&self) -> Option<&Run> {
+        self.runs.get(self.document.as_ref()?.run_index())?.as_ref()
+    }
+
+    pub(super) fn record_run(&mut self, run: Option<Run>) {
+        self.runs
+            .resize(self.document.as_ref().unwrap().run_index(), None);
+        self.runs.push(run);
+    }
+
     /// Pair the original segmentation with the last completed edits for offline replay.
     pub fn committed_edits(&self) -> Option<(&GrayImage, weedout_editing::Edits)> {
         let doc = self.document.as_ref()?;
@@ -140,6 +167,7 @@ impl Session {
             doc,
             photo: self.photo.clone(),
             edge,
+            origin: self.last_device(),
         })
     }
 
@@ -149,6 +177,7 @@ impl Session {
         }
         self.processing = Default::default();
         self.document = Some(done.doc?);
+        self.record_run(Some(done.run));
         self.revision += 1;
         Ok(())
     }
@@ -171,7 +200,15 @@ impl Refinement {
         mode: Mode,
         mut report: impl FnMut(Report),
     ) -> Refined {
+        let start = Instant::now();
+        let mut stages = vec![RunStage {
+            name: "Segmentation",
+            device: self.origin,
+            cached: true,
+            elapsed: Duration::ZERO,
+        }];
         let doc = (|| {
+            let mut device = Device::Cpu;
             match self.edge {
                 Edge::AlphaMatting => {
                     report(("Alpha Matting", Device::Cpu));
@@ -182,8 +219,15 @@ impl Refinement {
                         .ok_or("Alpha Matting failed. Try Decontaminate.")?;
                 }
                 Edge::Matte => {
-                    let mask =
-                        worker.predict(&self.photo, self.doc.segmentation(), mode, &mut report)?;
+                    let mask = worker.predict(
+                        &self.photo,
+                        self.doc.segmentation(),
+                        mode,
+                        &mut |event| {
+                            device = event.1;
+                            report(event);
+                        },
+                    )?;
                     self.doc.refine(true, Some(mask.into_raw())).ok_or(FAILED)?;
                 }
                 Edge::Standard | Edge::Clean => {
@@ -192,13 +236,37 @@ impl Refinement {
                         .ok_or("Could not adjust edges.")?;
                 }
             }
+            if matches!(self.edge, Edge::Matte | Edge::AlphaMatting) {
+                stages.push(RunStage {
+                    name: if self.edge == Edge::Matte {
+                        "ViTMatte"
+                    } else {
+                        "Alpha Matting"
+                    },
+                    device: Some(device),
+                    cached: false,
+                    elapsed: start.elapsed(),
+                });
+            }
             if self.edge != Edge::Standard {
+                let cached = self.doc.foreground_cached();
+                let cleanup = Instant::now();
                 report(("Cleanup", Device::Cpu));
                 self.doc.foreground(&self.photo);
+                stages.push(RunStage {
+                    name: "Cleanup",
+                    device: Some(Device::Cpu),
+                    cached,
+                    elapsed: cleanup.elapsed(),
+                });
             }
             Ok(self.doc)
         })();
         Refined {
+            run: Run {
+                stages,
+                elapsed: start.elapsed(),
+            },
             ticket: self.ticket,
             doc,
         }
