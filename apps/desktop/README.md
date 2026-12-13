@@ -118,9 +118,12 @@ opacity. Expansion grows or shrinks the mask in source pixels. Feather
 softens the boundary. Release a slider to commit one undoable edit.
 Brush corrections remain above these controls.
 
-**Cleanup** removes background color from the foreground on CPU using the
+**Decontaminate** removes background color from the foreground on CPU using the
 cached segmentation. **Standard** restores the original colors and base
-mask. Neither option needs a model. **ViTMatte** estimates a new alpha
+mask. Neither option needs a model. **Alpha Matting** uses the original segmentation
+and photo to refine translucent edges on CPU, then cleans foreground colors.
+It needs no download and stops at one million uncertain pixels or 1,500 solver
+iterations. If it fails, try **Decontaminate**. **ViTMatte** estimates a new alpha
 from the source photo and cached segmentation before CPU cleanup. A failed
 attempt keeps the last cutout. The stage labels include any CPU fallback
 reason.

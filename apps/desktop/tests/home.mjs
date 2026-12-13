@@ -193,14 +193,14 @@ try {
     await page.waitForFunction(() => document.querySelector('[aria-label="Feather"]').value === '0');
     await button('Redo').click();
     await page.waitForFunction(() => document.querySelector('[aria-label="Feather"]').value === '1');
-    await button('Cleanup').click();
+    await button('Decontaminate').click();
     await page.getByText('Cleanup · CPU').waitFor();
     const matte = button('ViTMatte');
     for (let i=0; i<2; i++) {
       await matte.click();
       await page.getByText(/Check ViTMatte in Models/).waitFor();
       assert.ok(await button('Save PNG').isEnabled());
-      assert.equal(await button('Cleanup').getAttribute('aria-pressed'), 'true');
+      assert.equal(await button('Decontaminate').getAttribute('aria-pressed'), 'true');
     }
     if (process.env.WEEDOUT_MATTE) {
       await copyFile(process.env.WEEDOUT_MATTE, resolve(profile, 'vitmatte.onnx'));
@@ -226,9 +226,9 @@ try {
     await remove.click();
     await page.getByText('Cutout ready').waitFor({timeout:120000});
     await page.getByText('Edges', {exact:true}).click();
-    await page.getByRole('button', {name:'Cleanup',exact:true}).click();
+    await page.getByRole('button', {name:'Decontaminate',exact:true}).click();
     await page.getByText('Cleanup · CPU', {exact:true}).waitFor();
-    await page.locator('button[aria-pressed=true]').filter({hasText:'Cleanup'}).waitFor();
+    await page.locator('button[aria-pressed=true]').filter({hasText:'Decontaminate'}).waitFor();
     const feather = page.getByRole('slider', {name:'Feather'});
     await feather.press('ArrowRight');
     assert.equal(await feather.inputValue(), '1');
@@ -241,7 +241,7 @@ try {
   await page.getByRole('img', {name:'café.png'}).waitFor();
   if (process.argv.includes('--inference')) {
     await page.getByText('Edges', {exact:true}).click();
-    await page.locator('button[aria-pressed=true]').filter({hasText:'Cleanup'}).waitFor();
+    await page.locator('button[aria-pressed=true]').filter({hasText:'Decontaminate'}).waitFor();
     assert.equal(await page.getByRole('slider', {name:'Feather'}).inputValue(), '1');
   }
   for (const [label, name] of [['Search filenames', 'search.png'], ['Comma-separated tags', 'tags.png']]) {
