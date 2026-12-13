@@ -249,6 +249,8 @@ pub struct CatalogEntry {
     pub label: &'static str,
     pub purpose: &'static str,
     pub refinement: bool,
+    pub notice: &'static str,
+    pub references: &'static [&'static str],
 }
 
 pub fn catalog() -> Vec<CatalogEntry> {
@@ -258,6 +260,10 @@ pub fn catalog() -> Vec<CatalogEntry> {
         label: id.label(),
         purpose,
         refinement: false,
+        notice: match id {
+            Lite | General => "Coverage of this export under the code’s MIT license is unconfirmed. Review the dataset terms.",
+        },
+        references: &["rembg upload", "BiRefNet v1", "DIS5K terms"],
     };
     vec![
         segmenter(
@@ -273,6 +279,8 @@ pub fn catalog() -> Vec<CatalogEntry> {
             label: "ViTMatte",
             purpose: "Refines the edges of an existing mask. It cannot remove a background by itself.",
             refinement: true,
+            notice: "The rembg export uses a fixed 1024 × 1024 input. The checkpoint card lists Apache-2.0. Distinctions-646 describes academic, noncommercial dataset access.",
+            references: &["ViTMatte export", "checkpoint card", "Distinctions-646"],
         },
     ]
 }

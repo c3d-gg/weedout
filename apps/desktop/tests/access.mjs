@@ -46,10 +46,10 @@ try {
               window.preload = args;
               return 'BiRefNet General · CPU only';
             case 'model_catalog': return [
-              { id: 'lite', label: 'BiRefNet General Lite', purpose: 'Small', refinement: false },
-              { id: 'general', label: 'BiRefNet General', purpose: 'Full', refinement: false },
-              { id: 'extra', label: 'Extra model', purpose: 'Another segmenter', refinement: false },
-              { id: 'matte', label: 'ViTMatte', purpose: 'Needs a mask', refinement: true },
+              { id: 'lite', label: 'BiRefNet General Lite', notice: 'Review terms.', references: ['BiRefNet v1'], purpose: 'Small', refinement: false },
+              { id: 'general', label: 'BiRefNet General', notice: 'Review terms.', references: ['BiRefNet v1'], purpose: 'Full', refinement: false },
+              { id: 'extra', label: 'Extra model', notice: 'Extra usage conditions.', references: ['checkpoint card'], purpose: 'Another segmenter', refinement: false },
+              { id: 'matte', label: 'ViTMatte', notice: 'Academic, noncommercial access.', references: ['ViTMatte export'], purpose: 'Needs a mask', refinement: true },
             ];
             case 'model_recommendation': return ['lite', 4, null, false];
             case 'model_status':
@@ -188,6 +188,9 @@ try {
         await modal.getByText(/Recommended · BiRefNet General Lite/).waitFor();
         await model.selectOption('extra');
         await modal.getByText('Another segmenter').waitFor();
+        assert.equal(await modal.getByRole('link').first().innerText(), 'checkpoint card');
+        await modal.getByText('Extra usage conditions.').waitFor();
+        assert.equal(await modal.getByText(/DIS5K/).count(), 0);
         await button('Repair').waitFor();
         assert.equal(await page.evaluate(() => localStorage.getItem('processing.model')), 'lite');
         await model.selectOption('matte');

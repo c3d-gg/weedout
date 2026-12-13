@@ -5,7 +5,12 @@
   import Acceleration from './Acceleration.svelte';
   import Reference from './Reference.svelte';
 
-  type Entry = { id: string; label: string; purpose: string; refinement: boolean };
+  import type references from './references.json';
+
+  type Entry = {
+    id: string; label: string; purpose: string; refinement: boolean;
+    notice: string; references: (keyof typeof references)[];
+  };
   type Info = [source: string, bytes: number, status: string, external: boolean, digest: string];
   type Advice = [id: string, threads: number, memory: number | null, eligible: boolean];
   let { model = $bindable(), device }: { model: string; device: string } = $props();
@@ -112,13 +117,11 @@
       <p>{(size / 1e6).toFixed(1)} MB · {size.toLocaleString('en-US')} bytes</p>
       <p class="break-all text-xs text-muted">{source}</p>
       <p class="break-all text-xs text-muted">SHA-256 · {digest}</p>
-      {#if entry?.refinement}
-        <p>rembg’s <Reference name="ViTMatte export" /> uses a fixed 1024 × 1024 input.
-          The <Reference name="checkpoint card" /> lists Apache-2.0.
-          <Reference name="Distinctions-646" /> describes academic, noncommercial dataset access.</p>
-      {:else}
-        <p>See the <Reference name="rembg upload" /> and the author’s <Reference name="BiRefNet v1" />.
-          Coverage of this export under the code’s MIT license is unconfirmed. Review <Reference name="DIS5K terms" />.</p>
+      {#if entry}
+        <p>{entry.notice}</p>
+        <div class="flex flex-wrap gap-2">
+          {#each entry.references as name}<Reference {name} />{/each}
+        </div>
       {/if}
       <p>ONNX weight rights remain under review. Check permission for your intended use, including commercial use, before downloading.</p>
 
