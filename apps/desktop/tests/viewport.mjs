@@ -180,7 +180,7 @@ try {
         }
         if (command === 'result_preview') return committed;
         if (command === 'edit_state')
-          return { ...await original(command, args), undo: true, settings: [0, 0, 3] };
+          return { ...await original(command, args), undo: true, reset: true, settings: [0, 0, 3] };
         return original(command, args);
       };
       el.value = '9';

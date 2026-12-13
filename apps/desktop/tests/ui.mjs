@@ -148,7 +148,16 @@ try {
             window.resumeState = resolve;
             window.failState = reject;
           });
-          return { width: 300, height: 150, undo: true, redo: true, settings: window.settings ?? [0,0,0], edge: 'standard' };
+          return { width: 300, height: 150, undo: true, redo: false, reset: !window.didReset,
+            settings: window.settings ?? [0,0,0], edge: window.edge ?? 'standard' };
+        }
+        if (command === 'edit_photo') {
+          window.resetAttempts ??= [];
+          window.resetAttempts.push(bytes.action);
+          if (window.resetAttempts.length === 1) throw 'Reset rejected';
+          window.didReset = true;
+          window.settings = [0, 0, 0];
+          return window.preview;
         }
         if (command === 'adjust_photo') {
           window.adjustments ??= [];
@@ -159,7 +168,11 @@ try {
           if (bytes.commit) window.settings = bytes.values;
           return window.preview;
         }
-        if (command === 'refine_photo') throw 'Check ViTMatte in Models or use Decontaminate.';
+        if (command === 'refine_photo') {
+          if (bytes.edge !== 'clean') throw 'Check ViTMatte in Models or use Decontaminate.';
+          window.edge = bytes.edge;
+          return window.preview;
+        }
         if (command === 'export_photo') {
           window.lastExport = bytes;
           if (window.delay) await new Promise(resolve => window.resumeExport = resolve);
@@ -239,9 +252,18 @@ try {
   await page.evaluate(() => window.obsolete = false);
   await page.setViewportSize({ width: 960, height: 720 });
   const erase = page.getByRole('button', { name: 'Erase' });
+  const reset = page.getByRole('button', { name: 'Reset Mask' });
   await erase.click();
+  assert.ok(await reset.isEnabled());
+  await viewport.hover();
+  await page.mouse.down();
+  assert.ok(await reset.isDisabled());
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await page.mouse.up();
+  assert.ok(await reset.isEnabled());
   await page.getByText('Edges', { exact:true }).click();
   async function checkPending() {
+    assert.ok(await reset.isDisabled());
     assert.ok(await erase.isDisabled());
     assert.ok(await page.getByLabel('Feather').isDisabled());
     assert.ok(await page.getByRole('button', { name: 'Decontaminate' }).isDisabled());
@@ -252,6 +274,7 @@ try {
   }
   await rerun.click();
   await page.waitForFunction(() => window.resumeProcess);
+  await checkPending();
   assert.ok(await save.isDisabled());
   assert.ok(await page.getByRole('button', { name: 'Copy image' }).isDisabled());
   await page.evaluate(() => {
@@ -288,6 +311,7 @@ try {
   await page.evaluate(() => window.delay = true);
   await save.click();
   await page.waitForFunction(() => window.resumeExport);
+  assert.ok(await reset.isDisabled());
   assert.ok(await rerun.isDisabled());
   await page.evaluate(() => { window.delay = false; window.resumeExport(); });
   await page.getByText('Save cancelled.').waitFor();
@@ -310,6 +334,7 @@ try {
     el.dispatchEvent(new Event('input', { bubbles:true }));
   });
   await page.waitForFunction(() => window.release);
+  assert.ok(await reset.isDisabled());
   await feather.evaluate(el => {
     for (const v of [2, 3, 4]) {
       el.value = String(v);
@@ -332,6 +357,7 @@ try {
   await page.waitForFunction(() => window.resumeState);
   assert.ok(await feather.isEnabled());
   assert.ok(await page.getByLabel('Expansion').isDisabled());
+  assert.ok(await reset.isDisabled());
   await page.evaluate(() => {
     window.delay = false;
     window.failState();
@@ -369,6 +395,21 @@ try {
   await page.waitForFunction(() => window.settings[2] === 5);
   await page.getByRole('button', {name:'ViTMatte',exact:true}).click();
   await page.getByText(/Check ViTMatte/).waitFor();
+  assert.ok(await save.isEnabled());
+
+  const clean = page.getByRole('button', { name: 'Decontaminate' });
+  await clean.click();
+  await reset.click();
+  await page.getByRole('alert').filter({ hasText: 'Reset rejected' }).waitFor();
+  assert.equal(await feather.inputValue(), '5');
+  assert.ok(await save.isEnabled());
+  await reset.click();
+  await page.waitForFunction(() => document.querySelector('[aria-label="Feather"]').value === '0');
+  assert.deepEqual(await page.evaluate(() => window.resetAttempts), ['reset', 'reset']);
+  for (const name of ['Sensitivity', 'Expansion', 'Feather'])
+    assert.equal(await page.getByLabel(name).inputValue(), '0');
+  assert.equal(await clean.getAttribute('aria-pressed'), 'true');
+  assert.ok(await reset.isDisabled());
   assert.ok(await save.isEnabled());
 
   // A failed replacement after an edit must allow reprocessing, never export.

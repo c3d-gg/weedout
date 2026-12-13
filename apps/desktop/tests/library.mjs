@@ -16,7 +16,7 @@ async function launch(run, journey) {
   const profile = resolve(root, 'web-' + run);
   const app = spawn(exe, [], { env: {
     ...process.env, WEEDOUT_MODEL_DIR: resolve(root, 'models'), WEEDOUT_LIBRARY_DIR: library,
-    WEEDOUT_WINDOW_DIR: resolve(root, 'window'), WEEDOUT_OUTPUT: resolve(root, 'output'),
+    WEEDOUT_WINDOW_DIR: resolve(root, 'window'),
     WEEDOUT_CUDA_DIR: resolve(root, 'cuda'), WEEDOUT_WEIGHTS: resolve(root, 'missing.onnx'),
     WEBVIEW2_USER_DATA_FOLDER: profile,
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=0 --disable-background-networking --host-resolver-rules="MAP * ~NOTFOUND"',
@@ -102,6 +102,12 @@ await launch(3, async (page, button) => {
   await centerAlpha(page, 0);
   await button('Redo').click();
   await centerAlpha(page, 255);
+  // The label may still describe the previous revision until save-changed arrives.
+  await page.waitForFunction(async () => {
+    const [state, message] = await window.__TAURI_INTERNALS__.invoke('save_status');
+    if (state === 'failed') throw new Error(message);
+    return state === 'safe';
+  });
   await page.getByText('Saved to Library', { exact: true }).waitFor();
 });
 
