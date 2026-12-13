@@ -117,6 +117,8 @@ fn export_blocks_replacement_until_cancel_and_keeps_the_document_on_failure() {
     assert!(workspace.start_export(2).is_err());
     let job = workspace.start_export(1).unwrap();
     assert!(workspace.exporting());
+    assert!(!workspace.close_if_empty());
+    assert!(workspace.can_leave(true).is_err());
     assert!(workspace.open(2, &photo(20)).is_err());
     drop(job);
     assert!(!workspace.exporting());
@@ -131,6 +133,7 @@ fn export_blocks_replacement_until_cancel_and_keeps_the_document_on_failure() {
             .unwrap_err()
             .contains("folder")
     );
+    assert_eq!(workspace.status().0, "private");
     let path = dir.path().join("retry.png");
     let done = workspace.start_export(1).unwrap().write(&path);
     workspace.finish_export(done).unwrap();

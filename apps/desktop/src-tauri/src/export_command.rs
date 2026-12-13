@@ -25,7 +25,10 @@ pub async fn export_photo(
                 job = job.on_background(color);
             }
             if copy {
+                #[cfg(windows)]
                 weedout::copy_image(job)?;
+                #[cfg(target_os = "linux")]
+                weedout::copy_image(job, &window)?;
                 return Ok("Copied image.");
             }
             let Some(done) = weedout::save_png(job, Some(&window))? else {
