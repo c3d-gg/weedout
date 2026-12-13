@@ -35,6 +35,12 @@ rembg. The [catalog](crates/setup/src/lib.rs) checks length and SHA-256.
 Keep model weights out of source, installers and mirrors. These checks
 identify files. They do not grant rights to use or redistribute weights.
 
+- **BiRefNet Portrait**. The [rembg release](https://github.com/danielgatis/rembg/releases/tag/v0.0.0)
+  supplies `BiRefNet-portrait-epoch_150.onnx` (972,666,916 bytes) for people
+  and headshots. The local reference matches SHA-256
+  `1ba1c8ff5a7bbfadc8d8d13fb11d7be793f91f23d9d466549e37a854f6668f99`.
+  Verify upstream provenance, training data terms and license coverage for
+  this export before release.
 - **BiRefNet General**. The [rembg release](https://github.com/danielgatis/rembg/releases/tag/v0.0.0)
   supplies `BiRefNet-general-epoch_244.onnx` (972,666,916 bytes).
   The local reference copy matches the catalog SHA-256. Verify upstream

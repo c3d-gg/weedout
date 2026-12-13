@@ -171,10 +171,12 @@ preview URL and Rust session. The illustrated comparison is an example.
 
 Before launch, set `ORT_DYLIB_PATH` to the absolute path of a trusted
 [ONNX Runtime 1.26 CPU library](../../crates/processing/README.md).
-Open **Models** and select BiRefNet General Lite (224,005,088 bytes) or
-BiRefNet General (972,666,916 bytes) for the next run. Selecting ViTMatte
+Open **Models** and select BiRefNet General Lite (224,005,088 bytes),
+General or Portrait (972,666,916 bytes each) for the next run. Choose
+Portrait for people and headshots. Selecting ViTMatte
 only checks the optional refiner. Review the source and SHA-256, then
 choose **Download** to fetch that file from the displayed rembg release.
+For invalid weights, **Repair** downloads and verifies a replacement.
 Cancel stops the transfer. Retry starts from scratch. Only a complete file
 with the expected SHA-256 replaces the model in
 `%LOCALAPPDATA%\gg.c3d.weedout\models`. After setup, choose Retry on an
@@ -188,7 +190,8 @@ After building the embedded app, run
 `pnpm --filter @weedout/desktop exec node tests/models.mjs` for a fresh
 offline status check. With `WEEDOUT_GENERAL` pointing at the pinned ONNX
 and `ORT_DYLIB_PATH` set, append `--offline-general` to run CPU inference
-with an isolated copy of General as the only model. Append `--download` to exercise cancellation, retry,
+with an isolated copy of General as the only model. Use `WEEDOUT_PORTRAIT` and
+`--offline-portrait` for the corresponding Portrait-only check. Append `--download` to exercise cancellation, retry,
 verification and CPU inference after restart with WebView DNS blocked and
 an unreachable HTTPS proxy. The test removes its temporary model directory.
 

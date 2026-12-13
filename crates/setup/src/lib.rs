@@ -96,6 +96,7 @@ impl Download<'_> {
 pub enum SegmenterId {
     Lite,
     General,
+    Portrait,
 }
 
 impl SegmenterId {
@@ -103,6 +104,7 @@ impl SegmenterId {
         match self {
             Self::Lite => "BiRefNet General Lite",
             Self::General => "BiRefNet General",
+            Self::Portrait => "BiRefNet Portrait",
         }
     }
 
@@ -110,12 +112,20 @@ impl SegmenterId {
         match self {
             Self::Lite => "birefnet-general-lite.onnx",
             Self::General => "birefnet-general.onnx",
+            Self::Portrait => "birefnet-portrait.onnx",
         }
     }
 
     pub fn release(self) -> (Model, &'static str) {
         match self {
             Self::Lite => (LITE, SOURCE),
+            Self::Portrait => (
+                Model {
+                    size: 972_666_916,
+                    sha256: "1ba1c8ff5a7bbfadc8d8d13fb11d7be793f91f23d9d466549e37a854f6668f99",
+                },
+                "https://github.com/danielgatis/rembg/releases/download/v0.0.0/BiRefNet-portrait-epoch_150.onnx",
+            ),
             Self::General => (
                 Model {
                     size: 972_666_916,

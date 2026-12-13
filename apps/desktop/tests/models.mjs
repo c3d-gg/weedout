@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { copyFile, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -8,7 +8,9 @@ import { chromium } from 'playwright-core';
 
 const online = process.argv.includes('--download');
 const general = process.argv.includes('--offline-general');
-assert.ok(!(general && online));
+const portrait = process.argv.includes('--offline-portrait');
+assert.ok([general, portrait, online].filter(Boolean).length <= 1);
+const selected = portrait ? 'portrait' : 'general';
 const root = await mkdtemp(resolve(tmpdir(), 'weedout-model-'));
 async function launch(offline) {
   const profile = resolve(root, offline ? 'offline' : 'fresh');
@@ -34,16 +36,22 @@ async function launch(offline) {
     await button('Models').click();
     await page.getByText(/github.com\/danielgatis\/rembg/).waitFor();
     await page.getByText(/224,005,088 bytes/).waitFor();
-    if (offline && general) {
+    if (offline && (general || portrait)) {
       await page.getByText('Not installed').waitFor();
-      await page.getByLabel('Model', { exact: true }).selectOption('general');
+      await page.getByLabel('Model', { exact: true }).selectOption(selected);
     }
     if (!offline) {
       await page.getByText('Not installed').waitFor();
       if (!online) {
-        await page.getByLabel('Model', { exact: true }).selectOption('general');
+        await page.getByLabel('Model', { exact: true }).selectOption(selected);
         await page.getByText(/972,666,916 bytes/).waitFor();
-        await page.getByText(/58f621f00f5d756097615970a88a791584600dcf7c45b18a0a6267535a1ebd3c/).waitFor();
+        if (portrait) {
+          await page.getByText(/People and headshots/).waitFor();
+          await page.getByText(/BiRefNet-portrait-epoch_150.onnx/).waitFor();
+          await page.getByText(/1ba1c8ff5a7bbfadc8d8d13fb11d7be793f91f23d9d466549e37a854f6668f99/).waitFor();
+        } else {
+          await page.getByText(/58f621f00f5d756097615970a88a791584600dcf7c45b18a0a6267535a1ebd3c/).waitFor();
+        }
         await page.getByText('Not installed').waitFor();
         return;
       }
@@ -71,6 +79,15 @@ async function launch(offline) {
     await page.getByLabel('Processing device').selectOption('cpu');
     await button('Remove background').click();
     await page.getByText('Cutout ready').waitFor({ timeout: 180000 });
+    if (portrait) {
+      await page.getByText('Removing background · BiRefNet Portrait · CPU only').waitFor();
+      await writeFile(resolve(root, 'birefnet-portrait.onnx'), 'corrupt');
+      await button('Run again').click();
+      await page.getByRole('alert').filter({ hasText: /install or repair BiRefNet Portrait/ }).waitFor();
+      await button('Models').click();
+      await page.getByText('Invalid size or SHA-256').waitFor();
+      await button('Repair').waitFor();
+    }
     if (general) await page.getByText('Removing background · BiRefNet General · CPU only').waitFor();
   } catch (error) {
     console.error(await browser?.contexts()[0]?.pages()[0]?.locator('body').innerText());
@@ -83,7 +100,8 @@ async function launch(offline) {
 try {
   await launch(false);
   if (general) await copyFile(process.env.WEEDOUT_GENERAL, resolve(root, 'birefnet-general.onnx'));
-  if (online || general) await launch(true);
+  if (portrait) await copyFile(process.env.WEEDOUT_PORTRAIT, resolve(root, 'birefnet-portrait.onnx'));
+  if (online || general || portrait) await launch(true);
 } finally {
   await rm(root, { recursive: true, force: true, maxRetries: 10 });
 }

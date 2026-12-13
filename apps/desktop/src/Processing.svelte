@@ -40,7 +40,7 @@
       <option value="auto">Automatic</option>
       <option value="cpu">CPU only</option>
     </select>
-    <span class="text-xs text-muted">Next · {model === 'general' ? 'General' : 'Lite'}</span>
+    <span class="text-xs text-muted">Next · <span class="capitalize">{model}</span></span>
     <Button aria-disabled={running || disabled} aria-busy={running} onclick={process}>
       {running ? 'Processing…' : error ? 'Retry' : result ? 'Run again' : 'Remove background'}
     </Button>
