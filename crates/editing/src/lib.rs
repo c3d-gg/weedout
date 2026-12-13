@@ -9,6 +9,7 @@ type Point = (f32, f32);
 
 #[derive(Clone)]
 struct Edge {
+    closed_form: bool,
     matte: Option<GrayImage>,
     foreground: OnceLock<RgbImage>,
 }
@@ -26,6 +27,8 @@ enum Edit {
 pub struct Edits {
     #[serde(default)]
     clean: bool,
+    #[serde(default)]
+    closed_form: bool,
     #[serde(default)]
     matte: Option<Vec<u8>>,
     settings: Settings,
@@ -68,6 +71,7 @@ pub struct Document {
 
 /// Immutable pixels for a worker. Foreground cleanup can run after releasing the editor.
 pub struct Snapshot {
+    source: Option<Arc<GrayImage>>,
     photo: Arc<RgbImage>,
     mask: Arc<GrayImage>,
     segmentation: Arc<GrayImage>,
@@ -77,16 +81,34 @@ pub struct Snapshot {
 impl Snapshot {
     pub fn pixels(&self) -> (&RgbImage, &GrayImage) {
         let rgb = self.edge.as_ref().map_or(self.photo.as_ref(), |edge| {
-            edge.foreground(&self.photo, &self.segmentation)
+            edge.foreground(&self.photo, &self.segmentation, self.source.as_deref())
         });
         (rgb, &self.mask)
     }
 }
 
 impl Edge {
-    fn foreground(&self, photo: &RgbImage, segmentation: &GrayImage) -> &RgbImage {
+    fn foreground(
+        &self,
+        photo: &RgbImage,
+        segmentation: &GrayImage,
+        source: Option<&GrayImage>,
+    ) -> &RgbImage {
         self.foreground.get_or_init(|| {
-            edges::decontaminate(photo, self.matte.as_ref().unwrap_or(segmentation))
+            let mut result =
+                edges::decontaminate(photo, self.matte.as_ref().unwrap_or(segmentation));
+            if self.closed_form
+                && let Some(source) = source
+            {
+                for ((pixel, original), &opacity) in
+                    result.pixels_mut().zip(photo.pixels()).zip(source.iter())
+                {
+                    if opacity == 0 {
+                        *pixel = *original;
+                    }
+                }
+            }
+            result
         })
     }
 }
@@ -94,6 +116,7 @@ impl Edge {
 impl Document {
     pub fn snapshot(&self, photo: Arc<RgbImage>) -> Snapshot {
         Snapshot {
+            source: self.scratch.source.clone(),
             photo,
             mask: self.mask.clone(),
             segmentation: self.active_segmentation().clone(),
@@ -177,6 +200,7 @@ impl Document {
 
     pub fn refinement(&self) -> &'static str {
         match self.edge() {
+            Some(edge) if edge.closed_form => "alpha",
             Some(edge) if edge.matte.is_some() => "matte",
             Some(_) => "clean",
             None => "standard",
@@ -188,10 +212,23 @@ impl Document {
         let Some(edge) = self.edge() else {
             return photo;
         };
-        edge.foreground(photo, self.segmentation())
+        edge.foreground(photo, self.segmentation(), self.scratch.source.as_deref())
     }
 
     pub fn refine(&mut self, clean: bool, alpha: Option<Vec<u8>>) -> Option<()> {
+        self.apply_refinement(clean, alpha, false)
+    }
+
+    pub fn refine_alpha(&mut self, alpha: Vec<u8>) -> Option<()> {
+        self.apply_refinement(true, Some(alpha), true)
+    }
+
+    fn apply_refinement(
+        &mut self,
+        clean: bool,
+        alpha: Option<Vec<u8>>,
+        closed_form: bool,
+    ) -> Option<()> {
         let matte =
             match alpha {
                 Some(bytes) if clean && bytes.len() == self.mask.len() => Some(
@@ -206,11 +243,16 @@ impl Document {
             self.history[self.start()..self.cursor]
                 .iter()
                 .find_map(|edit| match edit {
-                    Edit::Refine(Some(edge)) if edge.matte == matte => Some(edge.clone()),
+                    Edit::Refine(Some(edge))
+                        if edge.closed_form == closed_form && edge.matte == matte =>
+                    {
+                        Some(edge.clone())
+                    }
                     _ => None,
                 })
                 .unwrap_or_else(|| {
                     Arc::new(Edge {
+                        closed_form,
                         matte,
                         foreground: OnceLock::new(),
                     })
@@ -243,6 +285,7 @@ impl Document {
     pub fn edits(&self) -> Edits {
         Edits {
             clean: self.edge().is_some(),
+            closed_form: self.edge().is_some_and(|edge| edge.closed_form),
             matte: self
                 .edge()
                 .and_then(|e| e.matte.as_ref())
@@ -272,7 +315,12 @@ impl Document {
             return None;
         }
         let mut doc = Self::from_alpha(width, height, alpha)?;
-        if edits.clean || edits.matte.is_some() {
+        if edits.closed_form {
+            if !edits.clean {
+                return None;
+            }
+            doc.refine_alpha(edits.matte?)?;
+        } else if edits.clean || edits.matte.is_some() {
             doc.refine(edits.clean, edits.matte)?;
         }
         if edits.settings != (0, 0, 0) {
