@@ -1,0 +1,12 @@
+[package]
+name = "weedout-setup"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+sha2 = "0.11"
+tempfile = "3"
+reqwest = { version = "0.13", default-features = false, features = ["native-tls"] }
+tokio = { version = "1", features = ["sync", "macros"] }

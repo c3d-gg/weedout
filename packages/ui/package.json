@@ -1,0 +1,13 @@
+{
+  "name": "@weedout/ui",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": { "style": "./theme.css", "default": "./index.ts" },
+  "peerDependencies": {
+    "svelte": "^5.60.2"
+  },
+  "dependencies": {
+    "bits-ui": "^2.24.1"
+  }
+}

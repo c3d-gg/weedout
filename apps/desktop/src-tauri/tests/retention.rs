@@ -1,0 +1,201 @@
+use image::{ImageFormat, RgbImage};
+use std::io::Cursor;
+use weedout::Workspace;
+use weedout_application::{CpuModel, Library, Mode, ProcessingError, Processor};
+
+fn photo() -> Vec<u8> {
+    let mut bytes = Cursor::new(Vec::new());
+    RgbImage::new(4, 3)
+        .write_to(&mut bytes, ImageFormat::Png)
+        .unwrap();
+    bytes.into_inner()
+}
+
+struct Synthetic;
+impl CpuModel for Synthetic {
+    fn segment(&mut self, photo: &RgbImage) -> Result<image::GrayImage, ProcessingError> {
+        Ok(image::GrayImage::new(photo.width(), photo.height()))
+    }
+}
+
+#[test]
+fn private_work_never_enters_library_and_discard_cannot_interrupt_export() {
+    let dir = tempfile::tempdir().unwrap();
+    let lib = Library::new(dir.path());
+    let mut w = Workspace::default();
+    w.open(1, &photo()).unwrap();
+    let mut worker = Processor::with_loader(|| Ok(Synthetic));
+    let done = w.start(1, Mode::Cpu).unwrap().run(&mut worker, |_| {});
+    w.finish(done).unwrap();
+    assert!(w.next_save().is_none());
+    assert_eq!(w.status().0, "private");
+    assert!(w.open(2, &photo()).unwrap_err().contains("private"));
+    let job = w.start_export(1).unwrap();
+    assert!(w.can_leave(true).unwrap_err().contains("export"));
+    assert!(w.import(2, &photo(), None, true).is_err());
+    // A clipboard consumer reads the pixels but returns no PNG completion.
+    assert_eq!(job.pixels().dimensions(), (4, 3));
+    drop(job);
+    assert_eq!(w.status().0, "private");
+    assert!(w.can_leave(false).unwrap_err().contains("Save PNG"));
+    assert!(
+        !w.import(2, b"private/path.jpg", None, true)
+            .unwrap_err()
+            .contains("path")
+    );
+    assert!(w.active().unwrap().mask().is_some());
+    w.import(2, &photo(), None, true).unwrap();
+    assert!(lib.entries().unwrap().is_empty());
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+}
+
+#[test]
+fn failed_save_blocks_replacement_until_retry_or_explicit_discard() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("storage");
+    let lib = Library::new(&path);
+    let mut w = Workspace::default();
+    w.import(1, &photo(), Some((&lib, "sample.png")), false)
+        .unwrap();
+    let job = w.next_save().unwrap();
+    assert!(w.can_leave(true).is_err());
+    w.saved(job.write());
+    assert_eq!(w.status().0, "failed");
+    assert!(w.can_leave(false).unwrap_err().contains("Reconnect"));
+    assert!(w.can_leave(true).is_ok());
+    std::fs::create_dir(path).unwrap();
+    w.retry();
+    let done = w.next_save().unwrap().write();
+    w.saved(done);
+    let mut worker = Processor::with_loader(|| Ok(Synthetic));
+    let done = w.start(1, Mode::Cpu).unwrap().run(&mut worker, |_| {});
+    w.finish(done).unwrap();
+    let done = w.next_save().unwrap().write();
+    w.saved(done);
+    w.can_leave(false).unwrap();
+    let id = &lib.entries().unwrap()[0].id;
+    let mut fresh = Workspace::default();
+    let original = fresh.reopen(2, &lib, id, false).unwrap();
+    assert_eq!(image::load_from_memory(&original).unwrap().width(), 4);
+    assert_eq!(
+        image::load_from_memory(&fresh.result_preview(2).unwrap().encode().unwrap())
+            .unwrap()
+            .into_rgba8()[(0, 0)][3],
+        0
+    );
+    assert_eq!(fresh.status().0, "safe");
+}
+
+#[test]
+fn transparent_source_reopens_with_its_own_alpha_before_processing() {
+    let dir = tempfile::tempdir().unwrap();
+    let lib = Library::new(dir.path());
+    let source = image::RgbaImage::from_pixel(3, 2, image::Rgba([36, 92, 201, 82]));
+    let mut bytes = Cursor::new(Vec::new());
+    source.write_to(&mut bytes, ImageFormat::Png).unwrap();
+    let mut w = Workspace::default();
+    w.import(1, bytes.get_ref(), Some((&lib, "alpha.png")), false)
+        .unwrap();
+    let done = w.next_save().unwrap().write();
+    w.saved(done);
+    let preview = w
+        .reopen(2, &lib, &lib.entries().unwrap()[0].id, false)
+        .unwrap();
+    assert_eq!(
+        image::load_from_memory(&preview).unwrap().into_rgba8(),
+        source
+    );
+    assert!(w.active().unwrap().mask().is_none());
+}
+
+#[test]
+#[cfg(windows)]
+#[ignore = "requires a built custom-protocol desktop app and WebView2"]
+fn desktop_library_journey() {
+    let profile = tempfile::tempdir().unwrap();
+    let root = profile.path().join("library");
+    std::fs::create_dir(&root).unwrap();
+    let lib = Library::new(&root);
+    for name in ["moon.png", "sun.png"] {
+        let mut s = lib.import(name, RgbImage::new(128, 128)).unwrap();
+        s.apply_mask(image::GrayImage::from_pixel(128, 128, image::Luma([255])));
+        let done = s.start_save().unwrap().write();
+        s.complete_save(done);
+        assert!(s.save_error().is_none());
+    }
+    let status = std::process::Command::new("node")
+        .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/.."))
+        .arg("tests/library.mjs")
+        .arg(profile.path())
+        .arg(env!("CARGO_BIN_EXE_weedout"))
+        .status()
+        .unwrap();
+    assert!(status.success());
+}
+
+#[test]
+fn late_import_cannot_replace_a_newer_session_even_with_the_same_photo_id() {
+    use std::sync::Mutex;
+    let workspace = Mutex::new(Workspace::default());
+    workspace.lock().unwrap().open(1, &photo()).unwrap();
+    let pending = workspace.lock().unwrap().begin_replace(true).unwrap();
+    std::thread::scope(|scope| {
+        let worker = scope.spawn(|| pending.import(1, &photo(), None).unwrap());
+        let mut current = workspace.lock().unwrap();
+        current.import(1, &photo(), None, true).unwrap();
+        assert!(current.install(worker.join().unwrap()).is_err());
+        assert_eq!(current.status().0, "private");
+    });
+}
+
+#[test]
+fn discard_permission_does_not_cover_a_later_processing_result() {
+    let mut w = Workspace::default();
+    w.open(1, &photo()).unwrap();
+    let pending = w
+        .begin_replace(true)
+        .unwrap()
+        .import(2, &photo(), None)
+        .unwrap();
+    let mut worker = Processor::with_loader(|| Ok(Synthetic));
+    let done = w.start(1, Mode::Cpu).unwrap().run(&mut worker, |_| {});
+    w.finish(done).unwrap();
+    assert!(w.install(pending).is_err());
+    assert!(w.edit_state(1).is_ok());
+}
+
+#[test]
+fn closing_an_empty_window_invalidates_pending_and_queued_opens() {
+    let mut w = Workspace::default();
+    let pending = w.begin_replace(false).unwrap();
+    assert!(!w.close_if_empty(), "queue close while opening");
+    w.mark_closed();
+    assert!(
+        w.install(pending.import(1, &photo(), None).unwrap())
+            .is_err()
+    );
+    assert!(w.open(2, &photo()).is_err());
+    assert!(w.active().is_none());
+}
+
+#[test]
+fn reopen_rechecks_export_before_installing_the_prepared_project() {
+    let dir = tempfile::tempdir().unwrap();
+    let lib = Library::new(dir.path());
+    let mut s = lib.import("saved", RgbImage::new(8, 8)).unwrap();
+    let done = s.start_save().unwrap().write();
+    s.complete_save(done);
+    let mut w = Workspace::default();
+    w.open(1, &photo()).unwrap();
+    let mut worker = Processor::with_loader(|| Ok(Synthetic));
+    let done = w.start(1, Mode::Cpu).unwrap().run(&mut worker, |_| {});
+    w.finish(done).unwrap();
+    let project = w
+        .begin_replace(true)
+        .unwrap()
+        .reopen(2, &lib, &lib.entries().unwrap()[0].id)
+        .unwrap();
+    let _export = w.start_export(1).unwrap();
+    assert!(w.install(project).unwrap_err().contains("export"));
+    assert!(w.edit_state(1).is_ok());
+}

@@ -1,0 +1,96 @@
+<script lang="ts">
+  import { tick, untrack } from 'svelte';
+  import { Channel, invoke } from '@tauri-apps/api/core';
+  import { Button, Dialog } from '@weedout/ui';
+  import Reference from './Reference.svelte';
+
+  let selector = $state<HTMLSelectElement>();
+  let action = $state<HTMLButtonElement>();
+  let matte = $state(false);
+  let checkId = 0;
+  let source = $state('');
+  let size = $state(0);
+  let status = $state('');
+  let external = $state(false);
+  let running = $state(false);
+  let received = $state(0);
+  let error = $state('');
+
+  async function check(failure = '') {
+    if (running) return;
+    const id = ++checkId;
+    status = source = error = '';
+    external = false;
+    try {
+      const info = await invoke<[string, number, string, boolean]>('model_status', { matte });
+      if (id !== checkId) return;
+      [source, size, status, external] = info;
+      error = failure;
+    } catch {
+      if (id === checkId) error = 'Could not check the model. Try again.';
+    }
+  }
+
+  async function download() {
+    error = '';
+    received = 0;
+    running = true;
+    const progress = new Channel<number>();
+    progress.onmessage = bytes => received = bytes;
+    await tick();
+    const initial = document.activeElement;
+    try {
+      await invoke('download_model', { progress, matte });
+      status = 'Verified · SHA-256';
+    } catch (reason) {
+      error = typeof reason === 'string' ? reason : 'Download interrupted.';
+    } finally {
+      const restore = initial === document.activeElement;
+      running = false;
+      if (error) await check(error);
+      await tick();
+      if (restore) (action ?? selector)?.focus();
+    }
+  }
+</script>
+
+<Dialog title="Models">
+  {#snippet trigger()}Models{/snippet}
+  <section {@attach () => { void untrack(check); }} class="mt-4 grid gap-3 text-sm">
+    <select bind:this={selector} aria-label="Model" class="w-full rounded border border-line bg-panel p-2" disabled={running}
+      onchange={event => { matte = event.currentTarget.value === 'matte'; void check(); }}>
+      <option selected={!matte} value="lite">BiRefNet General Lite</option>
+      <option selected={matte} value="matte">ViTMatte · Optional</option>
+    </select>
+    {#if source}
+      <p class="break-all text-xs text-muted">{source}</p>
+      <p>{size.toLocaleString('en-US')} bytes · {matte ? 'Fine edge refinement' : 'Local background removal'}</p>
+      {#if matte}
+        <p>rembg’s <Reference name="ViTMatte export" /> uses a fixed 1024 × 1024 input.
+          The <Reference name="checkpoint card" /> lists Apache-2.0.
+          <Reference name="Distinctions-646" /> describes academic, noncommercial dataset access.</p>
+      {:else}
+        <p>See the <Reference name="rembg upload" /> and the author’s <Reference name="BiRefNet v1" />.
+          Coverage of this export under the code’s MIT license is unconfirmed. Review <Reference name="DIS5K terms" />.</p>
+      {/if}
+      <p>ONNX weight rights remain under review. Check permission for your intended use, including commercial use, before downloading.</p>
+    {/if}
+    {#if running}
+      <progress aria-label="Model download" class="w-full" value={received} max={size}></progress>
+      <p role="status">{received === size ? 'Verifying SHA-256…' : `Downloading · ${Math.floor(100 * received / size)}%`}</p>
+      <Button disabled={received === size} onclick={() => invoke('cancel_model')}>Cancel</Button>
+    {:else}
+      {#if error && !status}
+        <Button onclick={() => { selector?.focus(); void check(); }}>Retry</Button>
+      {:else}
+        <p role="status">{status || 'Checking local model…'}</p>
+      {/if}
+      {#if external}
+        <p>Using WEEDOUT_WEIGHTS. Clear it and restart to download here.</p>
+      {:else if status && !status.startsWith('Verified')}
+        <Button bind:ref={action} onclick={download}>{error ? 'Retry' : 'Download'}</Button>
+      {/if}
+    {/if}
+    {#if error}<p role="alert" class="text-error">{error}</p>{/if}
+  </section>
+</Dialog>

@@ -1,0 +1,217 @@
+# Desktop interaction checks
+
+From the workspace root, run `pnpm --filter @weedout/desktop test:ui`.
+This builds the production frontend and uses installed Edge headlessly
+with a temporary loopback Vite preview. To use installed Chrome instead,
+set `UI_BROWSER=chrome`. No extra browser download is required.
+
+The test exercises keyboard focus, dismissal, pointer and keyboard comparison,
+button states and reduced motion at 100%, 125%, 150% and 200% device scale.
+At 125% and 200%, the suite also exercises Library, model setup, processing
+and export with simulated desktop commands, including failure and retry.
+Clipboard writes are simulated to preserve the system clipboard and force
+the denied and pending states. Check real clipboard access and physical
+monitor changes separately in the packaged desktop app.
+
+Use Ctrl+O on Home to open a photo. In the editor, Ctrl+Z undoes an edit,
+Ctrl+Y redoes it and Ctrl+S saves a PNG. Escape dismisses a dialog, cancels
+a tag draft or returns from the editor to Home. Tab moves between controls.
+
+## Ubuntu native input
+
+From the source root on a disposable Ubuntu machine, run
+`bash apps/desktop/tests/linux-input.sh /absolute/path/to/extracted-folder`
+with a trusted portable build. In addition to the Ubuntu package test
+prerequisites, provide Bubblewrap with user namespaces enabled, JWM,
+xdotool, xprop, setxkbmap, Russian and US XKB layouts and GTK 3
+introspection. The script creates a private
+network namespace, Xvfb display, D-Bus session and temporary home.
+Run the shell wrapper only. It drives a synthetic GTK source, Ctrl+V,
+the file picker, invalid inputs, Library saves and private close choices.
+It needs no model. It does not cover Wayland or clipboard export.
+
+## Windows header and placement
+
+Drag the empty header or the Weedout wordmark to move the window.
+Double-click there to maximize or restore. The Close button follows the
+same protections as Alt+F4. Ubuntu keeps its native window controls.
+
+Windows remembers the normal bounds and maximized state in
+`%LOCALAPPDATA%\gg.c3d.weedout\window-v1.json`. Bounds use logical pixels rebased to the monitor origin.
+Windows translates the saved workspace rectangle before Weedout fits
+the outer frame to the current work area. A missing display falls back to the
+primary display. A damaged file falls back to the default size.
+Setting `WEEDOUT_LIBRARY_DIR` disables the default placement file.
+Set `WEEDOUT_WINDOW_DIR` to a temporary folder to test restarts in isolation.
+
+Finish `pnpm check` before building the smoke executable. Cargo tests can
+replace it with a build that expects the development server.
+After `pnpm smoke`, run `pnpm --filter @weedout/desktop exec node tests/window.mjs`
+to exercise the Windows controls, keyboard activation, normal and maximized
+restarts, closing while minimized, damaged settings and a missing display.
+The test compares physical bounds across restarts on each attached display
+and after moving a window during discard confirmation. For native coverage
+of different scaling or left and top taskbars, run it with those layouts.
+Check physical dragging and edge resizing separately.
+
+## Retention and recovery
+
+Private mode is the default at launch. Home can resume the current private
+photo in memory. Closing or replacing it prompts before discarding unexported
+work. The Library setting applies to the next import, including drops and pastes.
+The active photo keeps its own retention choice.
+
+By default, saved projects live in `%LOCALAPPDATA%\gg.c3d.weedout\library-v1`.
+For isolated runs, set `WEEDOUT_LIBRARY_DIR` to a dedicated temporary folder.
+Wait for **Saved to Library** before closing. If a write fails, reconnect the
+storage or resolve the reported problem and choose **Retry save**. Exporting
+a PNG preserves the rendered result but leaves a failed project save pending.
+
+Home shows the three newest imports. Open **Library** to search filenames,
+filter by favorite or tag, or edit a photo’s comma-separated tags. Clear
+the tag field and save to remove all tags. **Resume edit** returns to the
+live document, including unsaved work.
+
+In **Library storage**, type the full path of an existing parent folder or
+choose **Browse…** on Windows. Cancelling the picker preserves the typed
+path. Confirm with **Use folder** to switch.
+Weedout creates or reopens its own marked **Weedout Library** subfolder.
+Switching changes the browser and future imports. Existing projects stay
+in place and an open edit still saves to its original location. Choose
+**Use default** to return. Reconnect an unavailable drive before retrying.
+Keep the folder together, including the marker and per-project label files.
+
+For the offline Windows journey, build the frontend and run
+`cargo test --locked -p weedout --features custom-protocol --test retention desktop_library_journey -- --ignored`.
+It launches WebView2 five times with synthetic projects, missing weights
+and isolated profiles, and checks saved pixels after a disconnect and retry.
+
+## Photo inspection
+
+Drag the photo to pan and use the wheel to zoom at the pointer. With the
+canvas focused, use arrows to pan, + or - to zoom, and 0 to fit. Zoom is
+relative to fit. With a result, drag the divider or tab to it and use the
+arrow keys. Home shows the cutout and End shows the original.
+
+The UI suite checks the editor with a simulated binary import at 320 × 240
+and runs a generated pair of previews through the same viewport in Vite.
+It checks pixels at four display scales, resizing, a simulated scale change,
+pointer capture loss and comparison limits. No model or photo is needed.
+
+## Correcting a cutout
+
+Choose Erase or Restore to work on the whole cutout. Set the radius in
+source pixels. The ring follows zoom, and the arrow keys still pan while
+the canvas has focus. Choose Compare to return to the divider and drag
+to pan. Undo and Redo step through completed changes.
+
+The brush draws on a temporary preview. Releasing the pointer sends one
+batch of source coordinates to Rust, which replaces the preview with the
+committed mask rendered at preview size. An interrupted drag is discarded.
+The UI suite checks this at four display scales. The WebView2 inference
+test below also exercises erase, undo, redo and restore on a CPU cutout.
+
+## Edges
+
+After removing a background, open **Edges**. Sensitivity adjusts partial
+opacity. Expansion grows or shrinks the mask in source pixels. Feather
+softens the boundary. Release a slider to commit one undoable edit.
+Brush corrections remain above these controls.
+
+**Cleanup** removes background color from the foreground on CPU using the
+cached segmentation. **Standard** restores the original colors and base
+mask. Neither option needs a model. **ViTMatte** estimates a new alpha
+from the source photo and cached segmentation before CPU cleanup. A failed
+attempt keeps the last cutout. The stage labels include any CPU fallback
+reason.
+
+To install the optional model, select ViTMatte in **Models**, review the
+source and size (114,423,212 bytes), then choose **Download**. Weedout
+verifies SHA-256 before installation and again when loading vitmatte.onnx.
+An external WEEDOUT_WEIGHTS file overrides only the segmentation model.
+
+For the separate real CPU test, set ORT_DYLIB_PATH and WEEDOUT_MODEL_DIR
+to the trusted runtime and directory containing both installed weights.
+Set WEEDOUT_FIXTURES to a directory with fine.png and translucent.png.
+Run `cargo test --locked -p weedout-application --test refine -- --ignored`.
+For the Windows inference test below, set WEEDOUT_MATTE to the verified
+file to exercise installation status and retry with a temporary copy.
+
+## Home and import
+
+Run `pnpm smoke` at the workspace root to build the embedded debug app,
+then `pnpm --filter @weedout/desktop exec node tests/home.mjs` on Windows.
+The test launches that app with an isolated profile and temporary debugging
+port. It drives WebView2 with generated images, intercepts the file chooser,
+simulates cancellation, dispatches file drags and synthetic paste events,
+and checks keyboard resume and preview dimensions. Check the Windows picker,
+Explorer drag and real clipboard formats separately on a test desktop.
+
+Home uses WebView2's file input and native HTML drag events. Tauri's path
+drop handler is disabled so Windows delivers files to the webview. Paste
+requires an image exposed as a file by the clipboard event. The frontend
+passes encoded bytes through raw IPC. Rust decodes and orients the photo on
+a worker, creates a PNG preview up to 1536 pixels per side, then replaces
+the active RGB session. The preview retains source transparency. The input
+limit is 64 MiB encoded and 256 MiB decoded. Home and Resume share the same
+preview URL and Rust session. The illustrated comparison is an example.
+
+## Offline processing
+
+Before launch, set `ORT_DYLIB_PATH` to the absolute path of a trusted
+[ONNX Runtime 1.26 CPU library](../../crates/processing/README.md).
+Open **Models** to check BiRefNet General Lite locally. Choose **Download**
+to fetch 224,005,088 bytes from the displayed rembg release on GitHub.
+Cancel stops the transfer. Retry starts from scratch. Only a complete file
+with the expected SHA-256 replaces the model in
+`%LOCALAPPDATA%\gg.c3d.weedout\models`. After setup, choose Retry on an
+open photo or Remove background on a new one, even offline.
+
+For isolated storage set `WEEDOUT_MODEL_DIR` before launch. An explicit
+`WEEDOUT_WEIGHTS` file takes precedence and disables downloads. Restart
+after changing environment variables. Weedout never searches other installs.
+
+After building the embedded app, run
+`pnpm --filter @weedout/desktop exec node tests/models.mjs` for a fresh
+offline status check. Append `--download` to exercise cancellation, retry,
+verification and CPU inference after restart with WebView DNS blocked and
+an unreachable HTTPS proxy. The test removes its temporary model directory.
+
+On Home, open **Processing settings** to choose Automatic or CPU only and
+optionally preload the model at startup. The WebView saves these choices
+locally. The device selector beside Remove background updates the same choice.
+Automatic tries CUDA on Windows x64 and explains any CPU fallback. CPU only
+skips CUDA. The app reports preparation and inference and reuses loaded sessions.
+See [NVIDIA setup and hardware checks](../../crates/acceleration/README.md).
+Home stays available during inference. A new photo can queue behind a running
+cutout, and replacing the photo discards the previous job's result.
+A failed retry leaves the previous cutout visible. The original and cutout
+use separate PNG blob URLs at the same preview size. Full-size RGB and
+alpha stay in Rust.
+
+After `pnpm smoke`, run
+`pnpm --filter @weedout/desktop exec node tests/home.mjs --inference`
+from the workspace root with both variables set. This Windows test starts
+with a missing model, copies the weights into its isolated test profile,
+retries, switches photos mid-run and checks the new transparent preview.
+Without the flag it stops after checking missing-model feedback and retry.
+
+## Windows export
+
+After processing, choose Transparent or Solid color and select **Save PNG**
+or **Copy image**. Both use the committed source-size cutout, independent of
+the viewport and comparison divider. Copy replaces the Windows clipboard.
+Clipboard copies are temporary. Copy leaves the private discard prompt in place. Only a successful PNG write covers
+the exported revision. Neither operation saves a project.
+
+Save uses a native picker. Existing PNGs require a separate confirmation
+with No selected by default. Cancel or retry without losing edits. During
+export, wait for the result before closing or returning Home.
+
+Run native dialog automation in an interactive Windows session with
+`cargo test --locked -p weedout --test save -- --ignored`. It selects
+a temporary PNG and exercises cancellation and both overwrite decisions.
+The opt-in clipboard test (`cargo test --locked -p weedout --test clipboard -- --ignored`)
+requires permission to create a separate window station and desktop.
+It aborts if isolation fails. Never run clipboard writes on a personal
+clipboard as a fallback. The desktop UI suite simulates export IPC.

@@ -1,0 +1,10 @@
+{
+  "name": "@weedout/viewport",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": "./index.ts",
+  "scripts": {
+    "check": "tsc && node --test tests/*.test.ts"
+  }
+}

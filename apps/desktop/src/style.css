@@ -1,0 +1,11 @@
+@import "tailwindcss";
+@import "@weedout/ui";
+
+@media (prefers-reduced-motion: no-preference) {
+  .drop-target { transition: background-color 140ms, border-color 140ms; }
+  canvas.revealed, .complete { animation: reveal 140ms var(--ease-touch); }
+  @keyframes reveal { from { opacity: .65; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  progress:indeterminate { display: none; }
+}

@@ -1,0 +1,178 @@
+import assert from 'node:assert/strict';
+import { spawn, execFileSync } from 'node:child_process';
+import { readFile, mkdtemp, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { chromium } from 'playwright-core';
+
+const root = await mkdtemp(resolve('../../target/window-'));
+const library = resolve(root, 'library');
+const exe = resolve(process.argv[2] || '../../target/debug/weedout.exe');
+
+// Limit Win32 operations to the process just launched. All key presses use its own WebView.
+function native(pid, action, handle = 0) {
+  return execFileSync('powershell.exe', ['-NoProfile', '-Command', `
+    Add-Type -Name Window -Namespace Test -MemberDefinition '
+      [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
+      [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr w,[System.Runtime.InteropServices.Out] int[] rect);
+      [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr w,int x,int y,int width,int height,bool paint);
+      [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool IsIconic(IntPtr w);
+      [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr w);
+      [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr w,int msg,IntPtr wp,IntPtr lp);
+    '
+    $null = [Test.Window]::SetThreadDpiAwarenessContext([IntPtr](-4))
+    $app = Get-Process -Id ${pid}
+    $w = if (${handle}) { [IntPtr]${handle} } else { $app.MainWindowHandle }
+    if (!$w.ToInt64()) { throw 'No visible window' }
+    ${action}
+  `], { windowsHide: true, encoding: 'utf8' }).trim();
+}
+
+async function launch(run, journey) {
+  const profile = resolve(root, 'web-' + run);
+  const app = spawn(exe, [], { env: {
+    ...process.env, WEEDOUT_WINDOW_DIR: root, WEEDOUT_MODEL_DIR: root, WEEDOUT_LIBRARY_DIR: library,
+    WEEDOUT_CUDA_DIR: resolve(root, 'cuda'), WEEDOUT_WEIGHTS: resolve(root, 'missing.onnx'),
+    WEBVIEW2_USER_DATA_FOLDER: profile,
+    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=0 --disable-background-networking --host-resolver-rules="MAP * ~NOTFOUND"',
+  }});
+  let browser;
+  try {
+    let port;
+    for (let i = 0; i < 150 && !port && app.exitCode === null; i++) {
+      await delay(100);
+      port = (await readFile(resolve(profile, 'EBWebView/DevToolsActivePort'), 'utf8').catch(() => '')).split('\n')[0].trim();
+    }
+    assert.ok(port);
+    browser = await chromium.connectOverCDP('http://127.0.0.1:' + port);
+    const context = browser.contexts()[0];
+    const page = context.pages()[0] ?? await context.waitForEvent('page');
+    page.setDefaultTimeout(6000);
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.getByText('Local background removal').waitFor();
+    const button = name => page.getByRole('banner').getByRole('button', { name, exact: true });
+    // MainWindowHandle can change to a helper window while the caption is minimized.
+    const hwnd = Number(native(app.pid, 'if ($app.MainWindowTitle -ne "Weedout") { throw "Expected Weedout" }; $w'));
+    await journey(page, button, action => native(app.pid, action, hwnd));
+    for (let i = 0; i < 50 && app.exitCode === null; i++) await delay(100);
+    assert.equal(app.exitCode, 0);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser?.close();
+    app.kill();
+  }
+}
+
+const bounds = page => page.evaluate(() => [screenX, screenY, outerWidth, outerHeight]);
+let normal, displays;
+await launch(1, async (page, button, win) => {
+  displays = JSON.parse(win(`
+    Add-Type -AssemblyName System.Windows.Forms
+    ConvertTo-Json -InputObject @([Windows.Forms.Screen]::AllScreens |
+      Sort-Object Primary -Descending | ForEach-Object { $_.WorkingArea })
+  `));
+  const { X, Y } = displays[0];
+  assert.equal(win(`[Test.Window]::MoveWindow($w,${X + 32},${Y + 36},690,460,$true)`), 'True');
+  await delay(200);
+  normal = await bounds(page);
+  await button('Maximize').press('Enter');
+  await button('Restore').waitFor();
+  assert.equal(win('[Test.Window]::IsZoomed($w)'), 'True');
+  await button('Minimize').press('Enter');
+  assert.equal(win('[Test.Window]::IsIconic($w)'), 'True');
+  assert.equal(win('[Test.Window]::PostMessageW($w,16,[IntPtr]::Zero,[IntPtr]::Zero)'), 'True');
+});
+await launch(2, async (page, button, win) => {
+  await button('Restore').waitFor();
+  assert.equal(win('[Test.Window]::IsZoomed($w)'), 'True');
+  await button('Restore').click();
+  await button('Maximize').waitFor();
+  assert.deepEqual(await bounds(page), normal);
+  await button('Minimize').press('Enter');
+  assert.equal(win('[Test.Window]::IsIconic($w)'), 'True');
+  assert.equal(win('[Test.Window]::PostMessageW($w,16,[IntPtr]::Zero,[IntPtr]::Zero)'), 'True');
+});
+await launch(3, async (page, button, win) => {
+  assert.equal(win('[Test.Window]::IsIconic($w)'), 'False');
+  assert.deepEqual(await bounds(page), normal);
+  // Deliver only the second press to Tauri's drag region, without global pointer input.
+  const doublePress = () => page.getByRole('banner').dispatchEvent('mousedown', { button: 0, detail: 2 });
+  await doublePress();
+  await button('Restore').waitFor();
+  await doublePress();
+  await button('Maximize').waitFor();
+  await button('Close').click();
+});
+const settings = resolve(root, 'window-v1.json');
+for (const [run, data] of [[4, '{'], [5, JSON.stringify({
+  monitor: 'removed', x: -90000, y: 70000, width: 90000, height: 400, maximized: false,
+})]]) {
+  await writeFile(settings, data);
+  await launch(run, async (page, button) => {
+    await button('Maximize').waitFor();
+    assert.ok(await page.evaluate(() =>
+      screenX >= screen.availLeft && screenY >= screen.availTop &&
+      screenX + outerWidth <= screen.availLeft + screen.availWidth + 1 &&
+      screenY + outerHeight <= screen.availTop + screen.availHeight + 1));
+    await button('Close').click();
+  });
+}
+// Compare physical frames across repeated restarts on every attached display.
+const frame = win => win('$r = New-Object int[] 4; if (![Test.Window]::GetWindowRect($w,$r)) { throw "No frame" }; $r -join ","');
+for (const [i, area] of displays.entries()) {
+  let original;
+  for (let restart = 0; restart < 3; restart++) {
+    await launch(`display-${i}-${restart}`, async (page, button, win) => {
+      if (!restart) {
+        const x = area.X + 23, y = area.Y + 31;
+        const move = `[Test.Window]::MoveWindow($w,${x},${y},${area.Width - 70},${area.Height - 80},$true)`;
+        // Let the DPI transition settle before sizing the outer frame.
+        win(move);
+        win(move);
+        original = frame(win);
+        assert.equal(original, [x, y, area.X + area.Width - 47, area.Y + area.Height - 49].join(','));
+      } else {
+        if (restart === 2) {
+          await button('Restore').click();
+          await button('Maximize').waitFor();
+        }
+        assert.equal(frame(win), original);
+      }
+      if (!restart) {
+        await button('Minimize').press('Enter');
+        assert.equal(win('[Test.Window]::IsIconic($w)'), 'True');
+        assert.equal(win('[Test.Window]::PostMessageW($w,16,[IntPtr]::Zero,[IntPtr]::Zero)'), 'True');
+      } else {
+        if (restart === 1) {
+          await button('Maximize').press('Enter');
+          await button('Restore').waitFor();
+        }
+        await button('Close').press('Space');
+      }
+    });
+  }
+}
+// The frame can change while a guarded close waits for confirmation.
+let confirmed;
+await launch('confirm', async (page, button, win) => {
+  const png = await page.evaluate(() => document.createElement('canvas').toDataURL().split(',')[1]);
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'private.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64'),
+  });
+  await page.getByText('Private · in memory only').waitFor();
+  await button('Close').click();
+  const discard = page.getByRole('button', { name: 'Discard', exact: true });
+  await discard.waitFor();
+  const { X, Y, Width, Height } = displays[0];
+  const move = `[Test.Window]::MoveWindow($w,${X + 50},${Y + 50},${Width - 120},${Height - 120},$true)`;
+  win(move);
+  win(move);
+  confirmed = frame(win);
+  await discard.click();
+});
+await launch('confirmed', async (page, button, win) => {
+  assert.equal(frame(win), confirmed);
+  await button('Close').click();
+});
+console.log('Windows controls and isolated restarts passed');

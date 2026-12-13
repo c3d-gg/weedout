@@ -1,0 +1,41 @@
+<!doctype html>
+<link rel="stylesheet" href="../../src/style.css">
+<main class="grid h-dvh"></main>
+<script type="module">
+  import { mount } from 'svelte';
+  import { PhotoViewport } from '../../index.ts';
+  async function preview(color) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 100;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, 100, 100);
+    if (color === 'blue' && location.search === '?overlap') {
+      ctx.clearRect(0, 0, 100, 100);
+      ctx.fillStyle = 'rgba(255,0,0,.5)';
+      ctx.fillRect(0, 0, 50, 100);
+    }
+    if (color === 'red' && location.search) {
+      ctx.clearRect(0, 0, 100, 100);
+      ctx.fillStyle = 'rgba(255,0,0,.5)';
+      ctx.fillRect(0, 0, 100, 100);
+    }
+    ctx.fillStyle = 'lime';
+    ctx.fillRect(23, 23, 4, 4);
+    return URL.createObjectURL(await new Promise(done => canvas.toBlob(done)));
+  }
+  const authoritative = await (await fetch(await preview('blue'))).arrayBuffer();
+  window.edits = [];
+  window.__TAURI_INTERNALS__ = {
+    invoke: async (command, args) => {
+      if (command === 'edit_state') return { width: 1000, height: 1000, undo: !!window.edits.length, redo: false, settings: [0, 0, 0], edge: 'standard' };
+      if (command !== 'edit_photo') throw Error(command);
+      window.edits.push(args);
+      return authoritative;
+    },
+  };
+  mount(PhotoViewport, {
+    target: document.querySelector('main'),
+    props: { photoId: 7, original: await preview('red'), result: await preview('blue'), name: 'Pair' },
+  });
+</script>

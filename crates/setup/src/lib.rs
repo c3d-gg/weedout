@@ -1,0 +1,175 @@
+use sha2::{Digest, Sha256};
+use std::{
+    fs::File,
+    io::{self, Read, Write},
+    path::Path,
+};
+
+pub struct Model {
+    pub size: u64,
+    pub sha256: &'static str,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Status {
+    Missing,
+    Invalid,
+    Verified,
+    Unreadable,
+}
+
+impl Model {
+    pub fn status(&self, path: &Path) -> Status {
+        let file = match File::open(path) {
+            Ok(file) => file,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Status::Missing,
+            Err(_) => return Status::Unreadable,
+        };
+        let mut hash = Sha256::new();
+        let mut reader = file.take(self.size + 1);
+        let mut buf = [0; 65536];
+        loop {
+            match reader.read(&mut buf) {
+                Ok(0) => break,
+                Ok(n) => hash.update(&buf[..n]),
+                Err(_) => return Status::Unreadable,
+            }
+        }
+        if reader.limit() == 1
+            && hash
+                .finalize()
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect::<String>()
+                == self.sha256
+        {
+            Status::Verified
+        } else {
+            Status::Invalid
+        }
+    }
+}
+
+use tempfile::NamedTempFile;
+
+pub struct Download<'a> {
+    model: &'a Model,
+    path: &'a Path,
+    temp: NamedTempFile,
+    received: u64,
+}
+
+impl Model {
+    pub fn begin<'a>(&'a self, path: &'a Path) -> io::Result<Download<'a>> {
+        let dir = path.parent().ok_or(io::ErrorKind::InvalidInput)?;
+        std::fs::create_dir_all(dir)?;
+        Ok(Download {
+            model: self,
+            path,
+            temp: NamedTempFile::new_in(dir)?,
+            received: 0,
+        })
+    }
+}
+
+impl Download<'_> {
+    pub fn append(&mut self, chunk: &[u8]) -> io::Result<u64> {
+        self.received += chunk.len() as u64;
+        if self.received > self.model.size {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        self.temp.write_all(chunk)?;
+        Ok(self.received)
+    }
+
+    pub fn finish(self) -> io::Result<()> {
+        if self.model.status(self.temp.path()) != Status::Verified {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        self.temp.persist(self.path)?;
+        Ok(())
+    }
+}
+
+pub const LITE: Model = Model {
+    size: 224_005_088,
+    sha256: "5600024376f572a557870a5eb0afb1e5961636bef4e1e22132025467d0f03333",
+};
+pub const SOURCE: &str = "https://github.com/danielgatis/rembg/releases/download/v0.0.0/BiRefNet-general-bb_swin_v1_tiny-epoch_232.onnx";
+
+pub const MATTE: Model = Model {
+    size: 114_423_212,
+    sha256: "d232841ac9d9657df3e62f6c92ed425ee25df18d337245cd8b903fc1ba183631",
+};
+pub const MATTE_SOURCE: &str = "https://github.com/danielgatis/rembg/releases/download/v0.0.0/vitmatte-small-distinctions-646.onnx";
+
+pub async fn acquire(
+    path: &Path,
+    cancelled: tokio::sync::mpsc::Receiver<()>,
+    progress: impl FnMut(u64),
+) -> Result<(), &'static str> {
+    download(false, path, cancelled, progress).await
+}
+
+pub async fn download(
+    matte: bool,
+    path: &Path,
+    mut cancelled: tokio::sync::mpsc::Receiver<()>,
+    mut progress: impl FnMut(u64),
+) -> Result<(), &'static str> {
+    const NETWORK: &str = "Download interrupted. Check your connection and retry.";
+    const STORAGE: &str = "Cannot save the model. Check free space and folder permissions.";
+    const INVALID: &str = "Size or SHA-256 verification failed. Retry the download.";
+    let (model, source) = if matte {
+        (MATTE, MATTE_SOURCE)
+    } else {
+        (LITE, SOURCE)
+    };
+    let transfer = async {
+        let mut download = model.begin(path).map_err(|_| STORAGE)?;
+        let client = reqwest::Client::builder()
+            .https_only(true)
+            .read_timeout(std::time::Duration::from_secs(45))
+            .build()
+            .map_err(|_| NETWORK)?;
+        let mut response = client
+            .get(source)
+            .send()
+            .await
+            .map_err(|_| NETWORK)?
+            .error_for_status()
+            .map_err(|_| NETWORK)?;
+        if response
+            .content_length()
+            .is_some_and(|size| size != model.size)
+        {
+            return Err(INVALID);
+        }
+        let mut last = 0;
+        while let Some(chunk) = response.chunk().await.map_err(|_| NETWORK)? {
+            let bytes = download.append(&chunk).map_err(|e| {
+                if e.kind() == io::ErrorKind::InvalidData {
+                    INVALID
+                } else {
+                    STORAGE
+                }
+            })?;
+            if bytes == model.size || bytes - last >= 1024 * 1024 {
+                progress(bytes);
+                last = bytes;
+            }
+        }
+        download.finish().map_err(|e| {
+            if e.kind() == io::ErrorKind::InvalidData {
+                INVALID
+            } else {
+                STORAGE
+            }
+        })
+    };
+    tokio::select! {
+        biased;
+        _ = cancelled.recv() => Err("Download cancelled."),
+        result = transfer => result,
+    }
+}

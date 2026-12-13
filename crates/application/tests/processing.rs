@@ -1,0 +1,227 @@
+use image::RgbImage;
+use weedout_application::{Mode, ProcessingError, Processor, Session};
+
+#[test]
+fn missing_model_gives_private_install_guidance() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut worker = Processor::new(dir.path().join("private.onnx"));
+    let mut doc = Session::open(RgbImage::new(8, 8)).unwrap();
+    let done = doc
+        .start_processing(Mode::Cpu)
+        .unwrap()
+        .run(&mut worker, |_| {});
+    assert_eq!(
+        doc.complete_processing(done),
+        Err(ProcessingError::ModelUnavailable)
+    );
+    assert!(
+        ProcessingError::ModelUnavailable
+            .to_string()
+            .contains("Install BiRefNet General Lite")
+    );
+    assert!(doc.mask().is_none());
+}
+
+use image::{GrayImage, Luma};
+use weedout_application::{CpuModel, Device, Stage};
+
+struct Solid;
+
+impl CpuModel for Solid {
+    fn segment(&mut self, photo: &RgbImage) -> Result<GrayImage, ProcessingError> {
+        Ok(GrayImage::from_pixel(
+            photo.width(),
+            photo.height(),
+            Luma([255]),
+        ))
+    }
+}
+
+#[test]
+fn automatic_fallback_is_visible_during_inference_and_after_success() {
+    let mut worker = Processor::with_loader(|| Ok(Solid));
+    let mut doc = Session::open(RgbImage::new(8, 8)).unwrap();
+    for (mode, device) in [
+        (
+            Mode::Auto,
+            Device::CpuFallback("This build has no GPU backend."),
+        ),
+        (Mode::Cpu, Device::Cpu),
+    ] {
+        let mut events = vec![];
+        let done = doc.start_processing(mode).unwrap().run(&mut worker, |p| {
+            events.push((p.stage, p.device));
+        });
+        doc.complete_processing(done).unwrap();
+        assert_eq!(
+            events,
+            [(Stage::PreparingModel, device), (Stage::Segmenting, device)]
+        );
+        assert_eq!(doc.last_device(), Some(device));
+        assert_eq!(doc.mask().unwrap().get_pixel(0, 0)[0], 255);
+    }
+}
+
+#[test]
+fn verified_session_survives_removal_of_the_weights_between_photos() {
+    let dir = tempfile::tempdir().unwrap();
+    let weights = dir.path().join("model");
+    std::fs::write(&weights, b"fixture").unwrap();
+    let source = weights.clone();
+    let mut worker = Processor::with_loader(move || {
+        if std::fs::read(&source).ok().as_deref() == Some(b"fixture") {
+            Ok(Solid)
+        } else {
+            Err(ProcessingError::ModelUnavailable)
+        }
+    });
+    for size in [8, 16] {
+        let mut doc = Session::open(RgbImage::new(size, size)).unwrap();
+        let done = doc
+            .start_processing(Mode::Cpu)
+            .unwrap()
+            .run(&mut worker, |_| {});
+        doc.complete_processing(done).unwrap();
+        assert_eq!(doc.mask().unwrap().dimensions(), (size, size));
+        if size == 8 {
+            std::fs::remove_file(&weights).unwrap();
+        }
+    }
+}
+
+#[test]
+fn failed_retry_keeps_the_cutout_editable_and_exportable_and_allows_recovery() {
+    struct Once(bool);
+    impl CpuModel for Once {
+        fn segment(&mut self, photo: &RgbImage) -> Result<GrayImage, ProcessingError> {
+            if self.0 {
+                return Err(ProcessingError::Inference);
+            }
+            self.0 = true;
+            Solid.segment(photo)
+        }
+    }
+    let mut worker = Processor::with_loader(|| Ok(Once(false)));
+    let mut doc = Session::open(RgbImage::new(16, 16)).unwrap();
+    let mut process = |doc: &mut Session| {
+        let done = doc
+            .start_processing(Mode::Cpu)
+            .unwrap()
+            .run(&mut worker, |_| {});
+        doc.complete_processing(done)
+    };
+    process(&mut doc).unwrap();
+    assert_eq!(process(&mut doc), Err(ProcessingError::Inference));
+    assert_eq!(doc.revision(), 1);
+    doc.begin(5., 5., 3., 1., false);
+    doc.finish();
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("result.png");
+    doc.export_png(&file).unwrap();
+    let output = image::open(file).unwrap().into_rgba8();
+    assert_eq!(output.get_pixel(5, 5)[3], 0);
+    assert_eq!(output.get_pixel(15, 15)[3], 255);
+    process(&mut doc).unwrap();
+}
+
+#[test]
+fn changing_photos_discards_late_progress_and_results_even_at_identical_size() {
+    let mut worker = Processor::with_loader(|| Ok(Solid));
+    let mut doc = Session::open(RgbImage::new(8, 8)).unwrap();
+    let old = doc.start_processing(Mode::Auto).unwrap();
+    doc = Session::open(RgbImage::new(8, 8)).unwrap();
+    let done = old.run(&mut worker, |event| assert!(!doc.accepts(&event)));
+    assert_eq!(
+        doc.complete_processing(done),
+        Err(ProcessingError::Obsolete)
+    );
+    assert_eq!(doc.last_device(), None);
+    assert!(doc.mask().is_none());
+}
+
+#[test]
+fn only_the_latest_request_for_an_unchanged_revision_can_commit() {
+    let mut worker = Processor::with_loader(|| Ok(Solid));
+    let mut doc = Session::open(RgbImage::new(8, 8)).unwrap();
+    let first = doc.start_processing(Mode::Auto).unwrap();
+    let second = doc.start_processing(Mode::Cpu).unwrap();
+    let done = second.run(&mut worker, |event| assert!(doc.accepts(&event)));
+    doc.complete_processing(done).unwrap();
+    let stale = first.run(&mut worker, |_| {});
+    assert_eq!(
+        doc.complete_processing(stale),
+        Err(ProcessingError::Obsolete)
+    );
+    assert_eq!(doc.last_device(), Some(Device::Cpu));
+
+    let retry = doc.start_processing(Mode::Auto).unwrap();
+    doc.begin(4., 4., 2., 1., false);
+    doc.finish();
+    let late = retry.run(&mut worker, |_| {});
+    assert_eq!(
+        doc.complete_processing(late),
+        Err(ProcessingError::Obsolete)
+    );
+    assert_eq!(doc.mask().unwrap().get_pixel(4, 4)[0], 0);
+    assert_eq!(doc.revision(), 2);
+}
+
+#[test]
+fn late_completion_cannot_interrupt_a_brush_gesture() {
+    let mut worker = Processor::with_loader(|| Ok(Solid));
+    let mut doc = Session::open(RgbImage::new(8, 8)).unwrap();
+    doc.apply_mask(GrayImage::from_pixel(8, 8, Luma([255])));
+    let job = doc.start_processing(Mode::Auto).unwrap();
+    doc.begin(4., 4., 2., 1., false);
+    assert!(doc.start_processing(Mode::Cpu).is_none());
+    let done = job.run(&mut worker, |_| {});
+    assert_eq!(
+        doc.complete_processing(done),
+        Err(ProcessingError::Obsolete)
+    );
+    assert_eq!(doc.last_device(), None);
+    doc.finish();
+    assert_eq!(doc.mask().unwrap().get_pixel(4, 4)[0], 0);
+}
+#[test]
+fn failed_cuda_inference_retries_on_cpu_and_explains_why() {
+    struct Broken;
+    impl CpuModel for Broken {
+        fn segment(&mut self, _: &RgbImage) -> Result<GrayImage, ProcessingError> {
+            Err(ProcessingError::Inference)
+        }
+    }
+    let mut worker = Processor::with_loader(|| Ok(Solid)).with_cuda_loader(|| Ok(Broken));
+    assert_eq!(worker.preload(Mode::Auto), Ok(Device::Cuda));
+    let mut doc = Session::open(RgbImage::new(8, 8)).unwrap();
+    let mut events = vec![];
+    let done = doc
+        .start_processing(Mode::Auto)
+        .unwrap()
+        .run(&mut worker, |p| events.push((p.stage, p.device)));
+    doc.complete_processing(done).unwrap();
+    let fallback = Device::CpuFallback("CUDA inference failed. Try freeing GPU memory.");
+    assert_eq!(
+        events,
+        [
+            (Stage::PreparingModel, Device::Cuda),
+            (Stage::Segmenting, Device::Cuda),
+            (Stage::PreparingModel, fallback),
+            (Stage::Segmenting, fallback)
+        ]
+    );
+    assert_eq!(doc.last_device(), Some(fallback));
+}
+
+#[test]
+fn processing_and_export_reserve_the_result_until_completion_or_drop() {
+    let mut session = Session::open(RgbImage::new(2, 2)).unwrap();
+    assert!(session.apply_mask(GrayImage::new(2, 2)));
+    let job = session.start_processing(Mode::Cpu).unwrap();
+    assert!(session.start_export().is_err());
+    drop(job);
+    let export = session.start_export().unwrap();
+    assert!(session.start_processing(Mode::Auto).is_none());
+    drop(export);
+    assert!(session.start_processing(Mode::Auto).is_some());
+}

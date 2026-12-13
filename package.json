@@ -1,0 +1,19 @@
+{
+  "name": "weedout",
+  "private": true,
+  "license": "MIT",
+  "packageManager": "pnpm@11.20.0",
+  "scripts": {
+    "dev": "pnpm --filter @weedout/desktop tauri dev",
+    "boundaries": "node scripts/boundaries.mjs",
+    "check": "pnpm boundaries && node scripts/boundaries.test.mjs && pnpm -r check && pnpm -r build && cargo test --workspace --locked",
+    "smoke": "pnpm -r build && cargo build --locked -p weedout --features custom-protocol && powershell.exe -NoProfile -File apps/desktop/tests/startup.ps1",
+    "start": "pnpm --filter @weedout/desktop build && cargo run --locked -p weedout --features custom-protocol"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "dependency-cruiser": "^18.9.1",
+    "svelte": "^5.60.2",
+    "typescript": "^6.0.3"
+  }
+}

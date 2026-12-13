@@ -1,0 +1,190 @@
+[
+  {
+    "url": "https://files.pythonhosted.org/packages/52/de/823919be3b9d0ccbf1f784035423c5f18f4267fb0123558d58b813c6ec86/nvidia_cuda_nvrtc_cu12-12.9.86-py3-none-win_amd64.whl",
+    "size": 76408187,
+    "sha256": "72972ebdcf504d69462d3bcd67e7b81edd25d0fb85a2c46d3ea3517666636349",
+    "files": {
+      "nvrtc-builtins64_129.dll": {
+        "size": 7217664,
+        "sha256": "c405226b0b394ed8bdc593bb1419b94a989f93248ed2873e8f2e0e27c1688ca1"
+      },
+      "nvrtc64_120_0.alt.dll": {
+        "size": 89899520,
+        "sha256": "ac56a4d3b5a99f294523abec28b8f648b96324a9277622a450ec20ddb9e2c47d"
+      },
+      "nvrtc64_120_0.dll": {
+        "size": 89832960,
+        "sha256": "0cc63349fedffeec1660b30955e8028b6e4e4c26cf1e41c56dc4569fd5eca82c"
+      },
+      "nvidia_cuda_nvrtc_cu12-12.9.86-py3-none-win_amd64-License.txt": {
+        "size": 59262,
+        "sha256": "ad6f5853fba0ca0d159d0f58d49ae49830c2f8c93f7a92648b9ce90adb4c6ccd"
+      }
+    }
+  },
+  {
+    "url": "https://files.pythonhosted.org/packages/59/df/e7c3a360be4f7b93cee39271b792669baeb3846c58a4df6dfcf187a7ffab/nvidia_cuda_runtime_cu12-12.9.79-py3-none-win_amd64.whl",
+    "size": 3591604,
+    "sha256": "8e018af8fa02363876860388bd10ccb89eb9ab8fb0aa749aaf58430a9f7c4891",
+    "files": {
+      "cudart64_12.dll": {
+        "size": 583680,
+        "sha256": "760c38928bbe5759f7b31ed6692599eb7ec83cedd5702e84c2b72028a89837e1"
+      },
+      "nvidia_cuda_runtime_cu12-12.9.79-py3-none-win_amd64-License.txt": {
+        "size": 59262,
+        "sha256": "ad6f5853fba0ca0d159d0f58d49ae49830c2f8c93f7a92648b9ce90adb4c6ccd"
+      }
+    }
+  },
+  {
+    "url": "https://files.pythonhosted.org/packages/20/ee/29955203338515b940bd4f60ffdbc073428f25ef9bfbce44c9a066aedc5c/nvidia_cufft_cu12-11.4.1.4-py3-none-win_amd64.whl",
+    "size": 200067309,
+    "sha256": "8e5bfaac795e93f80611f807d42844e8e27e340e0cde270dcb6c65386d795b80",
+    "files": {
+      "cufft64_11.dll": {
+        "size": 287136768,
+        "sha256": "5b90655ca9cdf5d91cbdf2c72b995ec937eed0aef2d6954370c711b45c929b35"
+      },
+      "cufftw64_11.dll": {
+        "size": 163328,
+        "sha256": "1c72f91689ee00f20bf606574fbc24ebd9115a3146ad359de2a2917b8de39ec6"
+      },
+      "nvidia_cufft_cu12-11.4.1.4-py3-none-win_amd64-License.txt": {
+        "size": 59262,
+        "sha256": "ad6f5853fba0ca0d159d0f58d49ae49830c2f8c93f7a92648b9ce90adb4c6ccd"
+      }
+    }
+  },
+  {
+    "url": "https://files.pythonhosted.org/packages/e5/98/1bd66fd09cbe1a5920cb36ba87029d511db7cca93979e635fd431ad3b6c0/nvidia_curand_cu12-10.3.10.19-py3-none-win_amd64.whl",
+    "size": 68774847,
+    "sha256": "e8129e6ac40dc123bd948e33d3e11b4aa617d87a583fa2f21b3210e90c743cde",
+    "files": {
+      "curand64_10.dll": {
+        "size": 79197696,
+        "sha256": "4d6d16c9941c4f7a7e49d5c43df25d408a2a8503d8cc1eb9808e0e0c2cde36d4"
+      },
+      "nvidia_curand_cu12-10.3.10.19-py3-none-win_amd64-License.txt": {
+        "size": 59262,
+        "sha256": "ad6f5853fba0ca0d159d0f58d49ae49830c2f8c93f7a92648b9ce90adb4c6ccd"
+      }
+    }
+  },
+  {
+    "url": "https://files.pythonhosted.org/packages/3e/fe/ed733d2337cdde5af83f6520778c90d5fe6bd5e5cbca16e368e8392ae5f8/nvidia_cudnn_cu12-9.29.0.40-py3-none-win_amd64.whl",
+    "size": 698319054,
+    "sha256": "69e3b98a4307d9981cdb9503e252a9c7d1d760ded838b5728db98b714ba97088",
+    "files": {
+      "cudnn64_9.dll": {
+        "size": 275056,
+        "sha256": "668200996003bba8806f55b02874f89950649b14e4a502a133831ce79c5c8214"
+      },
+      "cudnn_adv64_9.dll": {
+        "size": 229649008,
+        "sha256": "db7a08fa82c9b3aba9635b4b555d76a5424f5c6534596bca431ff7b39a330946"
+      },
+      "cudnn_cnn64_9.dll": {
+        "size": 2873456,
+        "sha256": "1b139b84a9bd2b350e6d3d60bd43b76240e93cbc3b652110f3a920861761442d"
+      },
+      "cudnn_engines_precompiled64_9.dll": {
+        "size": 524801136,
+        "sha256": "270cb1f0bb787bd7983589200576748d8996b18bb88c4b59a8dbb26d1c98b3c1"
+      },
+      "cudnn_engines_runtime_compiled64_9.dll": {
+        "size": 41131632,
+        "sha256": "81b59fa9703958363566af2dc285749479cc1eea297d85b6dbae2fe7855164a5"
+      },
+      "cudnn_engines_tensor_ir64_9.dll": {
+        "size": 156784,
+        "sha256": "15b7100dd303a31d162c48b2a2f4b785044635853fc32f32f656e49338d93ebc"
+      },
+      "cudnn_ext64_9.dll": {
+        "size": 130672,
+        "sha256": "ca3e124f685d7a75411122bd1d7b152a8503edc7fe8f3e35df805597904a0912"
+      },
+      "cudnn_graph64_9.dll": {
+        "size": 100056688,
+        "sha256": "45cce1360a8bb7d710fda82d535d63f5f8ee69e0e3a958f955a73dbae06e01f4"
+      },
+      "cudnn_heuristic64_9.dll": {
+        "size": 97306224,
+        "sha256": "332aaa33ed50034ed5f18d72aee4e035b26307910afa478eb0ec989207b6ee5d"
+      },
+      "cudnn_ops64_9.dll": {
+        "size": 89940080,
+        "sha256": "1c1911dd7c4489a288cfcc3ac3dbb36e86ac573e446008e65c3d692401ee1b3d"
+      },
+      "nvidia_cudnn_cu12-9.29.0.40-py3-none-win_amd64-LICENSE": {
+        "size": 29574,
+        "sha256": "295a1b7118d3417f5d6a943e5f87b59e2a0631fb277129c3b15dee6248adc7cf"
+      }
+    }
+  },
+  {
+    "url": "https://files.pythonhosted.org/packages/20/e2/fc9a0e985249d873150276d5afb02e39a66817fedbf1a385724393e505ed/nvidia_cublas_cu12-12.9.2.10-py3-none-win_amd64.whl",
+    "size": 553162896,
+    "sha256": "623f43027d40d44ceadf0043f002bd25cf353e8f13ce90b9a87057019f560661",
+    "files": {
+      "cublas64_12.dll": {
+        "size": 102518272,
+        "sha256": "52ce5ba0ec5327d39be6021f0f9362d2ed4d64d7206f9b5afc06398d827b8e82"
+      },
+      "cublasLt64_12.dll": {
+        "size": 668673536,
+        "sha256": "71705a7cf0923f4ab034d0d2620bbfc989ff669ac3d79f868b7a7c597ca559c5"
+      },
+      "nvblas64_12.dll": {
+        "size": 334848,
+        "sha256": "f54ac264becdb8ac866cbc0cce74f1dfe0e0c1f6e60a0629f222490d210302cd"
+      },
+      "nvidia_cublas_cu12-12.9.2.10-py3-none-win_amd64-License.txt": {
+        "size": 59262,
+        "sha256": "ad6f5853fba0ca0d159d0f58d49ae49830c2f8c93f7a92648b9ce90adb4c6ccd"
+      }
+    }
+  },
+  {
+    "url": "https://files.pythonhosted.org/packages/dd/7e/2eecb277d8a98184d881fb98a738363fd4f14577a4d2d7f8264266e82623/nvidia_nvjitlink_cu12-12.9.86-py3-none-win_amd64.whl",
+    "size": 35584936,
+    "sha256": "cc6fcec260ca843c10e34c936921a1c426b351753587fdd638e8cff7b16bb9db",
+    "files": {
+      "nvJitLink_120_0.dll": {
+        "size": 87359488,
+        "sha256": "998494a8eff0d8382b41ba443d668e3eaea7b67852256ca2982c841cd5bed47a"
+      },
+      "nvidia_nvjitlink_cu12-12.9.86-py3-none-win_amd64-License.txt": {
+        "size": 59262,
+        "sha256": "ad6f5853fba0ca0d159d0f58d49ae49830c2f8c93f7a92648b9ce90adb4c6ccd"
+      }
+    }
+  },
+  {
+    "url": "https://files.pythonhosted.org/packages/a4/e4/9b378a5466ea0bed65e5beb8e09254973c580a6522810a38afbcc45e5105/onnxruntime_gpu-1.26.0-cp312-cp312-win_amd64.whl",
+    "size": 226548963,
+    "sha256": "5f49c44689894650990e4c8a857d2edafc276fbd79bba57ceb224bd18d25d491",
+    "files": {
+      "onnxruntime-LICENSE": {
+        "size": 1094,
+        "sha256": "c250d6278f0b47a6439fb7592b08b58a55eb9f535aa49a1db63211c3f982b674"
+      },
+      "onnxruntime-ThirdPartyNotices.txt": {
+        "size": 331175,
+        "sha256": "fb0af774b4d7cffc5b9d046f2aaeade2f37df2f80abf8033c95dfffcc77a8866"
+      },
+      "onnxruntime_providers_cuda.dll": {
+        "size": 340580664,
+        "sha256": "46f3de043ee9467a64dc3e2e97deb447301b9c0daf9fbe7963870586e24d7ded"
+      },
+      "onnxruntime_providers_shared.dll": {
+        "size": 21816,
+        "sha256": "d32b7b553ecb9b33c1f8ffa1f8633e88480b41a035186b0ace46bc6a77ddf6a8"
+      },
+      "onnxruntime.dll": {
+        "size": 16401248,
+        "sha256": "c233af066f77141cb68a37bcc048b48c72b6f2927421593b9afd683ff59a18d9"
+      }
+    }
+  }
+]

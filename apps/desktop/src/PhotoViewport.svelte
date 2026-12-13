@@ -1,0 +1,305 @@
+<script lang="ts">
+  import { replacePreview } from './preview';
+  import Edges from './Edges.svelte';
+  import { invoke } from '@tauri-apps/api/core';
+  import { sourceView, startStroke, type EditState, type Tool } from './stroke';
+  import { untrack } from 'svelte';
+  import { Button } from '@weedout/ui';
+  import { divider, fit, fitScale, pan, zoomAt, resize, type View } from '@weedout/viewport';
+
+  let { adjusting = $bindable(false), cpu = "auto", original, displayed = $bindable(), result = $bindable(), name, photoId, editing = $bindable(false), disabled = false }:
+    { adjusting?: boolean; cpu?: string; original: string; displayed?: string; result?: string; name: string; photoId?: number; editing?: boolean; disabled?: boolean } = $props();
+  let canvas: HTMLCanvasElement;
+  let source = $state<HTMLImageElement>();
+  let loaded = $state<HTMLImageElement>();
+  const cutout = $derived(result ? loaded : undefined);
+  let view = $state<View>();
+  let split = $state(.5);
+  let width = $state(0);
+  let height = $state(0);
+  let ratio = $state(window.devicePixelRatio);
+
+  $effect(() => {
+    const media = matchMedia(`(resolution: ${ratio}dppx)`);
+    media.addEventListener('change', updateScale);
+    return () => media.removeEventListener('change', updateScale);
+  });
+
+  function updateScale() {
+    ratio = window.devicePixelRatio;
+  }
+
+  $effect(() => {
+    if (!source || !width || !height) return;
+    untrack(() => cancel());
+    const photo = { width: source.naturalWidth, height: source.naturalHeight };
+    const size = { width, height };
+    view = untrack(() => view ? resize(view, size) : fit(photo, size));
+  });
+
+  $effect(() => {
+    if (!view || !source || !width || !height) return;
+    const { x, y, scale, photo } = view;
+    const ctx = canvas.getContext('2d')!;
+    const w = Math.round(width * ratio);
+    const h = Math.round(height * ratio);
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+    ctx.setTransform(w / width, 0, 0, h / height, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    const edge = cutout ? brush ? 0 : split * width : width;
+    function draw(image: HTMLImageElement | HTMLCanvasElement, left: number, right: number) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(left, 0, right - left, height);
+      ctx.clip();
+      ctx.drawImage(image, x, y, photo.width * scale, photo.height * scale);
+      ctx.restore();
+    }
+    if (edge) draw(source, 0, edge);
+    if (cutout) draw(stroke?.layer ?? cutout, edge, width);
+  });
+
+  const magnification = $derived(view ? view.scale / fitScale(view.photo, view.viewport) : 1);
+
+  function reset() {
+    if (view) view = fit(view.photo, view.viewport);
+  }
+
+  function zoom(factor: number, point = { x: width / 2, y: height / 2 }) {
+    if (!view) return;
+    const next = Math.min(32, Math.max(1, magnification * factor));
+    view = zoomAt(view, point, next / magnification);
+  }
+
+  function keyboard(event: KeyboardEvent) {
+    if (!view || drag || event.ctrlKey || event.metaKey || event.altKey) return;
+    switch (event.key) {
+      case '+': case '=': zoom(1.25); break;
+      case '-': zoom(.8); break;
+      case '0': reset(); break;
+      case 'ArrowRight': view = pan(view, { x: 32, y: 0 }); break;
+      case 'ArrowLeft': view = pan(view, { x: -32, y: 0 }); break;
+      case 'ArrowUp': view = pan(view, { x: 0, y: -32 }); break;
+      case 'ArrowDown': view = pan(view, { x: 0, y: 32 }); break;
+      default: return;
+    }
+    event.preventDefault();
+  }
+
+  let drag = $state<{ id: number; x: number; y: number; compare: boolean }>();
+
+  function start(event: PointerEvent, compare: boolean) {
+    if (drag?.id === event.pointerId) cancel();
+    if (drag || (brush && locked) || event.button !== 0) return;
+    event.preventDefault();
+    const target = event.currentTarget as HTMLElement;
+    target.focus({ preventScroll: true });
+    target.setPointerCapture(event.pointerId);
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, compare };
+    if (brush && source && cutout) {
+      editing = true;
+      stroke = startStroke(brush, source, cutout, radius, tool === 'restore');
+      paint(event);
+    }
+  }
+
+  let editState = $state<EditState>();
+  let tool = $state<Tool>('compare');
+  let radius = $state(20);
+  let cursor = $state<{x: number; y: number}>();
+  let stroke = $state.raw<ReturnType<typeof startStroke>>();
+  let error = $state('');
+  let disposed = false;
+  $effect(() => () => { disposed = true; });
+  const brush = $derived(view && editState && tool !== 'compare' ? sourceView(view, editState) : undefined);
+  let editPreview = $state<string>();
+  const pending = $derived(editPreview !== result);
+  const locked = $derived(disabled || editing || adjusting || pending);
+  let values = $state([0, 0, 0]);
+  let edge = $state('standard');
+
+  function failed(image: HTMLImageElement) {
+    if (disposed || image.src !== result) return;
+    stroke = undefined;
+    editing = false;
+    error = 'Couldn’t load the preview. Run background removal again.';
+  }
+
+  async function ready(image: HTMLImageElement) {
+    if (disposed || image.src !== result || loaded === image) return;
+    error = '';
+    displayed = result;
+    loaded = image;
+    stroke = undefined;
+    if (photoId === undefined) return;
+    try {
+      const info = await invoke<EditState>('edit_state', { photoId });
+      if (!disposed && image.src === result && loaded === image) {
+        editState = info;
+        editPreview = image.src;
+        if (!adjusting) {
+          values = info.settings;
+          edge = info.edge;
+        }
+      }
+    } catch {
+      if (disposed || image.src !== result) return;
+      // Keep the active slider mounted so release or cancellation can finish.
+      if (!adjusting) editState = undefined;
+      error = 'Couldn’t load the brush. Run background removal again.';
+    } finally {
+      if (!disposed && image.src === result) editing = false;
+    }
+  }
+
+  async function commit(action: Tool | 'undo' | 'redo') {
+    editing = true;
+    error = '';
+    try {
+      const png = await invoke<ArrayBuffer>('edit_photo', { photoId, action, radius, points: stroke?.points ?? [] });
+      if (disposed) return;
+      result = replacePreview(result, png);
+    } catch (reason) {
+      error = typeof reason === 'string' ? reason : 'Couldn’t apply this edit. Try again.';
+      stroke = undefined;
+      editing = false;
+    }
+  }
+
+  function paint(event: PointerEvent) {
+    const rect = canvas.getBoundingClientRect();
+    cursor = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    if (stroke && drag?.id === event.pointerId) {
+      stroke.add(cursor);
+      stroke = { ...stroke };
+    }
+  }
+
+  function cancel(event?: PointerEvent) {
+    if (!drag || (event && event.pointerId !== drag.id)) return;
+    drag = undefined;
+    cursor = undefined;
+    stroke = undefined;
+    editing = false;
+  }
+
+  $effect(() => {
+    if (disabled) untrack(() => cancel());
+  });
+
+  function stop(event: PointerEvent) {
+    if (drag?.id !== event.pointerId) return;
+    if (stroke) {
+      paint(event);
+      void commit(tool);
+    }
+    drag = undefined;
+  }
+
+  function move(event: PointerEvent) {
+    if (drag?.id === event.pointerId && !(event.buttons & 1)) return cancel(event);
+    if (brush && (!drag || drag.id === event.pointerId)) return paint(event);
+    if (!drag || drag.id !== event.pointerId || !view || !width) return;
+    if (drag.compare) {
+      split = divider(event.clientX - canvas.getBoundingClientRect().left, width);
+    } else {
+      view = pan(view, { x: event.clientX - drag.x, y: event.clientY - drag.y });
+    }
+    drag.x = event.clientX;
+    drag.y = event.clientY;
+  }
+</script>
+
+<svelte:window onresize={updateScale} onblur={() => cancel()} />
+<div class="grid min-w-0 grid-rows-[minmax(8rem,1fr)_auto_auto] gap-2">
+  <div role="group" aria-label="Inspect photo" class="stage relative min-h-0 min-w-0 touch-none select-none overflow-hidden"
+    onpointermove={move} onpointerup={stop} onpointercancel={cancel} onlostpointercapture={cancel}>
+    <img class="sr-only" src={original} alt={cutout ? '' : name} onload={e => {
+      view = undefined;
+      source = e.currentTarget as HTMLImageElement;
+    }} />
+    {#key result}
+      {#if result}
+        <img class="sr-only" src={result} alt={cutout ? name : ''}
+          onload={e => ready(e.currentTarget as HTMLImageElement)}
+          onerror={e => failed(e.currentTarget as HTMLImageElement)} />
+      {/if}
+    {/key}
+    {#if brush && cursor && (!locked || drag)}
+      <!-- A box-shadow ring stalls WebView2's first brush raster. -->
+      <div class="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white outline outline-1 outline-black"
+        role="img" aria-label="Brush footprint" style:left={cursor.x + 'px'} style:top={cursor.y + 'px'}
+        style:width={2 * radius * brush.scale + 'px'} style:height={2 * radius * brush.scaleY + 'px'}></div>
+    {/if}
+    <canvas class:revealed={!!cutout} onpointerleave={() => cursor = undefined} class="absolute inset-0 size-full" tabindex="0"
+      aria-label="Photo viewport. Arrows to pan, plus and minus to zoom, 0 to fit."
+      onpointerdown={event => start(event, false)} style:cursor={brush ? locked && !drag ? 'wait' : 'none' : drag ? 'grabbing' : 'grab'}
+      onkeydown={keyboard} onwheel={event => {
+        event.preventDefault();
+        if (!drag) zoom(2 ** (-event.deltaY / 400), { x: event.offsetX, y: event.offsetY });
+      }} bind:this={canvas} bind:clientWidth={width} bind:clientHeight={height}></canvas>
+    {#if cutout && !brush}
+      {#if split * width > 80}
+        <span class="pointer-events-none absolute top-1 left-1 rounded bg-stage/80 px-2 py-1 text-xs">Original</span>
+      {/if}
+      {#if (1 - split) * width > 80}
+        <span class="pointer-events-none absolute top-1 right-1 rounded bg-stage/80 px-2 py-1 text-xs">Cutout</span>
+      {/if}
+      <div class="absolute inset-y-0 w-px bg-ink" style:left={split * 100 + '%'}></div>
+      <div class="handle" style:left={'clamp(16px, ' + split * 100 + '%, 100% - 16px)'}>
+        ‹ ›
+        <input class="absolute inset-0 size-full cursor-ew-resize opacity-0"
+          type="range" aria-label="Original background" min="0" max="1" step=".01" bind:value={split}
+          aria-valuetext={Math.round(split * 100) + '% original'} onpointerdown={event => start(event, true)} />
+      </div>
+    {/if}
+  </div>
+  <div class="flex flex-wrap items-center justify-center gap-1 text-sm">
+    <Button variant="ghost" aria-label="Zoom out" onclick={() => zoom(.8)}>−</Button>
+    <span class="w-14 text-center tabular-nums">{Math.round(magnification * 100)}%</span>
+    <Button variant="ghost" aria-label="Zoom in" onclick={() => zoom(1.25)}>+</Button>
+    <Button variant="ghost" onclick={reset}>Fit</Button>
+    {#if editState}
+      {#each ['compare', 'erase', 'restore'] as mode}
+        <Button variant={tool === mode ? 'default' : 'ghost'} aria-pressed={tool === mode}
+          disabled={locked || !!drag} onclick={() => tool = mode as Tool}>{mode[0].toUpperCase() + mode.slice(1)}</Button>
+      {/each}
+      {#if brush}
+        <label class="flex items-center gap-1">Radius
+          <input class="w-24" type="range" min="1" max="250" bind:value={radius} disabled={locked || !!drag} />
+          <span class="w-14 tabular-nums">{radius} px</span>
+        </label>
+      {/if}
+      <Button variant="ghost" aria-keyshortcuts="Control+Z" title="Undo (Ctrl+Z)"
+        disabled={locked || !!drag || !editState.undo} onclick={() => commit('undo')}>Undo</Button>
+      <Button variant="ghost" aria-keyshortcuts="Control+Y" title="Redo (Ctrl+Y)"
+        disabled={locked || !!drag || !editState.redo} onclick={() => commit('redo')}>Redo</Button>
+    {/if}
+    {#if error}<p role="alert" class="text-error">{error}</p>{/if}
+  </div>
+  {#if editState && photoId !== undefined}
+    <Edges {photoId} {cpu} {pending} bind:adjusting bind:values bind:edge bind:result disabled={disabled || editing || !!drag} />
+  {/if}
+</div>
+
+<style>
+  .stage {
+    background: conic-gradient(var(--color-panel) 25%, var(--color-line) 0 50%, var(--color-panel) 0 75%, var(--color-line) 0) 0 0 / 24px 24px;
+  }
+  canvas:focus-visible { outline-offset: -3px; }
+  .handle {
+    position: absolute;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    display: grid;
+    place-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    color: var(--color-stage);
+    background: var(--color-ink);
+    font-weight: bold;
+  }
+  .handle:focus-within, .handle:hover { background: var(--color-accent); }
+</style>

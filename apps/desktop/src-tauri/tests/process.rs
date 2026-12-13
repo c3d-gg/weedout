@@ -1,0 +1,286 @@
+use image::{GrayImage, ImageFormat, RgbImage};
+use std::io::Cursor;
+use weedout::Workspace;
+use weedout_application::{CpuModel, Mode, ProcessingError, Processor};
+
+struct Half;
+impl CpuModel for Half {
+    fn segment(&mut self, photo: &RgbImage) -> Result<GrayImage, ProcessingError> {
+        Ok(GrayImage::from_fn(photo.width(), photo.height(), |x, _| {
+            image::Luma([if x < photo.width() / 2 { 0 } else { 255 }])
+        }))
+    }
+}
+
+fn photo(width: u32) -> Vec<u8> {
+    let mut png = Cursor::new(Vec::new());
+    RgbImage::from_pixel(width, 16, image::Rgb([20, 40, 60]))
+        .write_to(&mut png, ImageFormat::Png)
+        .unwrap();
+    png.into_inner()
+}
+
+#[test]
+fn cutout_returns_bounded_transparent_png_and_keeps_full_mask() {
+    let mut workspace = Workspace::default();
+    workspace.open(1, &photo(3072)).unwrap();
+    let mut worker = Processor::with_loader(|| Ok(Half));
+    let done = workspace
+        .start(1, Mode::Cpu)
+        .unwrap()
+        .run(&mut worker, |_| {});
+    let png = workspace.finish(done).unwrap().encode().unwrap();
+    let preview = image::load_from_memory_with_format(&png, ImageFormat::Png)
+        .unwrap()
+        .into_rgba8();
+    assert_eq!(preview.dimensions(), (1536, 8));
+    assert_eq!(preview.get_pixel(0, 0)[3], 0);
+    assert_eq!(preview.get_pixel(1535, 7).0, [20, 40, 60, 255]);
+    assert_eq!(
+        workspace.active().unwrap().mask().unwrap().dimensions(),
+        (3072, 16)
+    );
+}
+
+#[test]
+fn a_queued_request_cannot_start_on_a_replacement_photo() {
+    let mut workspace = Workspace::default();
+    workspace.open(1, &photo(32)).unwrap();
+    workspace.import(2, &photo(32), None, true).unwrap();
+    assert!(matches!(
+        workspace.start(1, Mode::Cpu),
+        Err(ProcessingError::Obsolete)
+    ));
+}
+
+#[test]
+fn one_batch_is_one_full_resolution_edit() {
+    let mut workspace = Workspace::default();
+    workspace.open(7, &photo(3072)).unwrap();
+    let mut worker = Processor::with_loader(|| Ok(Half));
+    let done = workspace
+        .start(7, Mode::Cpu)
+        .unwrap()
+        .run(&mut worker, |_| {});
+    workspace.finish(done).unwrap();
+    let original = workspace.active().unwrap().photo().clone();
+    let points = [[2000.5, 8.5], [2020.5, 8.5], [2040.5, 8.5]];
+    let png = workspace
+        .edit(7, "erase", 3., &points)
+        .unwrap()
+        .encode()
+        .unwrap();
+    let preview = image::load_from_memory(&png).unwrap().into_rgba8();
+    assert_eq!(preview.dimensions(), (1536, 8));
+    assert_eq!(preview.get_pixel(1010, 4)[3], 0);
+    let alpha = |w: &Workspace, x| w.active().unwrap().mask().unwrap().get_pixel(x, 8)[0];
+    assert_eq!(alpha(&workspace, 1996), 255);
+    assert_eq!(alpha(&workspace, 1997), 0);
+    assert_eq!(alpha(&workspace, 2030), 0);
+    let state = workspace.edit_state(7).unwrap();
+    assert_eq!((state.width, state.height), (3072, 16));
+    assert!(state.undo && !state.redo);
+    assert_eq!(state.settings, [0; 3]);
+    assert_eq!(state.edge, "standard");
+    workspace.edit(7, "undo", 0., &[]).unwrap();
+    assert_eq!(alpha(&workspace, 2000), 255);
+    assert_eq!(alpha(&workspace, 2040), 255);
+    let state = workspace.edit_state(7).unwrap();
+    assert!(!state.undo && state.redo);
+    workspace.edit(7, "redo", 0., &[]).unwrap();
+    assert_eq!(alpha(&workspace, 2040), 0);
+    workspace.edit(7, "restore", 1., &points[..1]).unwrap();
+    assert_eq!(alpha(&workspace, 2000), 255);
+    assert_eq!(alpha(&workspace, 2040), 0);
+    assert_eq!(workspace.active().unwrap().photo(), &original);
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("corrected.png");
+    let done = workspace.start_export(7).unwrap().write(&path);
+    workspace.finish_export(done).unwrap();
+    let pixels = image::open(path).unwrap().into_rgba8();
+    assert_eq!(pixels.dimensions(), (3072, 16));
+    assert_eq!(pixels[(2000, 8)].0, [20, 40, 60, 255]);
+    assert_eq!(pixels[(2040, 8)].0, [20, 40, 60, 0]);
+}
+
+#[test]
+fn export_blocks_replacement_until_cancel_and_keeps_the_document_on_failure() {
+    let mut workspace = Workspace::default();
+    workspace.open(1, &photo(3072)).unwrap();
+    let mut worker = Processor::with_loader(|| Ok(Half));
+    let done = workspace
+        .start(1, Mode::Cpu)
+        .unwrap()
+        .run(&mut worker, |_| {});
+    workspace.finish(done).unwrap();
+    assert!(workspace.start_export(2).is_err());
+    let job = workspace.start_export(1).unwrap();
+    assert!(workspace.exporting());
+    assert!(workspace.open(2, &photo(20)).is_err());
+    drop(job);
+    assert!(!workspace.exporting());
+    let dir = tempfile::tempdir().unwrap();
+    let done = workspace
+        .start_export(1)
+        .unwrap()
+        .write(&dir.path().join("missing/file.png"));
+    assert!(
+        workspace
+            .finish_export(done)
+            .unwrap_err()
+            .contains("folder")
+    );
+    let path = dir.path().join("retry.png");
+    let done = workspace.start_export(1).unwrap().write(&path);
+    workspace.finish_export(done).unwrap();
+    assert_eq!(
+        image::open(path).unwrap().into_rgba8()[(3071, 15)].0,
+        [20, 40, 60, 255]
+    );
+}
+
+#[test]
+fn slider_drag_has_one_revision_and_replays_at_full_size() {
+    let mut w = Workspace::default();
+    w.open(1, &photo(3072)).unwrap();
+    let done = w
+        .start(1, Mode::Cpu)
+        .unwrap()
+        .run(&mut Processor::with_loader(|| Ok(Half)), |_| {});
+    w.finish(done).unwrap();
+    w.adjust(1, [0, -1, 0], false).unwrap();
+    assert_eq!(w.active().unwrap().revision(), 1);
+    assert!(w.start_export(1).is_err());
+    let reverted = w.cancel_adjustment(1).unwrap().encode().unwrap();
+    assert_eq!(reverted, w.result_preview(1).unwrap().encode().unwrap());
+    assert_eq!(w.active().unwrap().revision(), 1);
+    assert!(!w.edit_state(1).unwrap().undo);
+    assert_eq!(w.edit_state(1).unwrap().settings, [0; 3]);
+    assert!(w.start_export(1).is_ok());
+    w.adjust(1, [0, -1, 0], false).unwrap();
+    w.adjust(1, [0, 2, 0], true).unwrap();
+    assert_eq!(w.active().unwrap().revision(), 2);
+    assert_eq!(w.start_export(1).unwrap().pixels()[(1534, 8)][3], 255);
+    w.edit(1, "undo", 0., &[]).unwrap();
+    assert_eq!(w.start_export(1).unwrap().pixels()[(1534, 8)][3], 0);
+    assert_eq!(w.active().unwrap().adjustments(), ([0, 0, 0], "standard"));
+    assert!(w.adjust(2, [0, 1, 0], true).is_err());
+}
+
+#[test]
+fn restore_respects_source_alpha_in_private_and_saved_previews_and_exports() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = weedout_application::Library::new(dir.path());
+    let source = image::RgbaImage::from_fn(4, 1, |x, _| {
+        image::Rgba([200, 21, 98, [0, 80, 0, 120][x as usize]])
+    });
+    let mut bytes = Cursor::new(Vec::new());
+    source.write_to(&mut bytes, ImageFormat::Png).unwrap();
+    let alpha = |preview: weedout::Preview| {
+        let png = preview.encode().unwrap();
+        image::load_from_memory(&png)
+            .unwrap()
+            .into_rgba8()
+            .pixels()
+            .map(|p| p[3])
+            .collect::<Vec<_>>()
+    };
+    for saved in [false, true] {
+        let mut w = Workspace::default();
+        w.import(
+            1,
+            bytes.get_ref(),
+            saved.then_some((&library, "alpha.png")),
+            false,
+        )
+        .unwrap();
+        let mut worker = Processor::with_loader(|| Ok(Half));
+        let done = w.start(1, Mode::Cpu).unwrap().run(&mut worker, |_| {});
+        let before = w.finish(done).unwrap();
+        let restored = w.edit(1, "restore", 5., &[[2., 0.5]]).unwrap();
+        assert_eq!(alpha(restored), [0, 80, 0, 120]);
+        assert_eq!(alpha(before), [0, 0, 0, 120]);
+        assert_eq!(alpha(w.edit(1, "undo", 0., &[]).unwrap()), [0, 0, 0, 120]);
+        assert_eq!(alpha(w.edit(1, "redo", 0., &[]).unwrap()), [0, 80, 0, 120]);
+        if saved {
+            let done = w.next_save().unwrap().write();
+            w.saved(done);
+            w.reopen(1, &library, &library.entries().unwrap()[0].id, false)
+                .unwrap();
+            assert_eq!(alpha(w.result_preview(1).unwrap()), [0, 80, 0, 120]);
+        }
+        assert_eq!(w.start_export(1).unwrap().pixels(), &source);
+    }
+}
+
+#[test]
+fn encoding_an_edit_after_undo_still_shows_the_edited_pixels() {
+    let workspace = std::sync::Mutex::new(Workspace::default());
+    let mut w = workspace.lock().unwrap();
+    w.open(1, &photo(32)).unwrap();
+    let done = w
+        .start(1, Mode::Cpu)
+        .unwrap()
+        .run(&mut Processor::with_loader(|| Ok(Half)), |_| {});
+    w.finish(done).unwrap();
+    let erased = w.edit(1, "erase", 3., &[[24., 8.]]).unwrap();
+    w.edit(1, "undo", 0., &[]).unwrap();
+    assert_eq!(w.active().unwrap().mask().unwrap()[(24, 8)][0], 255);
+    let png = std::thread::spawn(move || erased.encode().unwrap())
+        .join()
+        .unwrap();
+    assert_eq!(
+        image::load_from_memory(&png).unwrap().into_rgba8()[(24, 8)][3],
+        0
+    );
+}
+
+#[test]
+fn refinement_progress_belongs_to_one_session_and_ticket() {
+    let mut w = Workspace::default();
+    let mut worker = Processor::with_loader(|| Ok(Half));
+    let mut load = |w: &mut Workspace| {
+        w.import(1, &photo(16), None, true).unwrap();
+        let done = w.start(1, Mode::Cpu).unwrap().run(&mut worker, |_| {});
+        w.finish(done).unwrap();
+    };
+
+    load(&mut w);
+    let first = w.refine(1, weedout_application::Edge::Clean).unwrap();
+    let accepts = first.progress_filter();
+    assert!(accepts(w.active().unwrap()));
+    let second = w.refine(1, weedout_application::Edge::Clean).unwrap();
+    assert!(!accepts(w.active().unwrap()));
+    let accepts = second.progress_filter();
+    load(&mut w);
+    assert!(!accepts(w.active().unwrap()));
+    let dir = tempfile::tempdir().unwrap();
+    let mut matte =
+        weedout_application::Matting::new(dir.path().join("missing"), dir.path().join("cuda"));
+    let done = second.run(&mut matte, Mode::Cpu, |_| {});
+    assert!(w.finish_refinement(done).is_err());
+    assert_eq!(w.edit_state(1).unwrap().edge, "standard");
+}
+
+#[test]
+fn lost_slider_release_does_not_block_export_close_or_undo() {
+    let mut w = Workspace::default();
+    w.open(1, &photo(32)).unwrap();
+    let done = w
+        .start(1, Mode::Cpu)
+        .unwrap()
+        .run(&mut Processor::with_loader(|| Ok(Half)), |_| {});
+    w.finish(done).unwrap();
+    w.adjust(1, [0, 2, 0], true).unwrap();
+    let draft = w.slider_preview(1, [0, -2, 0]).unwrap();
+    assert_ne!(
+        draft.encode().unwrap(),
+        w.result_preview(1).unwrap().encode().unwrap()
+    );
+    assert_eq!(w.edit_state(1).unwrap().settings, [0, 2, 0]);
+    assert!(w.start_export(1).is_ok());
+    assert!(w.can_leave(true).is_ok());
+    w.edit(1, "undo", 0., &[]).unwrap();
+    assert_eq!(w.edit_state(1).unwrap().settings, [0; 3]);
+}

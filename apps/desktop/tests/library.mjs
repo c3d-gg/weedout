@@ -1,0 +1,122 @@
+import assert from 'node:assert/strict';
+import { spawn, execFileSync } from 'node:child_process';
+import { readFile, rename, writeFile, mkdir } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { chromium } from 'playwright-core';
+
+const [, , root, exe] = process.argv;
+const library = resolve(root, 'library');
+const drive = resolve(root, 'drive');
+await mkdir(drive);
+const other = resolve(drive, 'other.txt');
+await writeFile(other, 'untouched');
+
+async function launch(run, journey) {
+  const profile = resolve(root, 'web-' + run);
+  const app = spawn(exe, [], { env: {
+    ...process.env, WEEDOUT_MODEL_DIR: root, WEEDOUT_LIBRARY_DIR: library,
+    WEEDOUT_CUDA_DIR: resolve(root, 'cuda'), WEEDOUT_WEIGHTS: resolve(root, 'missing.onnx'),
+    WEBVIEW2_USER_DATA_FOLDER: profile,
+    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=0 --disable-background-networking --host-resolver-rules="MAP * ~NOTFOUND"',
+  }});
+  let browser;
+  try {
+    let port;
+    for (let i = 0; i < 150 && !port && app.exitCode === null; i++) {
+      await delay(100);
+      port = (await readFile(resolve(profile, 'EBWebView/DevToolsActivePort'), 'utf8').catch(() => '')).split('\n')[0].trim();
+    }
+    assert.ok(port);
+    browser = await chromium.connectOverCDP('http://127.0.0.1:' + port);
+    const context = browser.contexts()[0];
+    const page = context.pages()[0] ?? await context.waitForEvent('page');
+    page.setDefaultTimeout(6000);
+    await page.getByText('Local background removal').waitFor();
+    await journey(page, name => page.getByRole('button', { name, exact: true }));
+    execFileSync('powershell.exe', ['-NoProfile', '-Command',
+      '(Get-Process -Id ' + app.pid + ').CloseMainWindow()'], { windowsHide: true });
+    for (let i = 0; i < 50 && app.exitCode === null; i++) await delay(100);
+    assert.equal(app.exitCode, 0);
+  } finally {
+    await browser?.close();
+    app.kill();
+  }
+}
+
+await launch(1, async (page, button) => {
+  await button('sun.png').waitFor();
+  await button('Library (2)').click();
+  await page.getByLabel('Search filenames').fill('SUN');
+  assert.equal(await button('moon.png').count(), 0);
+  await button('Favorite sun.png').click();
+  await button('Unfavorite sun.png').waitFor();
+  await button('Tags for sun.png').click();
+  await page.getByLabel('Comma-separated tags').fill('Sky, Coast');
+  await button('Save tags').click();
+  await button('Coast').waitFor();
+});
+
+await launch(2, async (page, button) => {
+  await button('Library (2)').click();
+  await page.getByLabel('Favorites only').check();
+  await button('sun.png').waitFor();
+  assert.equal(await button('moon.png').count(), 0);
+  await page.getByLabel('Favorites only').uncheck();
+  await page.getByLabel('Filter by tag').selectOption({ label: 'Sky' });
+  assert.equal(await button('moon.png').count(), 0);
+  await button('sun.png').click();
+  await button('Erase').click();
+  await rename(library, resolve(root, 'offline'));
+  await page.locator('canvas').click();
+  await button('Retry save').waitFor();
+  await button('← Home').click();
+  await button('moon.png').click();
+  await button('Keep editing').click();
+  await page.getByRole('button', {name: /Resume edit/}).click();
+  await button('Undo').click({trial: true});
+  await rename(resolve(root, 'offline'), library);
+  await button('Retry save').click();
+  await page.getByText('Saved to Library', {exact:true}).waitFor();
+});
+
+await launch(3, async (page, button) => {
+  await button('sun.png').click();
+  await button('Erase').click();
+  await page.waitForFunction(() => {
+    const el = document.querySelector('canvas');
+    return el.getContext('2d').getImageData(el.width/2, el.height/2, 1, 1).data[3] === 0;
+  });
+  await button('← Home').click();
+  await button('Library storage').click();
+  await page.getByLabel('Parent folder').fill(drive);
+  await button('Use folder').click();
+  await page.getByText('Library changed.', { exact: true }).waitFor();
+});
+
+await launch(4, async (page, button) => {
+  await button('Library storage').click();
+  await page.getByText(resolve(drive, 'Weedout Library'), {exact: true}).waitFor();
+  await page.getByLabel('Parent folder').fill(resolve(root, 'missing'));
+  await button('Use folder').click();
+  await page.getByText(/Library unchanged/).waitFor();
+  await page.keyboard.press('Escape');
+  await page.getByRole('checkbox', {name: /Save new photos/}).check();
+  const buffer = await page.evaluate(async () => {
+    const blob = await new Promise(done => document.createElement('canvas').toBlob(done));
+    return [...new Uint8Array(await blob.arrayBuffer())];
+  });
+  await page.locator('input[type=file]').setInputFiles({name: 'wave.png', mimeType: 'image/png', buffer: Buffer.from(buffer)});
+  await page.getByText('Saved to Library', { exact: true }).waitFor();
+});
+
+await launch(5, async (page, button) => {
+  await button('wave.png').waitFor();
+  assert.equal(await button('sun.png').count(), 0);
+  await button('Library storage').click();
+  await button('Use default').click();
+  await page.getByText('Library changed.', {exact: true}).waitFor();
+  await page.keyboard.press('Escape');
+  await button('sun.png').waitFor();
+});
+assert.equal(await readFile(other, 'utf8'), 'untouched');

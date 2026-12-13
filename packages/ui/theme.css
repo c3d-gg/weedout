@@ -1,0 +1,34 @@
+@source "./src";
+@theme {
+  --font-sans: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Cascadia Mono", Consolas, monospace;
+  --spacing: .25rem;
+  --color-stage: #121717;
+  --color-panel: #1e2524;
+  --color-line: #384341;
+  --color-ink: #f3f6ed;
+  --color-muted: #b2bfba;
+  --color-accent: #d5fb82;
+  --color-forest: #174538;
+  --color-error: #ffafa0;
+  --ease-touch: cubic-bezier(.2,.75,.25,1);
+  --default-transition-duration: 140ms;
+}
+@layer base {
+  body { background: var(--color-stage); color: var(--color-ink); color-scheme: dark; }
+  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+}
+.control.default { background: var(--color-accent); color: var(--color-stage); }
+.control.ghost { color: var(--color-muted); }
+.control.ghost:hover:enabled { color: var(--color-ink); background: var(--color-line); }
+.control.default:hover:enabled { filter: brightness(1.1); }
+.control:active:enabled { box-shadow: inset 0 2px 5px #0004; }
+.control:disabled, .control[aria-disabled="true"] { opacity: .55; }
+@media (prefers-reduced-motion: no-preference) {
+  .control {
+    transition: background-color 140ms, color 140ms, filter 140ms, transform 100ms var(--ease-touch);
+  }
+  .control:active:enabled { transform: translateY(1px) scale(.98); }
+  [data-slot="dialog-content"] { animation: enter 150ms var(--ease-touch); }
+  @keyframes enter { from { opacity: 0; transform: translateY(4px); } }
+}

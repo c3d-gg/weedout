@@ -1,0 +1,15 @@
+{
+  "app": {
+    "windows": [{
+      "title": "Weedout",
+      "width": 1280,
+      "height": 840,
+      "minWidth": 480,
+      "minHeight": 360,
+      "decorations": false,
+      "visible": false,
+      "backgroundColor": "#121717",
+      "dragDropEnabled": false
+    }]
+  }
+}

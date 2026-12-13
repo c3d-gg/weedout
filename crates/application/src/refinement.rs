@@ -1,0 +1,196 @@
+use super::{Device, Mode, Session};
+use image::{GrayImage, RgbImage};
+use std::{path::PathBuf, sync::Arc};
+use weedout_editing::Document;
+use weedout_processing::Matte;
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Edge {
+    Standard,
+    Clean,
+    Matte,
+}
+
+pub struct Matting {
+    path: PathBuf,
+    #[cfg(all(windows, target_arch = "x86_64"))]
+    dir: PathBuf,
+    #[cfg(all(windows, target_arch = "x86_64"))]
+    cuda: Option<Matte>,
+    cpu: Option<Matte>,
+}
+
+type Report = (&'static str, Device);
+const INSTALL: &str = "Check ViTMatte in Models and the ONNX runtime, or use Cleanup.";
+const FAILED: &str = "ViTMatte failed. Retry or use Cleanup.";
+
+impl Matting {
+    pub fn new(path: PathBuf, _dir: PathBuf) -> Self {
+        Self {
+            path,
+            cpu: None,
+            #[cfg(all(windows, target_arch = "x86_64"))]
+            dir: _dir,
+            #[cfg(all(windows, target_arch = "x86_64"))]
+            cuda: None,
+        }
+    }
+
+    #[cfg(all(windows, target_arch = "x86_64"))]
+    fn accelerated(
+        &mut self,
+        photo: &RgbImage,
+        base: &GrayImage,
+    ) -> Result<GrayImage, &'static str> {
+        if self.cuda.is_none() {
+            self.cuda = Some(Matte::cuda(&self.path, &self.dir)?);
+        }
+        self.cuda
+            .as_mut()
+            .unwrap()
+            .predict(photo, base)
+            .map_err(|_| {
+                self.cuda = None;
+                "CUDA inference failed. Try freeing GPU memory."
+            })
+    }
+
+    fn predict(
+        &mut self,
+        photo: &RgbImage,
+        base: &GrayImage,
+        mode: Mode,
+        report: &mut impl FnMut(Report),
+    ) -> Result<GrayImage, &'static str> {
+        let device = match mode {
+            Mode::Cpu => Device::Cpu,
+            Mode::Auto => {
+                #[cfg(all(windows, target_arch = "x86_64"))]
+                {
+                    report(("ViTMatte", Device::TryingCuda));
+                    match self.accelerated(photo, base) {
+                        Ok(mask) => {
+                            report(("ViTMatte", Device::Cuda));
+                            return Ok(mask);
+                        }
+                        Err(reason) => Device::CpuFallback(reason),
+                    }
+                }
+                #[cfg(not(all(windows, target_arch = "x86_64")))]
+                Device::CpuFallback("This build has no GPU backend.")
+            }
+        };
+        report(("ViTMatte", device));
+        if self.cpu.is_none() {
+            self.cpu = Some(Matte::load(&self.path).map_err(|_| INSTALL)?);
+        }
+        self.cpu
+            .as_mut()
+            .unwrap()
+            .predict(photo, base)
+            .map_err(|_| {
+                self.cpu = None;
+                FAILED
+            })
+    }
+}
+
+pub struct Refinement {
+    ticket: Arc<u64>,
+    doc: Document,
+    photo: Arc<RgbImage>,
+    edge: Edge,
+}
+
+pub struct Refined {
+    ticket: Arc<u64>,
+    doc: Result<Document, &'static str>,
+}
+
+impl Session {
+    /// Pair the original segmentation with the last completed edits for offline replay.
+    pub fn committed_edits(&self) -> Option<(&GrayImage, weedout_editing::Edits)> {
+        let doc = self.document.as_ref()?;
+        Some((doc.segmentation(), doc.edits()))
+    }
+
+    pub fn adjustments(&self) -> ([i32; 3], &'static str) {
+        let Some(doc) = self.preview.as_ref().or(self.document.as_ref()) else {
+            return ([0; 3], "standard");
+        };
+        (doc.settings().into(), doc.refinement())
+    }
+
+    pub fn foreground(&self) -> &RgbImage {
+        self.document
+            .as_ref()
+            .map_or(&self.photo, |doc| doc.foreground(&self.photo))
+    }
+
+    pub fn start_refinement(&mut self, edge: Edge) -> Option<Refinement> {
+        if self.preview.is_some() || self.exporting.upgrade().is_some() {
+            return None;
+        }
+        let doc = self.document.clone()?;
+        let ticket = Arc::new(self.revision);
+        self.processing = Arc::downgrade(&ticket);
+        Some(Refinement {
+            ticket,
+            doc,
+            photo: self.photo.clone(),
+            edge,
+        })
+    }
+
+    pub fn complete_refinement(&mut self, done: Refined) -> Result<(), &'static str> {
+        if !self.current(&done.ticket) {
+            return Err("Photo or edit changed.");
+        }
+        self.processing = Default::default();
+        self.document = Some(done.doc?);
+        self.revision += 1;
+        Ok(())
+    }
+}
+
+impl Refinement {
+    /// Check the original ticket against whichever session is active during inference.
+    pub fn progress_filter(&self) -> impl Fn(&Session) -> bool + use<> {
+        let ticket = Arc::downgrade(&self.ticket);
+        move |session| {
+            ticket
+                .upgrade()
+                .is_some_and(|ticket| session.current(&ticket))
+        }
+    }
+
+    pub fn run(
+        mut self,
+        worker: &mut Matting,
+        mode: Mode,
+        mut report: impl FnMut(Report),
+    ) -> Refined {
+        let doc = (|| {
+            let alpha = if self.edge == Edge::Matte {
+                Some(
+                    worker
+                        .predict(&self.photo, self.doc.segmentation(), mode, &mut report)?
+                        .into_raw(),
+                )
+            } else {
+                None
+            };
+            let clean = self.edge != Edge::Standard;
+            self.doc.refine(clean, alpha).ok_or(FAILED)?;
+            if clean {
+                report(("Cleanup", Device::Cpu));
+                self.doc.foreground(&self.photo);
+            }
+            Ok(self.doc)
+        })();
+        Refined {
+            ticket: self.ticket,
+            doc,
+        }
+    }
+}

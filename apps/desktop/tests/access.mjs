@@ -1,0 +1,272 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright-core';
+import { preview } from 'vite';
+
+const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
+const browser = await chromium.launch({ channel: process.env.UI_BROWSER || 'msedge' });
+try {
+  for (const [scale, reducedMotion] of [[2, 'reduce'], [1.25, 'no-preference']]) {
+    const page = await browser.newPage({
+      viewport: { width: 640 / scale, height: 480 / scale }, deviceScaleFactor: scale, reducedMotion,
+    });
+    page.setDefaultTimeout(2500);
+    const button = name => page.getByRole('button', { name, exact: true });
+    const press = name => button(name).press('Enter');
+    const focused = async locator => assert.ok(await locator.evaluate(el => el.matches(':focus-visible')),
+      await page.evaluate(() => document.activeElement.outerHTML.slice(0, 150)));
+    await page.addInitScript(() => {
+      let folder = 'C:/initial';
+      let picks = 0;
+      let checks = 0;
+      let downloads = 0;
+      let runs = 0;
+      let edited = true;
+      let edge = 'standard';
+      let progress;
+      const callbacks = [];
+      const project = { id: 'sun', name: 'sun.png', tags: [], favorite: false, imported_us: 0 };
+      window.isTauri = true;
+      window.effects = [];
+      window.closes = 0;
+      document.addEventListener('animationstart', event => window.effects.push(event.target));
+      window.__TAURI_INTERNALS__ = {
+        transformCallback: callback => { progress = callback; return callbacks.push(callback); },
+        invoke: async (command, args) => {
+          switch (command) {
+            case 'plugin:event|listen':
+              if (args.event === 'request-close') window.requestClose = callbacks[args.handler - 1];
+              return 1;
+            case 'library_entries': return [project];
+            case 'organize_project': Object.assign(project, args); return;
+            case 'install_nvidia':
+              await new Promise((_, reject) => window.interrupt = () => reject('Check connection and retry.'));
+              return;
+            case 'nvidia_status': return ['Install', 2000000000];
+            case 'model_status':
+              if (!checks++) throw 'Unavailable';
+              return ['https://example.invalid/' + 'x'.repeat(80), 12345, 'Missing', false];
+            case 'open_reference': window.reference = args.url; return;
+            case 'download_model':
+              window.acquired = true;
+              if (!downloads++) throw 'Download interrupted.';
+              return;
+            case 'reopen_project': {
+              if (!window.resumeOpen) await new Promise(done => window.resumeOpen = done);
+              const blob = await new Promise(done => document.createElement('canvas').toBlob(done));
+              return window.png = await blob.arrayBuffer();
+            }
+            case 'close_document': window.closes++; return;
+            case 'document_status': return window.privateWork ? ['private', 'Discard private photo?'] : ['failed', 'Library offline.'];
+            case 'save_status':
+              if (window.delaySave) return new Promise(resolve => window.saved = () => resolve(['safe', '']));
+              return ['safe', ''];
+            case 'result_preview':
+              if (window.failPreview) throw 'Preview unavailable.';
+              return window.recovered ? window.png : new ArrayBuffer(0);
+            case 'process_photo':
+              progress({ index: 0, message: 'CPU fallback · CUDA unavailable' });
+              if (!runs++) await new Promise((_, reject) => window.fail = () => reject('Retry the cutout.'));
+              return window.png;
+            case 'edit_photo':
+              edited = args.action === 'redo';
+              return window.png;
+            case 'refine_photo': {
+              const report = progress;
+              report({ index: 0, message: 'ViTMatte · Trying CUDA…' });
+              await new Promise(done => window.finishMatte = done);
+              report({ index: 1, message: 'ViTMatte · ' + window.matteDevice });
+              report({ index: 2, message: 'Cleanup · CPU' });
+              edge = args.edge;
+              return window.png;
+            }
+            case 'edit_state': return { width: 300, height: 150, undo: edited, redo: !edited, settings: [0, 0, 0], edge };
+            case 'export_photo': return 'PNG saved.';
+            case 'library_location': return folder;
+            case 'pick_library_folder':
+              if (++picks === 1) return null;
+              if (picks === 2) throw 'Couldn’t open the folder picker.';
+              return 'C:/Photos';
+            case 'choose_library': folder = args.parent + '/Weedout Library'; return;
+            default: throw new Error(command);
+          }
+        },
+      };
+    });
+    await page.goto(server.resolvedUrls.local[0]);
+    await press('Library storage');
+    const path = page.getByLabel('Parent folder');
+    await path.fill('C:/draft');
+    await press('Browse…');
+    await focused(button('Browse…'));
+    assert.equal(await path.inputValue(), 'C:/draft');
+    await press('Browse…');
+    await page.getByRole('alert').filter({ hasText: 'Type the full path' }).waitFor();
+    assert.equal(await path.inputValue(), 'C:/draft');
+    await press('Browse…');
+    assert.equal(await path.inputValue(), 'C:/Photos');
+    await page.getByText('C:/initial').waitFor();
+    await press('Use folder');
+    await page.getByText('C:/Photos/Weedout Library').waitFor();
+    await focused(path);
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog').waitFor({ state: 'hidden' });
+    await focused(button('Library storage'));
+    await press('Library (1)');
+    const search = page.getByLabel('Search filenames');
+    await search.fill('missing');
+    await press('Clear filters');
+    await focused(search);
+    await press('Tags for sun.png');
+    const tags = page.getByLabel('Comma-separated tags');
+    await focused(tags);
+    await tags.fill('draft');
+    await page.keyboard.press('Escape');
+    await focused(button('Tags for sun.png'));
+    await press('Tags for sun.png');
+    assert.equal(await tags.inputValue(), '');
+    await tags.fill('Coast');
+    await tags.press('Enter');
+    await button('Coast').waitFor();
+    await focused(button('Tags for sun.png'));
+    const modal = page.getByRole('dialog');
+    const fits = async () => assert.ok(await page.evaluate(() =>
+      document.documentElement.scrollWidth <= innerWidth &&
+      [...document.querySelectorAll('[role=dialog], dialog[open]')].every(el =>
+        el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().bottom <= innerHeight)));
+    for (const title of ['Processing settings', 'Library storage', 'Models']) {
+      await press(title);
+      await modal.waitFor();
+      await page.keyboard.press('Tab');
+      assert.ok(await modal.evaluate(el => el.contains(document.activeElement)));
+      if (title === 'Processing settings') {
+        await press('Install NVIDIA acceleration');
+        await focused(button('Cancel'));
+        await fits();
+        await press('Accept both and download');
+        await modal.getByRole('progressbar').waitFor();
+        await fits();
+        await page.evaluate(() => window.interrupt());
+        await modal.getByRole('alert').waitFor();
+        await focused(button('Retry NVIDIA setup'));
+      }
+      if (title === 'Models') {
+        await modal.getByRole('alert').waitFor();
+        assert.equal(await modal.getByText('Checking local model…').count(), 0);
+        await press('Retry');
+        const model = page.getByLabel('Model', { exact: true });
+        await modal.getByRole('link', { name: 'BiRefNet v1' }).press('Enter');
+        assert.equal(await page.evaluate(() => window.reference), 'https://github.com/ZhengPeng7/BiRefNet/releases/tag/v1');
+        await modal.getByText(/ONNX.*rights/).waitFor();
+        await model.selectOption('matte');
+        await modal.getByRole('link', { name: 'ViTMatte export' }).press('Enter');
+        assert.equal(await page.evaluate(() => window.reference), 'https://github.com/danielgatis/rembg/pull/846');
+        await modal.getByText(/noncommercial/).waitFor();
+        assert.equal(await page.evaluate(() => !!window.acquired), false);
+        await fits();
+        await press('Download');
+        await button('Retry').waitFor();
+        await focused(button('Retry'));
+        await press('Retry');
+        await page.getByText(/Verified · SHA/).waitFor();
+        await focused(page.getByLabel('Model', { exact: true }));
+      }
+      await fits();
+      await page.keyboard.press('Escape');
+      await modal.waitFor({ state: 'hidden' });
+      await focused(button(title));
+    }
+    const animated = reducedMotion === 'no-preference';
+    const drop = page.getByText('Drop a photo here');
+    await drop.dispatchEvent('dragover');
+    const release = page.getByText('Release to open');
+    await release.waitFor();
+    assert.equal(await release.evaluate(el => getComputedStyle(el.parentElement).transitionDuration !== '0s'), animated);
+    await release.dispatchEvent('dragleave');
+    await drop.waitFor();
+    assert.equal(await page.evaluate(() => window.effects.some(el => el.getAttribute('role') === 'dialog')), animated);
+    await press('sun.png');
+    await page.waitForFunction(() => !!window.resumeOpen);
+    await page.evaluate(() => { window.requestClose(); window.requestClose(); window.resumeOpen(); });
+    await button('Remove background').waitFor();
+    await page.getByRole('alert').filter({ hasText: /try closing again/i }).waitFor();
+    assert.equal(await modal.count(), 0);
+    assert.equal(await page.evaluate(() => window.closes), 0);
+    await page.evaluate(() => { window.requestClose(); });
+    await modal.getByText(/Library offline/).waitFor();
+    await press('Keep editing');
+    await button('Remove background').waitFor();
+    await focused(button('← Home'));
+    await press('Remove background');
+    await page.getByText('CPU fallback · CUDA unavailable').waitFor();
+    await fits();
+    await page.evaluate(() => window.fail());
+    await button('Retry').waitFor();
+    await focused(button('Retry'));
+    await press('Retry');
+    await button('Erase').waitFor();
+    await page.getByText('CPU fallback · CUDA unavailable').waitFor();
+    await page.getByText('Edges', { exact: true }).press('Enter');
+    const device = animated ? 'CUDA' : 'CPU fallback · CUDA unavailable';
+    await page.evaluate(label => window.matteDevice = label, device);
+    await press('ViTMatte');
+    const attempt = page.getByText(/Trying CUDA/);
+    await attempt.waitFor();
+    await page.evaluate(() => window.finishMatte());
+    await page.getByText(`ViTMatte · ${device} · Cleanup · CPU`, { exact: true }).waitFor();
+    assert.equal(await attempt.count(), 0);
+    await fits();
+    assert.ok(await page.locator('canvas').evaluate(el => el.clientHeight >= 96));
+    await page.keyboard.press('Control+z');
+    await button('Redo').and(page.locator(':enabled')).waitFor();
+    await page.keyboard.press('Control+y');
+    await button('Undo').and(page.locator(':enabled')).waitFor();
+    await page.keyboard.press('Control+s');
+    await page.getByText('PNG saved.').waitFor();
+    if (animated) await page.waitForFunction(() => window.effects.some(el => el.tagName === 'CANVAS') &&
+      window.effects.some(el => el.textContent === 'PNG saved.'));
+    else assert.equal(await page.evaluate(() => window.effects.length), 0);
+    await page.keyboard.press('Escape');
+    await focused(button('Resume edit sun.png'));
+    await page.evaluate(() => window.privateWork = true);
+    const closeDuringReplace = async () => {
+      await modal.getByText('Discard private photo?').waitFor();
+      await page.evaluate(() => { window.requestClose(); window.requestClose(); });
+      await modal.getByRole('alert').filter({ hasText: /try closing again/i }).waitFor();
+      await focused(button('Keep editing'));
+    };
+    await press('sun.png');
+    await closeDuringReplace();
+    await fits();
+    await page.keyboard.press('Escape');
+    await modal.waitFor({ state: 'hidden' });
+    await button('sun.png').and(page.locator(':enabled')).waitFor();
+    await focused(button('sun.png'));
+    const chooser = page.waitForEvent('filechooser');
+    await page.keyboard.press('Control+o');
+    await (await chooser).setFiles([]);
+    await page.evaluate(() => window.delaySave = true);
+    await press('sun.png');
+    await closeDuringReplace();
+    await press('Discard');
+    await button('← Home').waitFor();
+    assert.equal(await modal.count(), 0);
+    assert.equal(await page.evaluate(() => window.closes), 0);
+    assert.equal(await page.getByText('Saved to Library', { exact: true }).count(), 0);
+    await page.evaluate(() => window.saved());
+    await page.getByText('Saved to Library', { exact: true }).waitFor();
+    await press('← Home');
+    await page.evaluate(() => { window.failPreview = true; window.delaySave = false; });
+    await press('sun.png');
+    await press('Discard');
+    await button('← Home').waitFor();
+    await page.getByRole('alert').filter({ hasText: 'preview' }).waitFor();
+    assert.equal(await button('Remove background').count(), 0);
+    await page.evaluate(() => { window.failPreview = false; window.recovered = true; });
+    await press('Retry preview');
+    await button('Erase').waitFor();
+    await page.close();
+  }
+} finally {
+  await browser.close();
+  server.httpServer.close();
+}
