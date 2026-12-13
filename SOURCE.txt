@@ -96,6 +96,7 @@ crates/application/src/refinement.rs
 crates/application/tests/cpu.rs
 crates/application/tests/hardware.rs
 crates/application/tests/library.rs
+crates/application/tests/parity.rs
 crates/application/tests/processing.rs
 crates/application/tests/provenance.rs
 crates/application/tests/refine.rs
@@ -141,6 +142,7 @@ packages/viewport/src/fit.ts
 packages/viewport/tests/fit.test.ts
 packages/viewport/tests/fixtures/photo.ts
 packages/viewport/tsconfig.json
+PARITY.md
 PERFORMANCE.md
 pnpm-lock.yaml
 pnpm-workspace.yaml
@@ -149,6 +151,9 @@ RELEASE.md
 scripts/boundaries.mjs
 scripts/boundaries.test.mjs
 scripts/package.mjs
+scripts/parity/memory.ps1
+scripts/parity/reference.rs
+scripts/parity/run.ps1
 scripts/runtime.mjs
 scripts/runtime.test.mjs
 scripts/source.mjs

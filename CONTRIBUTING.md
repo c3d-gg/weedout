@@ -39,7 +39,9 @@ and temporary storage. For example, run `cargo test --locked -p weedout-applicat
 for session changes or `pnpm boundaries` for imports. Then run the full check.
 For UI changes run `pnpm --filter @weedout/desktop test:ui` with Edge installed.
 See [desktop checks](apps/desktop/README.md) for Windows, recovery and real
-inference tests. Run only the named opt-in tests with their prerequisites.
+inference tests. The [parity suite](PARITY.md) compares all 12 model and
+edge combinations with the historical engine. Run only the named opt-in
+tests with their prerequisites.
 Never use a shared clipboard or personal Library for automation.
 
 In a pull request describe the observed problem, the change, tests run and
