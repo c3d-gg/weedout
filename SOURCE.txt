@@ -135,9 +135,9 @@ packages/viewport/src/fit.ts
 packages/viewport/tests/fit.test.ts
 packages/viewport/tests/fixtures/photo.ts
 packages/viewport/tsconfig.json
+PERFORMANCE.md
 pnpm-lock.yaml
 pnpm-workspace.yaml
-PERFORMANCE.md
 README.md
 RELEASE.md
 scripts/boundaries.mjs

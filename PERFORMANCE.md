@@ -1,6 +1,6 @@
 # Offline editing workflow
 
-Windows x64, 2026-12-13. Measured integration `64386f1` against the historical
+Windows x64, 2026-12-13. Compared the engine from `64386f1` against the historical
 GPUI engine at `6f0e3fa`. Ryzen 7 5700X, RTX 5070 Ti, driver 621.47,
 Rust 1.100.1 MSVC, ONNX Runtime 1.26.0. This checks Lite with Standard edges
 and full-size transparent PNGs. It makes no claims about other models, edge
@@ -73,10 +73,66 @@ disconnect, downloads, clipboard or personal data are needed.
    also sum Windows WorkingSetPrivateSize. Shared pages can count repeatedly
    in the total. Brief peaks can fall between samples.
 3. Import large via Open photo, remove the background on Automatic and
-   require CUDA. Zoom to 125%. Exercise pan, alternating wheel zoom, divider
-   drag and erase for ten seconds each. Check the divider reaches 100%
-   original, fit before painting and verify center alpha after erase and undo.
-4. Replace the moving stroke with a radius-20 hard dab at (2048, 1536).
+   require CUDA. Zoom to 125%. Exercise pan, alternating wheel zoom and divider
+   drag for ten seconds each. Check the divider reaches 100% original.
+4. Fit, select Erase, set Diameter to 40 source pixels and Hardness to 100%.
+   Fit again and read the new canvas bounds before the ten-second erase.
+   Verify center alpha after erase and undo.
+   Replace the moving stroke with a radius-20 hard dab at (2048, 1536).
    Undo, redo and save to a new path through the app's own native dialog.
    Require one 4096 × 3072 RGBA8 PNG. Check all source RGB bytes and the
    reference alpha with only pixel centers within radius 20 set to zero.
+
+## Paired engine results
+
+Four pairs per device, candidate first on odd rounds. All 64 unedited outputs
+matched the input RGB, the corresponding reference alpha and dimensions.
+No fallback. Values are reference → Weedout in milliseconds. Percentages are
+the change between medians followed by the median of within-pair changes.
+Positive means slower. A miss on either measure warrants investigation.
+
+| Device and case | Warm ms | Change | Export ms | Change |
+| --- | ---: | ---: | ---: | ---: |
+| CPU small | 8438 → 7290 | −13.6 / −9.6% | 0.389 → 0.283 | −27.3 / −19.0% |
+| CPU large | 6715 → 7535 | +12.2 / +13.7% | 45.63 → 45.88 | +0.6 / +6.8% |
+| CPU fine | 6392 → 7358 | +15.1 / +22.5% | 4.332 → 4.264 | −1.6 / +3.8% |
+| CPU translucent | 6640 → 8412 | +26.7 / +35.3% | 2.332 → 2.120 | −9.1 / −0.8% |
+| CUDA small | 264.18 → 271.65 | +2.8 / +3.2% | 0.162 → 0.225 | +38.9 / +24.0% |
+| CUDA large | 303.46 → 305.45 | +0.7 / +0.7% | 39.82 → 38.94 | −2.2 / −5.8% |
+| CUDA fine | 265.49 → 264.42 | −0.4 / −0.6% | 2.872 → 3.277 | +14.1 / +2.1% |
+| CUDA translucent | 271.56 → 276.84 | +1.9 / +3.6% | 1.747 → 1.676 | −4.0 / +2.0% |
+
+Use paired/run.py with arguments `2 5 cuda` then `1 4 cpu`, PRE_CPU=35,
+then paired/stats.py on the concatenated records. CUDA pair 1 was discarded
+because archive timestamps allowed Cargo to reuse older objects. Force
+recompilation of changed crates or use separate clean targets. Pairs 2 and 3
+had additional GPU work during reference startup. No pair qualified as quiet
+(no observed compiler, estimated outside CPU ≤15% on both sides and ≤5
+percentage points apart). Outside CPU subtracts the probe's sampled share
+from total host utilization. This approximation can miss the process tail.
+
+CPU large missed in all four pairs. Even the compiler-free CPU pair had
+56% and 63% outside load. Its fine case took 8.51 → 18.72 s and its large
+export 49.4 → 192.6 ms. The fastest candidate fine run took 6.21 s.
+CUDA small export missed in all four pairs despite a median gap of only
+63 µs. These runs cannot isolate a product regression. Keep the targets open.
+
+The in-process control (paired/controls.py 1) alternated both exporters on
+each device's verified pixels, two warm-ups then 40 timed pairs per case in
+each of six processes. All 1,920 timed pairs were byte-identical. Changes
+between median process p50s in case order were +0.23%, −5.53%, +3.09%,
+−0.71% for CPU outputs and −5.62%, +0.07%, +1.39%, −0.01% for CUDA outputs.
+One CPU and three CUDA control processes qualified as quiet. No aggregate
+control exceeded +5%. This does not clear the single-export misses.
+
+## Desktop and regression build
+
+The release executable from `500c230` (integration `9366b33` with this test
+and documentation) had SHA-256
+`49bd3166a5ff76518d80c57ee3a1dec213983c655d23b50483a5c375ad456494`.
+The standalone test passed on CPU and CUDA against the same reference
+exports. A negative control supplied an edited image as the unedited large
+reference and failed the RGBA check as expected. On this revision the
+standalone CPU warm times were 6097, 6129, 5605 and 5836 ms. They show how
+much the absolute timings varied. Without a matched reference they do not
+establish a change in relative performance.
