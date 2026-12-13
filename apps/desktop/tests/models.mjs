@@ -8,7 +8,8 @@ import { chromium } from 'playwright-core';
 
 const online = process.argv.includes('--download');
 const general = process.argv.includes('--offline-general');
-assert.ok(!(general && online));
+const switching = process.argv.includes('--offline-switch');
+assert.ok([general, online, switching].filter(Boolean).length <= 1);
 const root = await mkdtemp(resolve(tmpdir(), 'weedout-model-'));
 async function launch(offline) {
   const profile = resolve(root, offline ? 'offline' : 'fresh');
@@ -31,30 +32,32 @@ async function launch(offline) {
     const page = context.pages()[0] ?? await context.waitForEvent('page');
     page.setDefaultTimeout(8000);
     const button = name => page.getByRole('button', { name, exact: true });
-    await button('Models').click();
-    await page.getByText(/github.com\/danielgatis\/rembg/).waitFor();
-    await page.getByText(/224,005,088 bytes/).waitFor();
-    if (offline && general) {
-      await page.getByText('Not installed').waitFor();
-      await page.getByLabel('Model', { exact: true }).selectOption('general');
-    }
-    if (!offline) {
-      await page.getByText('Not installed').waitFor();
-      if (!online) {
-        await page.getByLabel('Model', { exact: true }).selectOption('general');
-        await page.getByText(/972,666,916 bytes/).waitFor();
-        await page.getByText(/58f621f00f5d756097615970a88a791584600dcf7c45b18a0a6267535a1ebd3c/).waitFor();
+    if (!switching) {
+      await button('Models').click();
+      await page.getByText(/github.com\/danielgatis\/rembg/).waitFor();
+      await page.getByText(/224,005,088 bytes/).waitFor();
+      if (offline && general) {
         await page.getByText('Not installed').waitFor();
-        return;
+        await page.getByLabel('Model', { exact: true }).selectOption('general');
       }
-      await button('Download').click();
-      await button('Cancel').click();
-      await page.getByText('Download cancelled.').waitFor();
-      await button('Retry').click();
+      if (!offline) {
+        await page.getByText('Not installed').waitFor();
+        if (!online) {
+          await page.getByLabel('Model', { exact: true }).selectOption('general');
+          await page.getByText(/972,666,916 bytes/).waitFor();
+          await page.getByText(/58f621f00f5d756097615970a88a791584600dcf7c45b18a0a6267535a1ebd3c/).waitFor();
+          await page.getByText('Not installed').waitFor();
+          return;
+        }
+        await button('Download').click();
+        await button('Cancel').click();
+        await page.getByText('Download cancelled.').waitFor();
+        await button('Retry').click();
+      }
+      await page.getByText('Verified · SHA-256').waitFor({ timeout: 180000 });
+      if (!offline) return;
+      await page.keyboard.press('Escape');
     }
-    await page.getByText('Verified · SHA-256').waitFor({ timeout: 180000 });
-    if (!offline) return;
-    await page.keyboard.press('Escape');
     const chooser = page.waitForEvent('filechooser');
     await button('Open photo').click();
     const bytes = await page.evaluate(async () => {
@@ -71,7 +74,30 @@ async function launch(offline) {
     await page.getByLabel('Processing device').selectOption('cpu');
     await button('Remove background').click();
     await page.getByText('Cutout ready').waitFor({ timeout: 180000 });
-    if (general) await page.getByText('Removing background · BiRefNet General · CPU only').waitFor();
+    if (general) await page.getByText('Showing · BiRefNet General · CPU only').waitFor();
+    if (switching) {
+      const next = page.getByRole('combobox', { name: 'Next model' });
+      const lite = page.getByText('Showing · BiRefNet General Lite · CPU only', { exact: true });
+      await lite.waitFor();
+      await next.selectOption('general');
+      await page.getByRole('alert').filter({ hasText: 'Open Models' }).waitFor();
+      await lite.waitFor();
+      assert.ok(await button('Save PNG').isEnabled());
+      await page.getByText('Edges', { exact: true }).click();
+      const feather = page.getByLabel('Feather');
+      await feather.press('ArrowRight');
+      await button('Undo').click({ trial: true });
+      await next.selectOption('lite');
+      await button('Cancel').click();
+      assert.equal(await next.inputValue(), 'general');
+      assert.equal(await feather.inputValue(), '1');
+      await next.selectOption('lite');
+      await button('Reprocess').click();
+      await page.waitForFunction(() => document.querySelector('[aria-label="Feather"]').value === '0', null, {timeout: 90000});
+      await button('Undo').click();
+      await page.waitForFunction(() => document.querySelector('[aria-label="Feather"]').value === '1');
+      await lite.waitFor();
+    }
   } catch (error) {
     console.error(await browser?.contexts()[0]?.pages()[0]?.locator('body').innerText());
     throw error;
@@ -81,7 +107,10 @@ async function launch(offline) {
   }
 }
 try {
-  await launch(false);
+  if (switching) {
+    await copyFile(process.env.WEEDOUT_WEIGHTS, resolve(root, 'birefnet-general-lite.onnx'));
+    await launch(true);
+  } else await launch(false);
   if (general) await copyFile(process.env.WEEDOUT_GENERAL, resolve(root, 'birefnet-general.onnx'));
   if (online || general) await launch(true);
 } finally {

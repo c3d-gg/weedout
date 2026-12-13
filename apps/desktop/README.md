@@ -167,12 +167,30 @@ the active RGB session. The preview retains source transparency. The input
 limit is 64 MiB encoded and 256 MiB decoded. Home and Resume share the same
 preview URL and Rust session. The illustrated comparison is an example.
 
+## Switching models
+
+**Next model** runs the selected segmenter immediately and remembers it for
+new photos and startup preload. The Models dialog changes the default for
+new photos independently. **Showing** identifies the current cutout and device.
+A reopened project without model information shows **Model unknown**.
+
+Changing models, Run again and Retry ask before replacing corrections or an
+edge treatment. Cancel keeps the selection and history. Undo restores the old
+result, including its corrections. A failed switch leaves the displayed cutout
+available for editing and export. Open Models to install missing weights, then
+retry. Export waits for the selected run and its preview.
+
+On Windows, run `node tests/models.mjs --offline-switch` from the desktop
+directory with an embedded build, WEEDOUT_WEIGHTS pointing to Lite and
+ORT_DYLIB_PATH set. This copies Lite into a temporary profile and tests
+missing General, cancellation, reprocessing and undo on synthetic pixels.
+
 ## Offline processing
 
 Before launch, set `ORT_DYLIB_PATH` to the absolute path of a trusted
 [ONNX Runtime 1.26 CPU library](../../crates/processing/README.md).
 Open **Models** and select BiRefNet General Lite (224,005,088 bytes) or
-BiRefNet General (972,666,916 bytes) for the next run. Selecting ViTMatte
+BiRefNet General (972,666,916 bytes) for new photos. Selecting ViTMatte
 only checks the optional refiner. Review the source and SHA-256, then
 choose **Download** to fetch that file from the displayed rembg release.
 Cancel stops the transfer. Retry starts from scratch. Only a complete file

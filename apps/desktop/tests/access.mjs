@@ -71,7 +71,8 @@ try {
               window.segmenter = args.model;
               progress({ index: 0, message: 'CPU fallback · CUDA unavailable' });
               if (!runs++) await new Promise((_, reject) => window.fail = () => reject('Retry the cutout.'));
-              return window.png;
+              return true;
+            case 'accept_processing': return window.png;
             case 'edit_photo':
               edited = args.action === 'redo';
               return window.png;
@@ -94,7 +95,7 @@ try {
               edge = args.edge;
               return window.png;
             }
-            case 'edit_state': return { width: 300, height: 150, undo: edited, redo: !edited, reset: edited, settings: [0, 0, 0], edge };
+            case 'edit_state': return { model: 'BiRefNet General', device: 'CPU fallback · CUDA unavailable', corrected: edited, width: 300, height: 150, undo: edited, redo: !edited, reset: edited, settings: [0, 0, 0], edge };
             case 'export_photo': return 'PNG saved.';
             case 'library_location': return folder;
             case 'pick_library_folder':

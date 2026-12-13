@@ -10,7 +10,7 @@ pub enum Mode {
     Cpu,
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProcessingError {
     ModelUnavailable,
     Inference,
@@ -272,12 +272,25 @@ impl Session {
         self.current(&progress.ticket)
     }
 
+    fn origin(&self) -> Option<(SegmenterId, Device)> {
+        *self
+            .origins
+            .get(self.document.as_ref()?.segmentation_index())?
+    }
+
     pub fn last_model(&self) -> Option<SegmenterId> {
-        self.last_model
+        self.origin().map(|(model, _)| model)
     }
 
     pub fn last_device(&self) -> Option<Device> {
-        self.last_device
+        self.origin().map(|(_, device)| device)
+    }
+
+    pub fn check_processing(&self, done: &ProcessingCompletion) -> Result<(), ProcessingError> {
+        if !self.current(&done.ticket) {
+            return Err(ProcessingError::Obsolete);
+        }
+        done.result.as_ref().map(|_| ()).map_err(|e| *e)
     }
 
     pub fn complete_processing(
@@ -291,8 +304,7 @@ impl Session {
         self.apply_mask(done.result?)
             .then_some(())
             .ok_or(ProcessingError::Inference)?;
-        self.last_device = Some(done.device);
-        self.last_model = Some(done.model);
+        *self.origins.last_mut().unwrap() = Some((done.model, done.device));
         Ok(())
     }
 }

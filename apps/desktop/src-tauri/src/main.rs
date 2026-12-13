@@ -8,9 +8,9 @@ mod library;
 use tauri::ipc::{Channel, InvokeBody, Request, Response};
 mod edges;
 mod models;
-use weedout::Workspace;
+use weedout::{Workspace, label};
 mod acceleration;
-use weedout_application::{Device, Mode, ProcessingError, Processor, SegmenterId, Stage};
+use weedout_application::{Mode, ProcessingError, Processor, SegmenterId, Stage};
 
 mod export_command;
 #[cfg(windows)]
@@ -85,28 +85,31 @@ async fn open_photo(
 
 #[tauri::command]
 async fn process_photo(
-    window: tauri::Window,
+    request: u32,
+    confirmed: bool,
     photo_id: u32,
     cpu: bool,
     model: SegmenterId,
     progress: Channel<String>,
     workspace: tauri::State<'_, State>,
     worker: tauri::State<'_, Worker>,
-) -> Result<Response, &'static str> {
+) -> Result<bool, &'static str> {
     let workspace = Arc::clone(workspace.inner());
     let worker = Arc::clone(worker.inner());
     const FAILED: &str = "Processing failed. Retry the cutout.";
+    let mode = if cpu { Mode::Cpu } else { Mode::Auto };
+    let Ok(job) = workspace
+        .lock()
+        .map_err(|_| FAILED)?
+        .switch(photo_id, request, mode, confirmed)
+    else {
+        return Ok(false);
+    };
     tauri::async_runtime::spawn_blocking(move || {
         let mut processor = worker.lock().map_err(|_| FAILED)?;
-        let mode = if cpu { Mode::Cpu } else { Mode::Auto };
-        // Check the photo after waiting for the model. Release the workspace during inference.
-        // An empty response means the request no longer belongs to this photo.
-        let job = match workspace.lock().map_err(|_| FAILED)?.start(photo_id, mode) {
-            Ok(job) => job,
-            Err(ProcessingError::Obsolete) => return Ok(Response::new(Vec::<u8>::new())),
-            Err(_) => return Err(FAILED),
-        };
-
+        if !workspace.lock().map_err(|_| FAILED)?.pending(photo_id, request) {
+            return Ok(false);
+        }
         let done = job.with_model(model).run(&mut processor, |event| {
             if !workspace
                 .lock()
@@ -122,13 +125,9 @@ async fn process_photo(
             let _ = progress.send(format!("{stage} · {} · {device}", model.label()));
         });
         drop(processor);
-        let result = workspace.lock().map_err(|_| FAILED)?.finish(done);
-        match result {
-            Ok(preview) => {
-                library::schedule(workspace, window);
-                preview.encode().map(Response::new)
-            }
-            Err(ProcessingError::Obsolete) => Ok(Response::new(Vec::<u8>::new())),
+        match workspace.lock().map_err(|_| FAILED)?.stage(request, done) {
+            Ok(()) => Ok(true),
+            Err(ProcessingError::Obsolete) => Ok(false),
             Err(ProcessingError::ModelUnavailable) if model == SegmenterId::General => Err(
                 "Open Models to install BiRefNet General. Check ONNX Runtime 1.26 or set ORT_DYLIB_PATH, then restart."
             ),
@@ -138,6 +137,33 @@ async fn process_photo(
                 "Retry if you replaced a missing or damaged file."
             )),
             Err(ProcessingError::Inference) => Err(FAILED),
+        }
+    })
+    .await
+    .map_err(|_| FAILED)?
+}
+
+#[tauri::command]
+async fn accept_processing(
+    window: tauri::Window,
+    photo_id: u32,
+    request: u32,
+    workspace: tauri::State<'_, State>,
+) -> Result<Response, &'static str> {
+    const FAILED: &str = "Processing failed. Retry the cutout.";
+    let workspace = Arc::clone(workspace.inner());
+    tauri::async_runtime::spawn_blocking(move || {
+        let result = workspace
+            .lock()
+            .map_err(|_| FAILED)?
+            .accept_switch(photo_id, request);
+        match result {
+            Ok(preview) => {
+                library::schedule(workspace, window);
+                preview.encode().map(Response::new)
+            }
+            Err(ProcessingError::Obsolete) => Ok(Response::new(Vec::<u8>::new())),
+            Err(_) => Err(FAILED),
         }
     })
     .await
@@ -179,15 +205,6 @@ async fn edit_photo(
     })
     .await
     .map_err(|_| FAILED)?
-}
-
-fn label(device: Device) -> String {
-    match device {
-        Device::TryingCuda => "Trying CUDA…".into(),
-        Device::Cuda => "CUDA".into(),
-        Device::Cpu => "CPU only".into(),
-        Device::CpuFallback(reason) => format!("CPU fallback · {reason}"),
-    }
 }
 
 #[tauri::command]
@@ -315,6 +332,7 @@ fn main() {
             library::reopen_project,
             library::result_preview,
             process_photo,
+            accept_processing,
             edit_state,
             edit_photo,
             edges::adjust_photo,
