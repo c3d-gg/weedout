@@ -1,12 +1,11 @@
 <script lang="ts">
-  import Models from './Models.svelte';
   import { replacePreview } from './preview';
   import { Channel, invoke } from '@tauri-apps/api/core';
   import { Button } from '@weedout/ui';
 
-  let { run, photoId, cpu, disabled, pending, adjusting = $bindable(), values = $bindable(),
+  let { recovery = $bindable(), run, photoId, cpu, disabled, pending, adjusting = $bindable(), values = $bindable(),
     edge = $bindable(), result = $bindable() }: {
-    run: string | null; photoId: number; cpu: string; disabled: boolean; pending: boolean; adjusting: boolean;
+    recovery?: string; run: string | null; photoId: number; cpu: string; disabled: boolean; pending: boolean; adjusting: boolean;
     values: number[]; edge: string; result?: string;
   } = $props();
 
@@ -21,7 +20,7 @@
     ['alpha', 'Alpha Matting', 'Slower CPU refinement for soft edges, followed by color cleanup. No extra model.'],
     ['matte', 'ViTMatte', 'Runs the optional ViTMatte model on GPU or CPU, then cleans colors on CPU. Speed depends on your device.'],
   ];
-  let setup = $state(false);
+
   let completed = $state<string>();
   let refining = $state(false);
   let error = $state('');
@@ -48,7 +47,7 @@
     adjusting = refining = true;
     error = '';
     stages = [];
-    setup = false;
+    if (recovery === 'matte') recovery = undefined;
     const progress = new Channel<string>();
     const id = photoId;
     const run = stages;
@@ -65,7 +64,7 @@
       completed = result;
     } catch (reason) {
       if (disposed || photoId !== id) return;
-      setup = mode === 'matte';
+      if (mode === 'matte') recovery = mode;
       error = typeof reason === 'string' ? reason : 'Refinement failed. Retry or use Decontaminate.';
     } finally {
       if (!disposed && photoId === id) adjusting = refining = false;
@@ -166,6 +165,8 @@
     {/if}
   </div>
   {#if error}<p role="alert" class="text-error">{error}</p>
-    {#if setup}<Models matteOnly />{/if}
+    {#if recovery === 'matte'}
+      <Button onclick={() => document.querySelector<HTMLButtonElement>('button[aria-keyshortcuts="Control+M"]')?.click()}>Set up ViTMatte</Button>
+    {/if}
   {/if}
 </div>

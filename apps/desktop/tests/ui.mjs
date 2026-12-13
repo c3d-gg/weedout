@@ -54,6 +54,7 @@ try {
   await page.getByLabel('Processing device').selectOption('cpu');
   await page.getByLabel('Preload model at startup').check();
   await page.addInitScript(() => {
+    localStorage.setItem('processing.model', 'matte');
     window.downloads = 0;
     window.__TAURI_INTERNALS__ = {
       transformCallback: callback => { window.progress = callback; return 1; },
@@ -61,7 +62,16 @@ try {
         if (command === 'library_entries') return [];
         if (command === 'plugin:event|listen') return 1;
         if (command === 'download_model') { window.downloads++; throw 'Unexpected model request'; }
-        if (command === 'preload_model' && args.cpu) return 'CPU only';
+        if (command === 'model_catalog') return [
+          { id: 'lite', label: 'BiRefNet General Lite', refinement: false, purpose: 'Removal' },
+          { id: 'general', label: 'BiRefNet General', refinement: false, purpose: 'Full' },
+          { id: 'portrait', label: 'BiRefNet Portrait', refinement: false, purpose: 'People' },
+          { id: 'matte', label: 'ViTMatte', refinement: true, purpose: 'Edges' },
+        ];
+        if (command === 'preload_model' && args.cpu) {
+          window.preloaded = args.model;
+          return 'CPU only';
+        }
         if (command === 'nvidia_status') { window.checked = true; return [window.repair ? 'Repair' : 'Install', 2000000000]; }
         if (command === 'install_nvidia') {
           window.downloads++;
@@ -81,6 +91,7 @@ try {
   });
   await page.reload();
   await page.getByText(/Preloaded.*CPU only/).waitFor();
+  assert.equal(await page.evaluate(() => window.preloaded), 'lite');
   assert.equal(await page.evaluate(() => !!window.checked), false);
   await settings.click();
   assert.equal(await page.getByLabel('Processing device').inputValue(), 'cpu');
@@ -113,8 +124,13 @@ try {
   assert.equal(await page.evaluate(() => window.downloads), 1);
   await accept.click();
   await page.getByText(/500 of 2000 MB/).waitFor();
-  await page.getByRole('button', { name: 'Cancel download' }).click();
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  await page.keyboard.press('Control+m');
+  await page.getByText(/500 of 2000 MB/).waitFor();
+  await page.getByRole('button', { name: 'Cancel download' }).press('Enter');
   await page.getByText('NVIDIA setup cancelled.').waitFor();
+  assert.ok(await page.getByRole('button', { name: 'Retry NVIDIA setup' }).evaluate(el => el === document.activeElement));
   await page.getByRole('button', { name: 'Retry NVIDIA setup' }).click();
   await accept.waitFor();
   assert.equal(await page.evaluate(() => window.downloads), 2);
@@ -258,6 +274,7 @@ try {
   const other = initial === 'general' ? 'lite' : 'general';
   await next.selectOption(other);
   const guard = page.getByRole('dialog', { name: 'Replace cutout?' });
+  await guard.getByText(/Reprocess with BiRefNet General/).waitFor();
   await guard.getByRole('button', { name: 'Cancel' }).click();
   assert.equal(await next.inputValue(), initial);
   assert.equal(await page.evaluate(() => window.commands.filter(c => c === 'process_photo').length), 1);

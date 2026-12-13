@@ -98,3 +98,54 @@ pub fn cancel_model(models: State<'_, Models>) {
         let _ = cancel.try_send(());
     }
 }
+
+#[tauri::command]
+pub fn model_catalog() -> Vec<weedout_setup::CatalogEntry> {
+    weedout_setup::catalog()
+}
+
+fn memory_gib() -> Option<u64> {
+    #[cfg(windows)]
+    let bytes = {
+        use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+        let mut status = MEMORYSTATUSEX::default();
+        status.dwLength = std::mem::size_of::<MEMORYSTATUSEX>() as u32;
+        // SAFETY: status is writable and its size field matches this platform.
+        if unsafe { GlobalMemoryStatusEx(&mut status) } == 0 {
+            return None;
+        }
+        status.ullTotalPhys
+    };
+    #[cfg(target_os = "linux")]
+    let bytes = std::fs::read_to_string("/proc/meminfo")
+        .ok()?
+        .lines()
+        .find_map(|line| line.strip_prefix("MemTotal:"))?
+        .split_whitespace()
+        .next()?
+        .parse::<u64>()
+        .ok()?
+        .checked_mul(1024)?;
+    #[cfg(not(any(windows, target_os = "linux")))]
+    let bytes = None::<u64>?;
+    Some((bytes + (1 << 29)) >> 30)
+}
+
+#[tauri::command]
+pub async fn model_recommendation(
+    cpu: bool,
+) -> Result<(SegmenterId, usize, Option<u64>, bool), ()> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let threads = std::thread::available_parallelism().map_or(0, usize::from);
+        let memory = memory_gib();
+        let eligible = !cpu && super::acceleration::supported();
+        (
+            weedout_setup::recommend(cpu, eligible, threads, memory),
+            threads,
+            memory,
+            eligible,
+        )
+    })
+    .await
+    .map_err(|_| ())
+}

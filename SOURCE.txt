@@ -39,6 +39,7 @@ apps/desktop/src-tauri/tests/retention.rs
 apps/desktop/src-tauri/tests/save.rs
 apps/desktop/src-tauri/tests/window_frame.rs
 apps/desktop/src/About.svelte
+apps/desktop/src/Acceleration.svelte
 apps/desktop/src/App.svelte
 apps/desktop/src/Backdrop.svelte
 apps/desktop/src/Comparison.svelte

@@ -14,7 +14,8 @@ export async function checkEdges(page, root) {
   await page.getByText(/Segmentation · CPU only · cached$/).waitFor();
   await button('ViTMatte').click();
   await button('Set up ViTMatte').click();
-  await page.getByText('Not installed').waitFor();
+  await page.getByText('Not installed', { exact: true }).waitFor();
+  assert.equal(await page.getByLabel('Model', { exact: true }).inputValue(), 'matte');
   await page.keyboard.press('Escape');
   await selected('Standard').waitFor();
   assert.ok(await button('Save PNG').isEnabled());

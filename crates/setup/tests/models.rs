@@ -90,6 +90,45 @@ fn general_has_its_own_verified_release_and_install_path() {
 }
 
 #[test]
+fn general_requires_memory_and_either_eligible_auto_or_enough_threads() {
+    use weedout_setup::{
+        SegmenterId::{General, Lite},
+        recommend,
+    };
+    assert_eq!(recommend(false, true, 4, Some(16)), General);
+    assert_eq!(recommend(true, true, 4, Some(16)), Lite);
+    assert_eq!(recommend(true, false, 8, Some(16)), General);
+    assert_eq!(recommend(false, false, 7, Some(16)), Lite);
+    assert_eq!(recommend(false, true, 16, Some(8)), Lite);
+    assert_eq!(recommend(false, true, 16, None), Lite);
+}
+
+#[test]
+fn catalog_distinguishes_removal_from_refinement() {
+    use weedout_setup::{Asset, SegmenterId};
+    let entries = weedout_setup::catalog();
+    for id in [
+        SegmenterId::Lite,
+        SegmenterId::General,
+        SegmenterId::Portrait,
+    ] {
+        let entry = entries.iter().find(|e| e.label == id.label()).unwrap();
+        assert!(matches!(entry.id, Asset::Segmenter(value) if value == id));
+        assert!(!entry.refinement);
+        assert!(!entry.purpose.is_empty());
+        assert!(!entry.notice.is_empty());
+        if id == SegmenterId::Portrait {
+            assert_eq!(entry.references, &["rembg release"]);
+        }
+    }
+    assert!(
+        entries
+            .iter()
+            .any(|e| e.refinement && matches!(e.id, Asset::Matte))
+    );
+}
+
+#[test]
 fn portrait_uses_the_epoch_150_release() {
     use weedout_setup::SegmenterId::Portrait;
     let (model, source) = Portrait.release();

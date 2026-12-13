@@ -1,14 +1,17 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { replacePreview } from './preview';
+  import type { Entry } from './Models.svelte';
   import type { Cutout } from './stroke';
   import { Button } from '@weedout/ui';
   import { Channel, invoke } from '@tauri-apps/api/core';
 
-  let { model = $bindable(), metadata, cpu = $bindable(), photoId, result = $bindable(), running = $bindable(false), disabled = false }:
-    { model: string; metadata?: Cutout; cpu: string; photoId: number; result?: string; running?: boolean; disabled?: boolean } = $props();
+  let { catalog, recovery = $bindable(), model = $bindable(), metadata, cpu = $bindable(), photoId, result = $bindable(), running = $bindable(false), disabled = false }:
+    { catalog: Entry[]; recovery?: string; model: string; metadata?: Cutout; cpu: string; photoId: number; result?: string; running?: boolean; disabled?: boolean } = $props();
   // The manager sets a default for new photos. This editor owns its next request.
-  let next = $state(untrack(() => model));
+  let next = $state(untrack(() => catalog.length ? model : 'lite'));
+  const segmenters = $derived(catalog.filter(item => !item.refinement));
+  const label = (id: string) => segmenters.find(item => item.id === id)?.label ?? id;
   let stages = $state<string[]>([]);
   let error = $state('');
   let committing = $state(false);
@@ -36,6 +39,7 @@
     next = value;
     const id = ++request;
     const current = () => !disposed && id === request;
+    recovery = undefined;
     running = true;
     error = '';
     stages = [];
@@ -52,7 +56,10 @@
       const png = await invoke<ArrayBuffer>('accept_processing', { photoId, request: id });
       if (current() && png.byteLength) fresh = result = replacePreview(result, png);
     } catch (reason) {
-      if (current()) error = typeof reason === 'string' ? reason : 'Processing failed. Retry the cutout.';
+      if (current()) {
+        recovery = value;
+        error = typeof reason === 'string' ? reason : 'Processing failed. Retry the cutout.';
+      }
     } finally {
       if (current()) {
         running = false;
@@ -63,7 +70,7 @@
 </script>
 
 <dialog bind:this={guard} aria-label="Replace cutout?" class="m-auto w-[min(24rem,100%-2rem)] rounded-xl bg-panel p-5 text-ink backdrop:bg-black/50">
-  <p>Reprocess with {proposed === 'portrait' ? 'Portrait' : proposed === 'general' ? 'General' : 'Lite'}? This replaces the current corrections. Undo restores them.</p>
+  <p>Reprocess with {label(proposed)}? This replaces the current corrections. Undo restores them.</p>
   <div class="mt-4 flex justify-end gap-4">
     <Button onclick={() => guard.close()}>Cancel</Button>
     <Button onclick={() => { guard.close(); void process(proposed, true); }}>Reprocess</Button>
@@ -83,9 +90,11 @@
           event.currentTarget.value = next;
           choose(value);
         }}>
-        <option value="lite">Lite</option>
-        <option value="general">General</option>
-        <option value="portrait">Portrait</option>
+        {#each segmenters as item (item.id)}
+          <option value={item.id}>{item.label}</option>
+        {:else}
+          <option value={next}>{next} (catalog unavailable)</option>
+        {/each}
       </select>
     </label>
     <Button aria-disabled={running || disabled} aria-busy={running} onclick={() => !running && choose(next)}>

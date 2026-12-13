@@ -180,8 +180,8 @@ A reopened project without model information shows **Model unknown**.
 Changing models, Run again and Retry ask before replacing corrections or an
 edge treatment. Cancel keeps the selection and history. Undo restores the old
 result, including its corrections. A failed switch leaves the displayed cutout
-available for editing and export. Open Models to install missing weights, then
-retry. Export waits for the selected run and its preview.
+available for editing and export. Open Models from the editor to inspect the
+failed model, install or repair it, then retry. Export waits for the selected run and its preview.
 
 On Windows, run `node tests/models.mjs --offline-switch` from the desktop
 directory with an embedded build, WEEDOUT_WEIGHTS pointing to Lite and
@@ -192,12 +192,27 @@ missing Portrait and General, cancellation, reprocessing and undo on synthetic p
 
 Before launch, set `ORT_DYLIB_PATH` to the absolute path of a trusted
 [ONNX Runtime 1.26 CPU library](../../crates/processing/README.md).
-Open **Models** and select BiRefNet General Lite (224,005,088 bytes),
-General or Portrait (972,666,916 bytes each) for new photos. Choose
-Portrait for people and headshots. Selecting ViTMatte
-only checks the optional refiner. Review the source and SHA-256, then
+Open **Models** with Ctrl+M from Home or the editor. Browse installed and
+available segmenters or optional ViTMatte refinement. Choose Portrait
+(972,666,916 bytes) for people and headshots. **Use for new photos**
+sets the default for future opens and startup preload. Browsing, downloading
+and changing this default leave the current photo and its edits alone.
+
+We recommend General (972,666,916 bytes) with at least 16 GiB of physical
+memory (rounded to the nearest GiB) and either eight available CPU threads
+or an eligible NVIDIA GPU and driver in Automatic. CPU only ignores GPU
+eligibility. With less or unknown memory, or neither compute option, we
+suggest Lite (224,005,088 bytes). These are advisory thresholds. Eligibility
+doesn't establish CUDA execution. Check the device reported during processing.
+
+**Rescan** checks local files offline. **Repair** replaces damaged weights
+only after verification. Reopen Models to see progress or a transfer failure.
+Rescan clears the previous transfer error and checks the current installation.
+If the catalog fails to load at startup, preload is skipped and the saved
+choice is preserved for validation when the catalog becomes available.
+NVIDIA setup is optional and requires accepting both agreements.
+Review the model source, usage notices and SHA-256, then
 choose **Download** to fetch that file from the displayed rembg release.
-For invalid weights, **Repair** downloads and verifies a replacement.
 Cancel stops the transfer. Retry starts from scratch. Only a complete file
 with the expected SHA-256 replaces the model in
 `%LOCALAPPDATA%\gg.c3d.weedout\models`. After setup, choose Retry on an
@@ -209,7 +224,13 @@ after changing environment variables. Weedout never searches other installs.
 
 After building the embedded app, run
 `pnpm --filter @weedout/desktop exec node tests/models.mjs` for a fresh
-offline status check. With `WEEDOUT_GENERAL` pointing at the pinned ONNX
+offline status check and failed repair. The test sends Ctrl+M to the isolated
+WebView before any click. It waits for the first render because WebView2
+occasionally reported focus but delivered no keydown immediately after the
+Models button appeared. This checks WebView input. Physical keyboard routing
+through Windows still needs a manual check.
+
+With `WEEDOUT_GENERAL` pointing at the pinned ONNX
 and `ORT_DYLIB_PATH` set, append `--offline-general` to run CPU inference
 with an isolated copy of General as the only model. Use `WEEDOUT_PORTRAIT` and
 `--offline-portrait` for the corresponding Portrait-only check. Append `--download` to exercise cancellation, retry,

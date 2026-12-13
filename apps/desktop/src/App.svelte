@@ -6,6 +6,7 @@
   import { onMount, tick } from 'svelte';
   import { Button } from '@weedout/ui';
   import { PhotoViewport } from '../index';
+  import type { Entry as ModelEntry } from './Models.svelte';
   import Header from './Header.svelte';
   import Export from './Export.svelte';
   import Storage from './Storage.svelte';
@@ -14,14 +15,31 @@
   import Library, { type Entry } from './Library.svelte';
   import Comparison from './Comparison.svelte';
 
-  const savedModel = localStorage.getItem('processing.model');
-  let model = $state<string>(savedModel === 'general' || savedModel === 'portrait' ? savedModel : 'lite');
+  let model = $state(localStorage.getItem('processing.model') || 'lite');
   $effect(() => localStorage.setItem('processing.model', model));
   let device = $state(localStorage.getItem('processing.device') === 'cpu' ? 'cpu' : 'auto');
   let preloadStatus = $state('');
   $effect(() => localStorage.setItem('processing.device', device));
-  onMount(() => {
+  let catalog = $state<ModelEntry[]>([]);
+  async function loadCatalog() {
+    const entries = await invoke<ModelEntry[]>('model_catalog');
+    if (!entries.some(item => !item.refinement)) throw new Error('Missing segmenters');
+    catalog = entries;
+    if (!entries.some(item => !item.refinement && item.id === model)) {
+      model = entries.find(item => !item.refinement && item.id === 'lite')?.id
+        ?? entries.find(item => !item.refinement)!.id;
+    }
+    return entries;
+  }
+  const validated = loadCatalog().catch(() => undefined);
+
+  onMount(async () => {
+    await validated;
     if (localStorage.getItem('processing.preload') !== 'true') return;
+    if (!catalog.length) {
+      preloadStatus = 'Catalog unavailable. Preload skipped. Retry in Models.';
+      return;
+    }
     preloadStatus = 'Preloading model…';
     invoke<string>('preload_model', { model, cpu: device === 'cpu' })
       .then(label => preloadStatus = 'Preloaded · ' + label)
@@ -29,7 +47,7 @@
   });
 
   let picker: HTMLInputElement;
-  let photo = $state<{ id: number; url: string; metadata?: Cutout; result?: string; displayed?: string; name: string; saved: boolean; editing: boolean; running: boolean }>();
+  let photo = $state<{ id: number; url: string; metadata?: Cutout; recovery?: string; result?: string; displayed?: string; name: string; saved: boolean; editing: boolean; running: boolean }>();
   let home = $state(true);
   let dragging = $state(false);
   let adjusting = $state(false);
@@ -187,9 +205,13 @@
     if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey ||
         event.metaKey || document.querySelector('[role="dialog"], dialog[open]')) return;
     const key = event.key.toUpperCase();
-    if (event.ctrlKey && (home ? key === 'O' : ['S', 'Z', 'Y'].includes(key))) {
+    if (event.ctrlKey && (key === 'M' || (home ? key === 'O' : ['S', 'Z', 'Y'].includes(key)))) {
       event.preventDefault();
-      if (!event.repeat) document.querySelector<HTMLButtonElement>(`button[aria-keyshortcuts="Control+${key}"]`)?.click();
+      if (!event.repeat) {
+        const trigger = document.querySelector<HTMLButtonElement>(`button[aria-keyshortcuts="Control+${key}"]`);
+        if (key === 'M') trigger?.focus();
+        trigger?.click();
+      }
     } else if (!home && event.key === 'Escape' && !event.ctrlKey && !event.repeat &&
                !(event.target instanceof HTMLSelectElement)) {
       document.getElementById('home')?.click();
@@ -278,6 +300,7 @@
       const discard = await permission();
       if (discard === undefined) return;
       const id = (photo?.id ?? 0) + 1;
+      await validated;
       const saved = 'id' in file || retain;
       const headers: Record<string, string> = { 'x-photo-id': String(id) };
       if (discard) headers['x-discard'] = 'yes';
@@ -329,7 +352,7 @@
   {:else}<span class="shrink-0 text-muted">Private · in memory only</span>{/if}
 {/snippet}
 
-<Header bind:model {home} disabled={exporting || adjusting || !!photo?.editing} goHome={() => navigate(true)} />
+<Header recovery={home ? undefined : photo?.recovery} {loadCatalog} bind:model {device} {home} disabled={exporting || adjusting || !!photo?.editing} goHome={() => navigate(true)} />
 {#if closeBlocked && !busy}
   <p role="alert" class="text-center">Weedout stayed open while opening a photo. Try closing again.</p>
 {/if}
@@ -383,7 +406,7 @@
   {#key photo.url}
     <div hidden={home}>
       <main class="grid min-h-[calc(100dvh-40px)] grid-cols-1 grid-rows-[1fr_auto_auto] gap-1 p-2 sm:gap-4 sm:p-5">
-        <PhotoViewport bind:metadata={photo.metadata} photoId={photo.id} original={photo.url} bind:displayed={photo.displayed} bind:result={photo.result} name={photo.name}
+        <PhotoViewport bind:recovery={photo.recovery} bind:metadata={photo.metadata} photoId={photo.id} original={photo.url} bind:displayed={photo.displayed} bind:result={photo.result} name={photo.name}
           bind:adjusting cpu={device} bind:editing={photo.editing} disabled={home || photo.running || exporting} />
         <div class="grid gap-2">
           {#if previewFailed}
@@ -392,7 +415,7 @@
               <Button disabled={loadingPreview} onclick={() => photo && loadResult(photo.id)}>Retry preview</Button>
             </div>
           {:else}
-            <Processing bind:model metadata={photo.metadata} bind:cpu={device} photoId={photo.id} bind:result={photo.result} bind:running={photo.running} disabled={photo.editing || exporting || adjusting} />
+            <Processing {catalog} bind:recovery={photo.recovery} bind:model metadata={photo.metadata} bind:cpu={device} photoId={photo.id} bind:result={photo.result} bind:running={photo.running} disabled={photo.editing || exporting || adjusting} />
           {/if}
           {#if photo.result}
             <fieldset disabled={photo.running || photo.editing || adjusting || photo.displayed !== photo.result} class="min-w-0">

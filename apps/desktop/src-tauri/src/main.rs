@@ -342,6 +342,8 @@ fn main() {
             edges::adjust_photo,
             edges::refine_photo,
             export_command::export_photo,
+            models::model_catalog,
+            models::model_recommendation,
             models::model_status,
             models::download_model,
             models::cancel_model,

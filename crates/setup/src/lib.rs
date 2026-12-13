@@ -91,7 +91,7 @@ impl Download<'_> {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum SegmenterId {
     Lite,
@@ -149,7 +149,7 @@ pub const MATTE: Model = Model {
 };
 pub const MATTE_SOURCE: &str = "https://github.com/danielgatis/rembg/releases/download/v0.0.0/vitmatte-small-distinctions-646.onnx";
 
-#[derive(Clone, Copy, serde::Deserialize)]
+#[derive(Clone, Copy, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Asset {
     Matte,
@@ -237,4 +237,68 @@ pub async fn download(
         _ = cancelled.recv() => Err("Download cancelled."),
         result = transfer => result,
     }
+}
+
+/// Advisory only. Eligibility says nothing about the provider used by a session.
+pub fn recommend(
+    cpu_only: bool,
+    eligible: bool,
+    threads: usize,
+    memory_gib: Option<u64>,
+) -> SegmenterId {
+    if memory_gib >= Some(16) && ((!cpu_only && eligible) || threads >= 8) {
+        SegmenterId::General
+    } else {
+        SegmenterId::Lite
+    }
+}
+
+#[derive(serde::Serialize)]
+pub struct CatalogEntry {
+    pub id: Asset,
+    pub label: &'static str,
+    pub purpose: &'static str,
+    pub refinement: bool,
+    pub notice: &'static str,
+    pub references: &'static [&'static str],
+}
+
+pub fn catalog() -> Vec<CatalogEntry> {
+    use SegmenterId::{General, Lite, Portrait};
+    let segmenter = |id: SegmenterId, purpose, notice, references| CatalogEntry {
+        id: Asset::Segmenter(id),
+        label: id.label(),
+        purpose,
+        refinement: false,
+        notice,
+        references,
+    };
+    vec![
+        segmenter(
+            Lite,
+            "Remove backgrounds with a smaller download and lower memory use.",
+            "Coverage of this export under the code’s MIT license is unconfirmed. Review the dataset terms.",
+            &["rembg upload", "BiRefNet v1", "DIS5K terms"][..],
+        ),
+        segmenter(
+            General,
+            "Remove backgrounds in varied scenes with the full-size model.",
+            "Provenance, training data terms and license coverage for the General export remain unconfirmed.",
+            &["rembg release"],
+        ),
+        segmenter(
+            Portrait,
+            "People and headshots. Remove the background from portrait photos.",
+            "Provenance, training data terms and license coverage for the Portrait export remain unconfirmed.",
+            &["rembg release"],
+        ),
+        CatalogEntry {
+            id: Asset::Matte,
+            label: "ViTMatte",
+            purpose: "Refines the edges of an existing mask. It cannot remove a background by itself.",
+            refinement: true,
+            notice: "The rembg export uses a fixed 1024 × 1024 input. The checkpoint card lists Apache-2.0. Distinctions-646 describes academic, noncommercial dataset access.",
+            references: &["ViTMatte export", "checkpoint card", "Distinctions-646"],
+        },
+    ]
 }

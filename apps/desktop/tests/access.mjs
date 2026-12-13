@@ -41,19 +41,37 @@ try {
             case 'install_nvidia':
               await new Promise((_, reject) => window.interrupt = () => reject('Check connection and retry.'));
               return;
-            case 'nvidia_status': return ['Install', 2000000000];
+            case 'nvidia_status': return window.unsupported ? ['Unavailable', 0] : ['Install', 2000000000];
             case 'preload_model':
               window.preload = args;
               return 'BiRefNet General · CPU only';
+            case 'model_catalog':
+              if (sessionStorage.failCatalog) throw 'Unavailable';
+              return [
+              { id: 'lite', label: 'BiRefNet General Lite', notice: 'Review terms.', references: ['BiRefNet v1'], purpose: 'Small', refinement: false },
+              { id: 'general', label: 'BiRefNet General', notice: 'Review terms.', references: ['BiRefNet v1'], purpose: 'Full', refinement: false },
+              { id: 'portrait', label: 'BiRefNet Portrait', purpose: 'People and headshots', notice: 'Review provenance.', references: ['rembg release'], refinement: false },
+              { id: 'extra', label: 'Extra model', notice: 'Extra usage conditions.', references: ['checkpoint card'], purpose: 'Another segmenter', refinement: false },
+              { id: 'matte', label: 'ViTMatte', notice: 'Academic, noncommercial access.', references: ['ViTMatte export'], purpose: 'Needs a mask', refinement: true },
+            ];
+            case 'model_recommendation':
+              if (args.cpu) return ['lite', 4, 16, false];
+              if (window.capable) return ['general', 4, 16, true];
+              if (!checks) throw 'Hardware check failed';
+              return ['lite', 4, null, false];
             case 'model_status':
-              window.checked = args.model;
               if (!checks++) throw 'Unavailable';
-              return ['https://example.invalid/' + 'x'.repeat(80), 12345, args.model === 'portrait' ? 'Invalid size or SHA-256' : 'Not installed', false, '0'.repeat(64)];
+              return ['https://example.invalid/' + 'x'.repeat(80), 12345, ['extra', 'portrait'].includes(args.model) ? 'Invalid size or SHA-256' : args.model === 'matte' ? 'Verified · SHA-256' : 'Not installed', false, '0'.repeat(64)];
             case 'open_reference': window.reference = args.url; return;
             case 'download_model':
               window.acquired = args.model;
               if (!downloads++) throw 'Download interrupted.';
+              if (args.model === 'extra') {
+                progress({ index: 0, message: 6200 });
+                await new Promise((_, reject) => window.cancelModel = () => reject('Download cancelled.'));
+              }
               return;
+            case 'cancel_model': return window.cancelModel();
             case 'reopen_project': {
               if (!window.resumeOpen) await new Promise(done => window.resumeOpen = done);
               const blob = await new Promise(done => document.createElement('canvas').toBlob(done));
@@ -150,7 +168,8 @@ try {
       [...document.querySelectorAll('[role=dialog], dialog[open]')].every(el =>
         el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().bottom <= innerHeight)));
     for (const title of ['Processing settings', 'Library storage', 'Models']) {
-      await press(title);
+      if (title === 'Models') await page.keyboard.press('Control+m');
+      else await press(title);
       await modal.waitFor();
       await page.keyboard.press('Tab');
       assert.ok(await modal.evaluate(el => el.contains(document.activeElement)));
@@ -166,27 +185,42 @@ try {
         await focused(button('Retry NVIDIA setup'));
       }
       if (title === 'Models') {
-        await modal.getByRole('alert').waitFor();
+        await modal.getByText('Could not check the model.').waitFor();
         assert.equal(await modal.getByText('Checking local model…').count(), 0);
+        assert.equal(await modal.getByText(/Recommended ·|No eligible GPU/).count(), 0);
+        await modal.getByText(/Hardware check failed/).waitFor();
         await press('Retry');
         const model = page.getByLabel('Model', { exact: true });
+        await focused(model);
+        const groups = () => model.evaluate(el => Object.fromEntries(
+          [...el.querySelectorAll('optgroup')].map(group => [group.label, [...group.children].map(option => option.value)])));
+        assert.deepEqual(await groups(), { Available: ['lite', 'general', 'portrait', 'extra'], 'Optional refinement': ['matte'] });
         await modal.getByRole('link', { name: 'BiRefNet v1' }).press('Enter');
         assert.equal(await page.evaluate(() => window.reference), 'https://github.com/ZhengPeng7/BiRefNet/releases/tag/v1');
         await modal.getByText(/ONNX.*rights/).waitFor();
         await model.selectOption('general');
-        await page.waitForFunction(() => window.checked === 'general');
+        await modal.getByText(/Recommended · BiRefNet General Lite/).waitFor();
+        await model.selectOption('extra');
+        await modal.getByText('Another segmenter').waitFor();
+        assert.equal(await modal.getByRole('link').first().innerText(), 'checkpoint card');
+        await modal.getByText('Extra usage conditions.').waitFor();
+        assert.equal(await modal.getByText(/DIS5K/).count(), 0);
+        await button('Repair').waitFor();
+        assert.equal(await page.evaluate(() => localStorage.getItem('processing.model')), 'lite');
         await model.selectOption('portrait');
-        await page.waitForFunction(() => window.checked === 'portrait');
         await modal.getByText(/people and headshots/i).waitFor();
         await button('Repair').waitFor();
+        await press('Use for new photos');
+        await focused(model);
         await model.selectOption('matte');
-        await modal.getByText('Next background removal · Portrait').waitFor();
+        await modal.getByText('New photos · BiRefNet Portrait').waitFor();
         await modal.getByRole('link', { name: 'ViTMatte export' }).press('Enter');
         assert.equal(await page.evaluate(() => window.reference), 'https://github.com/danielgatis/rembg/pull/846');
         await modal.getByText(/noncommercial/).waitFor();
         assert.equal(await page.evaluate(() => !!window.acquired), false);
         await fits();
         await model.selectOption('general');
+        await press('Use for new photos');
         await press('Download');
         await button('Retry').waitFor();
         assert.equal(await page.evaluate(() => window.acquired), 'general');
@@ -194,6 +228,13 @@ try {
         await press('Retry');
         await page.getByText(/Verified · SHA/).waitFor();
         await focused(page.getByLabel('Model', { exact: true }));
+        assert.deepEqual(await groups(), { Installed: ['general'], Available: ['lite', 'portrait', 'extra'], 'Optional refinement': ['matte'] });
+        await page.evaluate(() => { window.unsupported = true; window.capable = true; });
+        await press('Rescan');
+        await modal.getByText(/Optional CUDA setup requires/).waitFor();
+        assert.equal(await modal.getByText('Check connection and retry.').count(), 0);
+        await modal.getByText('Recommended · BiRefNet General', { exact: true }).waitFor();
+        await modal.getByText(/NVIDIA eligible · CUDA unconfirmed/).waitFor();
       }
       await fits();
       await page.keyboard.press('Escape');
@@ -230,6 +271,36 @@ try {
     await focused(button('Retry'));
     await press('Retry');
     await button('Erase').waitFor();
+    await page.keyboard.press('Control+m');
+    await page.getByLabel('Model', { exact: true }).selectOption('extra');
+    await press('Repair');
+    await modal.getByText('Downloading · 50%').waitFor();
+    await page.keyboard.press('Escape');
+    await modal.waitFor({ state: 'hidden' });
+    await page.keyboard.press('Control+m');
+    await modal.getByText('Downloading · 50%').waitFor();
+    await press('Cancel');
+    await modal.getByText('Download cancelled.').waitFor();
+    await focused(button('Retry'));
+    await press('Retry');
+    await focused(button('Cancel'));
+    await page.keyboard.press('Escape');
+    await modal.waitFor({ state: 'hidden' });
+    await page.evaluate(() => window.cancelModel());
+    await page.keyboard.press('Control+m');
+    await modal.getByText('Download cancelled.').waitFor();
+    await press('Rescan');
+    await button('Repair').waitFor();
+    await focused(page.getByLabel('Model', { exact: true }));
+    assert.equal(await modal.getByText('Download cancelled.').count(), 0);
+    assert.equal(await page.evaluate(() => localStorage.getItem('processing.model')), 'general');
+    await page.getByLabel('Model', { exact: true }).selectOption('lite');
+    await press('Use for new photos');
+    await page.keyboard.press('Escape');
+    await modal.waitFor({ state: 'hidden' });
+    await button('Erase').waitFor();
+    assert.equal(await page.evaluate(() => localStorage.getItem('processing.model')), 'lite');
+    assert.equal(await page.getByLabel('Next model').locator('option:checked').innerText(), 'BiRefNet General');
     await page.getByText('CPU fallback · CUDA unavailable').waitFor();
     await page.getByText('Edges', { exact: true }).press('Enter');
     const device = animated ? 'CUDA' : 'CPU fallback · CUDA unavailable';
@@ -313,12 +384,35 @@ try {
     await press('Retry preview');
     await button('Erase').waitFor();
     await page.evaluate(() => {
+      localStorage.setItem('processing.model', 'general');
       localStorage.setItem('processing.preload', 'true');
       localStorage.setItem('processing.device', 'cpu');
     });
     await page.reload();
     await page.getByText('Preloaded · BiRefNet General · CPU only', { exact: true }).waitFor();
     assert.deepEqual(await page.evaluate(() => window.preload), { model: 'general', cpu: true });
+    await page.evaluate(() => {
+      localStorage.setItem('processing.model', 'obsolete');
+      sessionStorage.failCatalog = 'yes';
+    });
+    await page.reload();
+    await page.getByText(/Catalog unavailable.*preload skipped/i).waitFor();
+    assert.equal(await page.evaluate(() => window.preload), undefined);
+    await page.keyboard.press('Control+m');
+    await modal.getByText('Could not load the catalog.').waitFor();
+    await page.evaluate(() => delete sessionStorage.failCatalog);
+    await press('Retry');
+    await modal.getByText('New photos · BiRefNet General Lite').waitFor();
+    await modal.getByText('Recommended · BiRefNet General Lite').waitFor();
+    await modal.getByText('4 threads · 16 GiB RAM · CPU only').waitFor();
+    await page.getByLabel('Model', { exact: true }).selectOption('extra');
+    await press('Use for new photos');
+    await page.keyboard.press('Escape');
+    await modal.waitFor({ state: 'hidden' });
+    await press('sun.png');
+    await page.waitForFunction(() => !!window.resumeOpen);
+    await page.evaluate(() => window.resumeOpen());
+    assert.equal(await page.getByLabel('Next model').locator('option:checked').innerText(), 'Extra model');
     await page.close();
   }
 } finally {
