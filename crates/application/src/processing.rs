@@ -137,6 +137,8 @@ impl Processor {
                     }
                     match load(model) {
                         Ok(model) => {
+                            // Keep a warm CPU fallback until CUDA actually loads.
+                            self.cpu = None;
                             self.cuda = Some(model);
                             return Ok(Device::Cuda);
                         }
@@ -151,6 +153,7 @@ impl Processor {
     }
 
     fn prepare_cpu(&mut self, model: SegmenterId) -> Result<(), ProcessingError> {
+        self.cuda = None;
         if self.cpu.is_none() {
             self.cpu = Some((self.load)(model)?);
         }
@@ -158,10 +161,17 @@ impl Processor {
     }
 
     pub fn with_cuda_loader<M: CpuModel + 'static>(
-        mut self,
+        self,
         mut load: impl FnMut() -> Result<M, &'static str> + Send + 'static,
     ) -> Self {
-        self.accelerate = Some(Box::new(move |_| Ok(Box::new(load()?))));
+        self.with_cuda_model_loader(move |_| load())
+    }
+
+    pub fn with_cuda_model_loader<M: CpuModel + 'static>(
+        mut self,
+        mut load: impl FnMut(SegmenterId) -> Result<M, &'static str> + Send + 'static,
+    ) -> Self {
+        self.accelerate = Some(Box::new(move |id| Ok(Box::new(load(id)?))));
         self
     }
 
@@ -190,9 +200,8 @@ impl Processor {
         worker.path = Some(Box::new(path.clone()));
         #[cfg(all(windows, target_arch = "x86_64"))]
         if let Some(dir) = dir {
-            worker.accelerate = Some(Box::new(move |id| {
-                Ok(Box::new(CpuSegmenter::cuda_model(id, &path(id), &dir)?))
-            }));
+            worker = worker
+                .with_cuda_model_loader(move |id| CpuSegmenter::cuda_model(id, &path(id), &dir));
         }
         #[cfg(not(all(windows, target_arch = "x86_64")))]
         let _ = dir;

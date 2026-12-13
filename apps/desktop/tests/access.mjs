@@ -42,6 +42,9 @@ try {
               await new Promise((_, reject) => window.interrupt = () => reject('Check connection and retry.'));
               return;
             case 'nvidia_status': return ['Install', 2000000000];
+            case 'preload_model':
+              window.preload = args;
+              return 'BiRefNet General · CPU only';
             case 'model_status':
               window.checked = args.model;
               if (!checks++) throw 'Unavailable';
@@ -289,6 +292,13 @@ try {
     await page.evaluate(() => { window.failPreview = false; window.recovered = true; });
     await press('Retry preview');
     await button('Erase').waitFor();
+    await page.evaluate(() => {
+      localStorage.setItem('processing.preload', 'true');
+      localStorage.setItem('processing.device', 'cpu');
+    });
+    await page.reload();
+    await page.getByText('Preloaded · BiRefNet General · CPU only', { exact: true }).waitFor();
+    assert.deepEqual(await page.evaluate(() => window.preload), { model: 'general', cpu: true });
     await page.close();
   }
 } finally {

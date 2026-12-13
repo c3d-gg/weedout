@@ -202,7 +202,7 @@ async fn preload_model(
             .lock()
             .map_err(|_| ())?
             .preload_model(model, if cpu { Mode::Cpu } else { Mode::Auto })
-            .map(label)
+            .map(|device| format!("{} · {}", model.label(), label(device)))
             .map_err(|_| ())
     })
     .await
