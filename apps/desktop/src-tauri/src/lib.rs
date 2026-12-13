@@ -189,6 +189,14 @@ impl Preview {
 
 mod edit;
 pub use edit::EditState;
+#[cfg(target_os = "linux")]
+mod clipboard_png;
+#[cfg(target_os = "linux")]
+pub use clipboard_png::copy_png;
+#[cfg(target_os = "linux")]
+mod destination;
+#[cfg(target_os = "linux")]
+pub use destination::{PngDestination, choose_png};
 #[cfg(windows)]
 mod export;
 #[cfg(target_os = "linux")]

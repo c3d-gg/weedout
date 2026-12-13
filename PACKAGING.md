@@ -5,7 +5,8 @@ Extract the complete Weedout folder to a fresh writable location. Launch
 libraries beside the executable. The Windows ZIP requires WebView2 and the
 Microsoft Visual C++ x64 runtime. The Ubuntu tarball needs a graphical
 session, WebKitGTK 4.1, GTK 3, OpenSSL, CA certificates and Zenity for Save
-PNG. Use a fresh PNG filename on Linux. Clipboard export is Windows-only.
+PNG. Confirm before replacing an existing PNG. On Linux, paste the copied
+PNG before exiting Weedout because the desktop may clear it on exit.
 
 On Ubuntu, drop one local JPEG, PNG or WebP file onto Home, or press
 Ctrl+V with image data on the clipboard. Copying a filename or URL
