@@ -159,7 +159,7 @@ async fn edit_photo(
     window: tauri::Window,
     photo_id: u32,
     action: String,
-    radius: f32,
+    brush: [u16; 2],
     points: Vec<[f32; 2]>,
     workspace: tauri::State<'_, State>,
 ) -> Result<Response, &'static str> {
@@ -169,7 +169,7 @@ async fn edit_photo(
         let result = workspace
             .lock()
             .map_err(|_| FAILED)?
-            .edit(photo_id, &action, radius, &points)?;
+            .edit(photo_id, &action, brush, &points)?;
         library::schedule(workspace, window);
         result.encode().map(Response::new)
     })
