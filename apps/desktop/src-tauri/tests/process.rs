@@ -359,3 +359,37 @@ fn brush_replays_in_order_after_adjustment_and_offline_reopen() {
         .unwrap();
     assert_eq!(offline.start_export(1).unwrap().pixels(), &pixels);
 }
+
+#[test]
+fn only_the_latest_confirmed_switch_can_replace_the_displayed_cutout() {
+    use weedout_application::SegmenterId::{General, Lite};
+    let mut w = Workspace::default();
+    w.open(7, &photo(32)).unwrap();
+    let mut worker = Processor::with_loader(|| Ok(Half));
+    let run =
+        |job: weedout_application::ProcessingJob, worker: &mut Processor| job.run(worker, |_| {});
+    let first = run(w.switch(7, 1, Mode::Cpu, false).unwrap(), &mut worker);
+    w.stage(1, first).unwrap();
+    w.accept_switch(7, 1).unwrap();
+    w.adjust(7, [20, 0, 0], true).unwrap();
+    assert!(w.edit_state(7).unwrap().corrected);
+    assert!(w.switch(7, 2, Mode::Cpu, false).is_err());
+    let old = run(w.switch(7, 3, Mode::Cpu, true).unwrap(), &mut worker);
+    w.stage(3, old).unwrap();
+    assert!(w.start_export(7).is_err());
+    let new = w
+        .switch(7, 5, Mode::Auto, true)
+        .unwrap()
+        .with_model(General);
+    assert!(w.switch(7, 4, Mode::Cpu, true).is_err());
+    assert!(w.accept_switch(7, 3).is_err());
+    w.stage(5, run(new, &mut worker)).unwrap();
+    w.accept_switch(7, 5).unwrap();
+    assert!(!w.edit_state(7).unwrap().corrected);
+    assert_eq!(w.edit_state(7).unwrap().model, Some(General.label()));
+    w.edit(7, "undo", [0, 0], &[]).unwrap();
+    let state = w.edit_state(7).unwrap();
+    assert_eq!(state.model, Some(Lite.label()));
+    assert_eq!(state.settings, [20, 0, 0]);
+    assert!(w.start_export(7).is_ok());
+}

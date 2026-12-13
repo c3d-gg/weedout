@@ -17,7 +17,7 @@
 
   type Info = [source: string, bytes: number, status: string, external: boolean, digest: string];
   type Advice = [id: string, threads: number, memory: number | null, eligible: boolean];
-  let { model = $bindable(), device, loadCatalog }: { loadCatalog: LoadCatalog; model: string; device: string } = $props();
+  let { model = $bindable(), device, loadCatalog, recovery }: { recovery?: string; loadCatalog: LoadCatalog; model: string; device: string } = $props();
   let selector = $state<HTMLSelectElement>();
   let cancel = $state<HTMLButtonElement>();
   let action = $state<HTMLButtonElement>();
@@ -38,7 +38,7 @@
   const groups = ['Installed', 'Available', 'Optional refinement'];
   const group = (item: Entry) => item.refinement ? 2 : verified(item.id) ? 0 : 1;
 
-  async function scan() {
+  async function scan(opening = false) {
     const request = ++probe;
     advice = undefined;
     void invoke<Advice>('model_recommendation', { cpu: device === 'cpu' })
@@ -50,6 +50,7 @@
     info = {};
     try {
       entries = await loadCatalog();
+      if (opening && recovery && entries.some(item => item.id === recovery)) selected = recovery;
       if (!entries.some(item => item.id === selected)) selected = model;
       if (!entries.some(item => item.id === selected)) selected = entries[0]?.id ?? '';
       await Promise.all(entries.map(async ({ id }) => {
@@ -99,7 +100,7 @@
 
 <Dialog title="Models" shortcut="Control+M">
   {#snippet trigger()}Models{/snippet}
-  <section {@attach () => { void untrack(scan); }} class="mt-4 grid grid-cols-1 gap-3 text-sm">
+  <section {@attach () => { void untrack(() => scan(true)); }} class="mt-4 grid grid-cols-1 gap-3 text-sm">
     <h3 class="font-semibold">Background removal</h3>
     {#if advice}
       <p>Recommended · {label(advice[0])}</p>

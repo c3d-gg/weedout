@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Cutout } from './stroke';
   import { replacePreview } from './preview';
   import { listen } from '@tauri-apps/api/event';
   import { invoke, isTauri } from '@tauri-apps/api/core';
@@ -46,7 +47,7 @@
   });
 
   let picker: HTMLInputElement;
-  let photo = $state<{ id: number; model: string; url: string; result?: string; displayed?: string; name: string; saved: boolean; editing: boolean; running: boolean }>();
+  let photo = $state<{ id: number; url: string; metadata?: Cutout; recovery?: string; result?: string; displayed?: string; name: string; saved: boolean; editing: boolean; running: boolean }>();
   let home = $state(true);
   let dragging = $state(false);
   let adjusting = $state(false);
@@ -202,7 +203,7 @@
 
   function shortcut(event: KeyboardEvent) {
     if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey ||
-        event.metaKey || notice.open || document.querySelector('[role="dialog"]')) return;
+        event.metaKey || document.querySelector('[role="dialog"], dialog[open]')) return;
     const key = event.key.toUpperCase();
     if (event.ctrlKey && (key === 'M' || (home ? key === 'O' : ['S', 'Z', 'Y'].includes(key)))) {
       event.preventDefault();
@@ -312,7 +313,7 @@
       ++check;
       status = saved ? ['checking', 'Checking save…'] : ['empty', ''];
       if (photo?.result) URL.revokeObjectURL(photo.result);
-      photo = { id, model: catalog.length ? model : 'lite', url: replacePreview(photo?.url, png), name: file.name,
+      photo = { id, url: replacePreview(photo?.url, png), name: file.name,
         saved, editing: false, running: false };
       previewFailed = loadingPreview = false;
       void checkSave();
@@ -351,7 +352,7 @@
   {:else}<span class="shrink-0 text-muted">Private · in memory only</span>{/if}
 {/snippet}
 
-<Header {loadCatalog} bind:model {device} {home} disabled={exporting || adjusting || !!photo?.editing} goHome={() => navigate(true)} />
+<Header recovery={home ? undefined : photo?.recovery} {loadCatalog} bind:model {device} {home} disabled={exporting || adjusting || !!photo?.editing} goHome={() => navigate(true)} />
 {#if closeBlocked && !busy}
   <p role="alert" class="text-center">Weedout stayed open while opening a photo. Try closing again.</p>
 {/if}
@@ -405,7 +406,7 @@
   {#key photo.url}
     <div hidden={home}>
       <main class="grid min-h-[calc(100dvh-40px)] grid-cols-1 grid-rows-[1fr_auto_auto] gap-1 p-2 sm:gap-4 sm:p-5">
-        <PhotoViewport photoId={photo.id} original={photo.url} bind:displayed={photo.displayed} bind:result={photo.result} name={photo.name}
+        <PhotoViewport bind:metadata={photo.metadata} photoId={photo.id} original={photo.url} bind:displayed={photo.displayed} bind:result={photo.result} name={photo.name}
           bind:adjusting cpu={device} bind:editing={photo.editing} disabled={home || photo.running || exporting} />
         <div class="grid gap-2">
           {#if previewFailed}
@@ -414,7 +415,7 @@
               <Button disabled={loadingPreview} onclick={() => photo && loadResult(photo.id)}>Retry preview</Button>
             </div>
           {:else}
-            <Processing model={photo.model} modelLabel={catalog.find(item => item.id === photo?.model)?.label ?? photo.model} bind:cpu={device} photoId={photo.id} bind:result={photo.result} bind:running={photo.running} disabled={photo.editing || exporting || adjusting} />
+            <Processing {catalog} bind:recovery={photo.recovery} bind:model metadata={photo.metadata} bind:cpu={device} photoId={photo.id} bind:result={photo.result} bind:running={photo.running} disabled={photo.editing || exporting || adjusting} />
           {/if}
           {#if photo.result}
             <fieldset disabled={photo.running || photo.editing || adjusting || photo.displayed !== photo.result} class="min-w-0">

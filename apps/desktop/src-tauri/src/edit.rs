@@ -7,6 +7,9 @@ const INVALID: &str = "Couldn’t apply this edit. Try again.";
 pub struct EditState {
     pub width: u32,
     pub height: u32,
+    pub corrected: bool,
+    pub model: Option<&'static str>,
+    pub device: Option<String>,
     pub undo: bool,
     pub redo: bool,
     pub reset: bool,
@@ -25,6 +28,9 @@ impl Workspace {
         Ok(EditState {
             width: mask.width(),
             height: mask.height(),
+            corrected: session.has_corrections(),
+            model: session.last_model().map(|id| id.label()),
+            device: session.last_device().map(super::label),
             undo: session.can_undo(),
             redo: session.can_redo(),
             reset: session.can_reset_mask(),

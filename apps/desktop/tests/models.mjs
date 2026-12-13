@@ -9,7 +9,8 @@ import { chromium } from 'playwright-core';
 const online = process.argv.includes('--download');
 const general = process.argv.includes('--offline-general');
 const portrait = process.argv.includes('--offline-portrait');
-assert.ok([general, portrait, online].filter(Boolean).length <= 1);
+const switching = process.argv.includes('--offline-switch');
+assert.ok([general, portrait, online, switching].filter(Boolean).length <= 1);
 const selected = portrait ? 'portrait' : 'general';
 const root = await mkdtemp(resolve(tmpdir(), 'weedout-model-'));
 async function launch(offline) {
@@ -37,68 +38,70 @@ async function launch(offline) {
     const page = context.pages()[0] ?? await context.waitForEvent('page');
     page.setDefaultTimeout(8000);
     const button = name => page.getByRole('button', { name, exact: true });
-    await button('Models').waitFor();
-    // Send input only to this launch's WebView, before any mouse interaction.
-    // Visibility of a DOM node can precede WebView2's first presented frame.
-    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
-    const focused = await page.evaluate(() => document.hasFocus());
-    await page.keyboard.press('Control+m');
-    await page.getByRole('dialog', { name: 'Models' }).waitFor().catch(error => {
-      console.error('Document focused before Ctrl+M:', focused);
-      throw error;
-    });
-    console.log('Startup Ctrl+M passed', focused);
-    await page.getByText(/Recommended · BiRefNet/).waitFor();
-    await page.getByText(/github.com\/danielgatis\/rembg/).waitFor();
-    await page.getByText(/224,005,088 bytes/).waitFor();
-    if (offline && (general || portrait)) {
-      await page.getByText('Not installed').waitFor();
-      await page.getByLabel('Model', { exact: true }).selectOption(selected);
-      await button('Use for new photos').click();
-    }
-    if (!offline) {
-      await page.getByText('Not installed').waitFor();
-      if (!online) {
+    if (!switching) {
+      await button('Models').waitFor();
+      // Send input only to this launch's WebView, before any mouse interaction.
+      // Visibility of a DOM node can precede WebView2's first presented frame.
+      await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+      const focused = await page.evaluate(() => document.hasFocus());
+      await page.keyboard.press('Control+m');
+      await page.getByRole('dialog', { name: 'Models' }).waitFor().catch(error => {
+        console.error('Document focused before Ctrl+M:', focused);
+        throw error;
+      });
+      console.log('Startup Ctrl+M passed', focused);
+      await page.getByText(/Recommended · BiRefNet/).waitFor();
+      await page.getByText(/github.com\/danielgatis\/rembg/).waitFor();
+      await page.getByText(/224,005,088 bytes/).waitFor();
+      if (offline && (general || portrait)) {
+        await page.getByText('Not installed').waitFor();
         await page.getByLabel('Model', { exact: true }).selectOption(selected);
-        await page.getByText(/972,666,916 bytes/).waitFor();
-        if (portrait) {
-          await page.getByText(/People and headshots/).waitFor();
-          await page.getByText(/license coverage for the Portrait export/).waitFor();
-          await page.getByRole('link', { name: 'rembg release' }).waitFor();
-          assert.equal(await page.getByText(/DIS5K/).count(), 0);
-          await page.getByText(/BiRefNet-portrait-epoch_150.onnx/).waitFor();
-          await page.getByText(/1ba1c8ff5a7bbfadc8d8d13fb11d7be793f91f23d9d466549e37a854f6668f99/).waitFor();
-        } else {
-          await page.getByText(/58f621f00f5d756097615970a88a791584600dcf7c45b18a0a6267535a1ebd3c/).waitFor();
-        }
-        await page.getByText('Not installed').waitFor();
-        const damaged = resolve(root, 'birefnet-' + selected + '.onnx');
-        await writeFile(damaged, 'bad');
-        await button('Rescan').click();
-        await page.getByText('Invalid size or SHA-256').waitFor();
-        await button('Repair').click();
-        await page.getByText('Download interrupted. Check your connection and retry.').waitFor();
-        await button('Retry').waitFor();
-        assert.equal(await readFile(damaged, 'utf8'), 'bad');
-        await rm(damaged);
-        await button('Rescan').click();
-        await page.getByText('Not installed').waitFor();
-        await page.getByLabel('Model', { exact: true }).selectOption('matte');
-        await page.getByText(/cannot remove a background/).waitFor();
-        await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
-        await page.getByRole('dialog').waitFor({ state: 'hidden' });
-        await page.keyboard.press('Control+m');
-        await page.getByText(/cannot remove a background/).waitFor();
-        return;
+        await button('Use for new photos').click();
       }
-      await button('Download').click();
-      await button('Cancel').click();
-      await page.getByText('Download cancelled.').waitFor();
-      await button('Retry').click();
+      if (!offline) {
+        await page.getByText('Not installed').waitFor();
+        if (!online) {
+          await page.getByLabel('Model', { exact: true }).selectOption(selected);
+          await page.getByText(/972,666,916 bytes/).waitFor();
+          if (portrait) {
+            await page.getByText(/People and headshots/).waitFor();
+            await page.getByText(/license coverage for the Portrait export/).waitFor();
+            await page.getByRole('link', { name: 'rembg release' }).waitFor();
+            assert.equal(await page.getByText(/DIS5K/).count(), 0);
+            await page.getByText(/BiRefNet-portrait-epoch_150.onnx/).waitFor();
+            await page.getByText(/1ba1c8ff5a7bbfadc8d8d13fb11d7be793f91f23d9d466549e37a854f6668f99/).waitFor();
+          } else {
+            await page.getByText(/58f621f00f5d756097615970a88a791584600dcf7c45b18a0a6267535a1ebd3c/).waitFor();
+          }
+          await page.getByText('Not installed').waitFor();
+          const damaged = resolve(root, 'birefnet-' + selected + '.onnx');
+          await writeFile(damaged, 'bad');
+          await button('Rescan').click();
+          await page.getByText('Invalid size or SHA-256').waitFor();
+          await button('Repair').click();
+          await page.getByText('Download interrupted. Check your connection and retry.').waitFor();
+          await button('Retry').waitFor();
+          assert.equal(await readFile(damaged, 'utf8'), 'bad');
+          await rm(damaged);
+          await button('Rescan').click();
+          await page.getByText('Not installed').waitFor();
+          await page.getByLabel('Model', { exact: true }).selectOption('matte');
+          await page.getByText(/cannot remove a background/).waitFor();
+          await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+          await page.getByRole('dialog').waitFor({ state: 'hidden' });
+          await page.keyboard.press('Control+m');
+          await page.getByText(/cannot remove a background/).waitFor();
+          return;
+        }
+        await button('Download').click();
+        await button('Cancel').click();
+        await page.getByText('Download cancelled.').waitFor();
+        await button('Retry').click();
+      }
+      await page.getByText('Verified · SHA-256').waitFor({ timeout: 180000 });
+      if (!offline) return;
+      await page.keyboard.press('Escape');
     }
-    await page.getByText('Verified · SHA-256').waitFor({ timeout: 180000 });
-    if (!offline) return;
-    await page.keyboard.press('Escape');
     const chooser = page.waitForEvent('filechooser');
     await button('Open photo').click();
     const bytes = await page.evaluate(async () => {
@@ -112,12 +115,12 @@ async function launch(offline) {
       return [...new Uint8Array(await blob.arrayBuffer())];
     });
     await (await chooser).setFiles({ name: 'shape.png', mimeType: 'image/png', buffer: Buffer.from(bytes) });
-    if (portrait) await page.getByText('Next · BiRefNet Portrait', { exact: true }).waitFor();
+    if (portrait) assert.equal(await page.getByLabel('Next model').locator('option:checked').innerText(), 'BiRefNet Portrait');
     await page.getByLabel('Processing device').selectOption('cpu');
     await button('Remove background').click();
     await page.getByText('Cutout ready').waitFor({ timeout: 180000 });
     if (portrait) {
-      await page.getByText('Removing background · BiRefNet Portrait · CPU only').waitFor();
+      await page.getByText('Showing · BiRefNet Portrait · CPU only').waitFor();
       await writeFile(resolve(root, 'birefnet-portrait.onnx'), 'corrupt');
       await button('Run again').click();
       await page.getByRole('alert').filter({ hasText: /install or repair BiRefNet Portrait/ }).waitFor();
@@ -125,7 +128,38 @@ async function launch(offline) {
       await page.getByText('Invalid size or SHA-256').waitFor();
       await button('Repair').waitFor();
     }
-    if (general) await page.getByText('Removing background · BiRefNet General · CPU only').waitFor();
+    if (general) await page.getByText('Showing · BiRefNet General · CPU only').waitFor();
+    if (switching) {
+      const next = page.getByRole('combobox', { name: 'Next model' });
+      const lite = page.getByText('Showing · BiRefNet General Lite · CPU only', { exact: true });
+      await lite.waitFor();
+      await next.selectOption('portrait');
+      await page.getByRole('alert').filter({ hasText: 'install or repair BiRefNet Portrait' }).waitFor();
+      await lite.waitFor();
+      assert.ok(await button('Save PNG').isEnabled());
+      await button('Models').click();
+      await page.getByText(/People and headshots/).waitFor();
+      assert.equal(await page.getByLabel('Model', { exact: true }).inputValue(), 'portrait');
+      await page.keyboard.press('Escape');
+      await next.selectOption('general');
+      await page.getByRole('alert').filter({ hasText: 'Open Models to install BiRefNet General' }).waitFor();
+      await lite.waitFor();
+      assert.ok(await button('Save PNG').isEnabled());
+      await page.getByText('Edges', { exact: true }).click();
+      const feather = page.getByLabel('Feather');
+      await feather.press('ArrowRight');
+      await button('Undo').click({ trial: true });
+      await next.selectOption('lite');
+      await button('Cancel').click();
+      assert.equal(await next.inputValue(), 'general');
+      assert.equal(await feather.inputValue(), '1');
+      await next.selectOption('lite');
+      await button('Reprocess').click();
+      await page.waitForFunction(() => document.querySelector('[aria-label="Feather"]').value === '0', null, {timeout: 90000});
+      await button('Undo').click();
+      await page.waitForFunction(() => document.querySelector('[aria-label="Feather"]').value === '1');
+      await lite.waitFor();
+    }
   } catch (error) {
     console.error(await browser?.contexts()[0]?.pages()[0]?.locator('body').innerText());
     throw error;
@@ -135,7 +169,10 @@ async function launch(offline) {
   }
 }
 try {
-  await launch(false);
+  if (switching) {
+    await copyFile(process.env.WEEDOUT_WEIGHTS, resolve(root, 'birefnet-general-lite.onnx'));
+    await launch(true);
+  } else await launch(false);
   if (general) await copyFile(process.env.WEEDOUT_GENERAL, resolve(root, 'birefnet-general.onnx'));
   if (portrait) await copyFile(process.env.WEEDOUT_PORTRAIT, resolve(root, 'birefnet-portrait.onnx'));
   if (online || general || portrait) await launch(true);

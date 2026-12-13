@@ -89,7 +89,8 @@ try {
               window.segmenter = args.model;
               progress({ index: 0, message: 'CPU fallback · CUDA unavailable' });
               if (!runs++) await new Promise((_, reject) => window.fail = () => reject('Retry the cutout.'));
-              return window.png;
+              return true;
+            case 'accept_processing': return window.png;
             case 'edit_photo':
               edited = args.action === 'redo';
               return window.png;
@@ -112,7 +113,7 @@ try {
               edge = args.edge;
               return window.png;
             }
-            case 'edit_state': return { width: 300, height: 150, undo: edited, redo: !edited, reset: edited, settings: [0, 0, 0], edge };
+            case 'edit_state': return { model: 'BiRefNet General', device: 'CPU fallback · CUDA unavailable', corrected: edited, width: 300, height: 150, undo: edited, redo: !edited, reset: edited, settings: [0, 0, 0], edge };
             case 'export_photo': return 'PNG saved.';
             case 'library_location': return folder;
             case 'pick_library_folder':
@@ -299,7 +300,7 @@ try {
     await modal.waitFor({ state: 'hidden' });
     await button('Erase').waitFor();
     assert.equal(await page.evaluate(() => localStorage.getItem('processing.model')), 'lite');
-    await page.getByText('Next · BiRefNet General', { exact: true }).waitFor();
+    assert.equal(await page.getByLabel('Next model').locator('option:checked').innerText(), 'BiRefNet General');
     await page.getByText('CPU fallback · CUDA unavailable').waitFor();
     await page.getByText('Edges', { exact: true }).press('Enter');
     const device = animated ? 'CUDA' : 'CPU fallback · CUDA unavailable';
@@ -411,7 +412,7 @@ try {
     await press('sun.png');
     await page.waitForFunction(() => !!window.resumeOpen);
     await page.evaluate(() => window.resumeOpen());
-    await page.getByText('Next · Extra model', { exact: true }).waitFor();
+    assert.equal(await page.getByLabel('Next model').locator('option:checked').innerText(), 'Extra model');
     await page.close();
   }
 } finally {

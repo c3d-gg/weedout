@@ -2,8 +2,10 @@ import { imagePoint, type View } from '@weedout/viewport';
 
 export type EditState = {
   width: number; height: number; undo: boolean; redo: boolean; reset: boolean;
+  corrected: boolean; model: string | null; device: string | null;
   settings: number[]; edge: string;
 };
+export type Cutout = Pick<EditState, 'model' | 'device' | 'corrected'> & { url: string };
 export type Tool = 'compare' | 'erase' | 'restore';
 type Point = [number, number];
 

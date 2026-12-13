@@ -164,6 +164,14 @@ impl Document {
         Some(output)
     }
 
+    /// Zero denotes the original mask. Each replacement adds one history entry.
+    pub fn segmentation_index(&self) -> usize {
+        self.history[..self.cursor]
+            .iter()
+            .filter(|e| matches!(e, Edit::Reprocess(_)))
+            .count()
+    }
+
     pub fn segmentation(&self) -> &GrayImage {
         self.active_segmentation()
     }

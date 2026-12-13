@@ -64,6 +64,8 @@ try {
         if (command === 'download_model') { window.downloads++; throw 'Unexpected model request'; }
         if (command === 'model_catalog') return [
           { id: 'lite', label: 'BiRefNet General Lite', refinement: false, purpose: 'Removal' },
+          { id: 'general', label: 'BiRefNet General', refinement: false, purpose: 'Full' },
+          { id: 'portrait', label: 'BiRefNet Portrait', refinement: false, purpose: 'People' },
           { id: 'matte', label: 'ViTMatte', refinement: true, purpose: 'Edges' },
         ];
         if (command === 'preload_model' && args.cpu) {
@@ -154,16 +156,23 @@ try {
         window.commands.push(command);
         if (command === 'open_photo') return window.preview = bytes;
         if (command === 'process_photo') {
-          if (window.obsolete) return new ArrayBuffer(0);
+          if (window.obsolete) return false;
+          if (window.racing && bytes.model === 'lite')
+            return new Promise(resolve => window.late = () => resolve(true));
+          window.confirmed = bytes.confirmed;
+          window.model = bytes.model;
           if (window.delay) await new Promise(resolve => window.resumeProcess = resolve);
-          return window.preview;
+          return true;
         }
+        if (command === 'accept_processing') return window.preview;
         if (command === 'edit_state') {
           if (window.delay) await new Promise((resolve, reject) => {
             window.resumeState = resolve;
             window.failState = reject;
           });
-          return { width: 300, height: 150, undo: true, redo: false, reset: !window.didReset,
+          return { corrected: window.model === 'lite',
+            model: window.model === 'lite' ? 'BiRefNet General Lite' : 'BiRefNet General', device: 'CPU only',
+            width: 300, height: 150, undo: true, redo: false, reset: !window.didReset,
             settings: window.settings ?? [0,0,0], edge: window.edge ?? 'standard' };
         }
         if (command === 'edit_photo') {
@@ -257,9 +266,36 @@ try {
   await comparison.press('Home');
   assert.equal(await comparison.inputValue(), '0');
   await page.getByRole('button', { name: 'Erase' }).waitFor();
-  assert.deepEqual(await page.evaluate(() => window.commands), ['open_photo', 'process_photo', 'edit_state']);
+  assert.deepEqual(await page.evaluate(() => window.commands), ['open_photo', 'process_photo', 'accept_processing', 'edit_state']);
   await checkBackdrop(page);
+  const next = page.getByRole('combobox', { name: 'Next model' });
+  const initial = await next.inputValue();
+  const other = initial === 'general' ? 'lite' : 'general';
+  await next.selectOption(other);
+  const guard = page.getByRole('dialog', { name: 'Replace cutout?' });
+  await guard.getByText(/Reprocess with BiRefNet General/).waitFor();
+  await guard.getByRole('button', { name: 'Cancel' }).click();
+  assert.equal(await next.inputValue(), initial);
+  assert.equal(await page.evaluate(() => window.commands.filter(c => c === 'process_photo').length), 1);
+  await next.selectOption(other);
+  await page.keyboard.press('Escape');
+  await guard.waitFor({state: 'hidden'});
+  assert.equal(await next.inputValue(), initial);
+  await next.selectOption(other);
+  await guard.getByRole('button', { name: 'Reprocess' }).click();
+  await page.waitForFunction(() => window.confirmed);
+  await page.getByText('Showing · BiRefNet General · CPU only', { exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => localStorage.getItem('processing.model')), other);
   const save = page.getByRole('button', { name: 'Save PNG' });
+  await page.evaluate(() => window.racing = true);
+  await next.selectOption('lite');
+  await page.waitForFunction(() => window.late);
+  assert.ok(await save.isDisabled());
+  await next.selectOption('general');
+  await page.waitForFunction(() => window.commands.filter(c => c === 'accept_processing').length === 3);
+  await page.evaluate(() => window.late());
+  await save.click({ trial: true });
+  assert.equal(await page.evaluate(() => window.commands.filter(c => c === 'accept_processing').length), 3);
   await page.evaluate(() => window.delay = true);
   const rerun = page.getByRole('button', { name: 'Run again' });
   const previous = await page.locator('img.sr-only').last().getAttribute('src');
@@ -456,6 +492,7 @@ try {
   await page.getByRole('alert').filter({ hasText: 'load the preview' }).waitFor();
   assert.ok(await save.isDisabled());
   await rerun.click();
+  await guard.getByRole('button', { name: 'Reprocess' }).click();
   await page.getByRole('button', { name: 'Compare', exact: true }).click();
 
   for (const scale of [1, 1.25, 1.5, 2]) {
