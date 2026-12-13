@@ -1,6 +1,7 @@
 <script lang="ts">
   import { replacePreview } from './preview';
   import Edges from './Edges.svelte';
+  import Backdrop from './Backdrop.svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { brushPoint, sourceView, startStroke, type EditState, type Tool } from './stroke';
   import { untrack } from 'svelte';
@@ -16,6 +17,7 @@
   let view = $state<View>();
   let split = $state(.5);
   let mask = $state(false);
+  let backdrop = $state('');
   let width = $state(0);
   let height = $state(0);
   let ratio = $state(window.devicePixelRatio);
@@ -225,8 +227,9 @@
 </script>
 
 <svelte:window onresize={updateScale} onblur={() => cancel()} />
-<div class="grid min-w-0 grid-rows-[minmax(8rem,1fr)_auto_auto] gap-2">
+<div class="viewport grid min-w-0 grid-rows-[minmax(8rem,1fr)_auto_auto] gap-2">
   <div role="group" aria-label="Inspect photo" class="stage relative min-h-0 min-w-0 touch-none select-none overflow-hidden"
+    style:background={cutout && backdrop || undefined}
     onpointermove={move} onpointerup={stop} onpointercancel={cancel} onlostpointercapture={cancel}>
     <img class="sr-only" src={original} alt={cutout ? '' : name} onload={e => {
       view = undefined;
@@ -260,7 +263,7 @@
       {#if (1 - split) * width > 80}
         <span class="pointer-events-none absolute top-1 right-1 rounded bg-stage/80 px-2 py-1 text-xs">Cutout</span>
       {/if}
-      <div class="absolute inset-y-0 w-px bg-ink" style:left={split * 100 + '%'}></div>
+      <div class="pointer-events-none absolute inset-y-0 w-px bg-ink outline outline-1 outline-black" style:left={split * 100 + '%'}></div>
       <div class="handle" style:left={'clamp(16px, ' + split * 100 + '%, 100% - 16px)'}>
         ‹ ›
         <input class="absolute inset-0 size-full cursor-ew-resize opacity-0"
@@ -306,6 +309,7 @@
       <Button variant="ghost" title="Clear brush corrections and reset sliders"
         disabled={locked || !!drag || !editState.reset} onclick={() => commit('reset')}>Reset Mask</Button>
     {/if}
+    {#if cutout}<Backdrop bind:backdrop />{/if}
     {#if error}<p role="alert" class="text-error">{error}</p>{/if}
   </div>
   {#if editState && photoId !== undefined}
@@ -314,10 +318,19 @@
 </div>
 
 <style>
-  .stage {
-    background: conic-gradient(var(--color-panel) 25%, var(--color-line) 0 50%, var(--color-panel) 0 75%, var(--color-line) 0) 0 0 / 24px 24px;
+  .viewport {
+    --checker: conic-gradient(var(--color-panel) 25%, var(--color-line) 0 50%, var(--color-panel) 0 75%, var(--color-line) 0);
   }
-  canvas:focus-visible { outline-offset: -3px; }
+  .stage { background: var(--checker) 0 0 / 24px 24px; }
+  canvas:focus-visible { outline-offset: -4px; }
+  /* Keep the accent visible over matching pixels without resizing the canvas. */
+  .stage:has(canvas:focus-visible)::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border: 2px solid black;
+  }
   .handle {
     position: absolute;
     top: 50%;
@@ -329,7 +342,9 @@
     border-radius: 50%;
     color: var(--color-stage);
     background: var(--color-ink);
+    box-shadow: 0 0 0 1px black;
     font-weight: bold;
   }
   .handle:focus-within, .handle:hover { background: var(--color-accent); }
+  .handle:focus-within { box-shadow: 0 0 0 2px black, 0 0 0 4px white; }
 </style>

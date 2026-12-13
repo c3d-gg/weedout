@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { checkBackdrop } from './fixtures/backdrop.mjs';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 
@@ -193,6 +194,9 @@ try {
   });
   const png = await page.evaluate(async () => {
     const photo = document.createElement('canvas');
+    const ctx = photo.getContext('2d');
+    ctx.fillStyle = 'rgba(255,0,0,.5)';
+    ctx.fillRect(0, 0, photo.width, photo.height);
     const blob = await new Promise(done => photo.toBlob(done));
     return Array.from(new Uint8Array(await blob.arrayBuffer()));
   });
@@ -240,6 +244,7 @@ try {
   assert.equal(await comparison.inputValue(), '0');
   await page.getByRole('button', { name: 'Erase' }).waitFor();
   assert.deepEqual(await page.evaluate(() => window.commands), ['open_photo', 'process_photo', 'edit_state']);
+  await checkBackdrop(page);
   const save = page.getByRole('button', { name: 'Save PNG' });
   await page.evaluate(() => window.delay = true);
   const rerun = page.getByRole('button', { name: 'Run again' });
@@ -316,6 +321,7 @@ try {
   await page.evaluate(() => { window.delay = false; window.resumeExport(); });
   await page.getByText('Save cancelled.').waitFor();
   assert.deepEqual(await page.evaluate(() => window.lastExport), { photoId: 1, copy: false, background: null });
+  await page.getByRole('button', { name: 'White', exact: true }).press('Enter');
   await save.click();
   await page.getByRole('alert').filter({ hasText: 'another folder' }).waitFor();
   await page.getByRole('button', { name: 'Mask', exact: true }).click();
@@ -323,8 +329,18 @@ try {
   await page.getByText('PNG saved.').waitFor();
   assert.deepEqual(await page.evaluate(() => window.lastExport), { photoId: 1, copy: false, background: null });
   await page.getByRole('button', { name: 'Photo', exact: true }).click();
+  await page.getByLabel('Preview HEX').fill('#abcdef');
+  await save.click();
+  assert.deepEqual(await page.evaluate(() => window.lastExport), { photoId: 1, copy: false, background: null });
+  await page.getByRole('button', { name: 'Copy image' }).click();
+  assert.deepEqual(await page.evaluate(() => window.lastExport), { photoId: 1, copy: true, background: null });
   await page.getByLabel('Export background').selectOption('solid');
   await page.getByLabel('Background color').fill('#123456');
+  await save.click();
+  assert.deepEqual(await page.evaluate(() => window.lastExport), { photoId: 1, copy: false, background: [18, 52, 86] });
+  await page.getByLabel('Preview HEX').fill('c0ffee');
+  await save.click();
+  assert.deepEqual(await page.evaluate(() => window.lastExport), { photoId: 1, copy: false, background: [18, 52, 86] });
   await page.getByRole('button', { name: 'Copy image' }).click();
   await page.getByRole('status').filter({ hasText: /temporary.*Save PNG/i }).waitFor();
   assert.deepEqual(await page.evaluate(() => window.lastExport), { photoId: 1, copy: true, background: [18, 52, 86] });
