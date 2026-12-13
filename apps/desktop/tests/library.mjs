@@ -66,6 +66,7 @@ await launch(2, async (page, button) => {
   await page.getByLabel('Filter by tag').selectOption({ label: 'Sky' });
   assert.equal(await button('moon.png').count(), 0);
   await button('sun.png').click();
+  await button('Mask').click();
   await button('Erase').click();
   await rename(library, resolve(root, 'offline'));
   await page.locator('canvas').click();
@@ -78,17 +79,54 @@ await launch(2, async (page, button) => {
   await rename(resolve(root, 'offline'), library);
   await button('Retry save').click();
   await page.getByText('Saved to Library', {exact:true}).waitFor();
+  await maskCenter(page, 0);
+  await button('Undo').click();
+  await maskCenter(page, 255);
+  await button('Photo').click();
+  await button('Mask').click();
+  await button('Redo').click();
+  await maskCenter(page, 0);
+  await waitForSave(page);
 });
+
+async function waitForSave(page) {
+  await page.waitForFunction(async () => {
+    const [state] = await window.__TAURI_INTERNALS__.invoke('save_status');
+    return state === 'safe';
+  });
+}
+
+async function maskCenter(page, value) {
+  await page.waitForFunction(value => {
+    const el = document.querySelector('canvas');
+    const [r, g, b, a] = el.getContext('2d').getImageData(el.width / 2, el.height / 2, 1, 1).data;
+    return r === value && g === value && b === value && a === 255;
+  }, value);
+}
 
 await launch(3, async (page, button) => {
   await button('sun.png').click();
+  await button('Mask').click();
+  await maskCenter(page, 0);
+  await button('Photo').click();
   await button('Erase').click();
   await page.waitForFunction(() => {
     const el = document.querySelector('canvas');
     return el.getContext('2d').getImageData(el.width/2, el.height/2, 1, 1).data[3] === 0;
   });
+  await button('Mask').click();
+  await button('Restore').click();
+  await page.locator('canvas').click();
+  await button('Undo').click({ trial: true });
+  await maskCenter(page, 255);
+  await button('Undo').click();
+  await maskCenter(page, 0);
+  await button('Redo').click();
+  await maskCenter(page, 255);
+  await waitForSave(page);
   await button('← Home').click();
   await button('Library storage').click();
+  await page.getByText(library, { exact: true }).waitFor();
   await page.getByLabel('Parent folder').fill(drive);
   await button('Use folder').click();
   await page.getByText('Library changed.', { exact: true }).waitFor();
@@ -118,5 +156,19 @@ await launch(5, async (page, button) => {
   await page.getByText('Library changed.', {exact: true}).waitFor();
   await page.keyboard.press('Escape');
   await button('sun.png').waitFor();
+  await button('moon.png').click();
+  await button('Mask').click();
+  // Source alpha 64 caps the mask's 128.
+  await maskCenter(page, 64);
+  const aspect = await page.locator('canvas').evaluate(el => {
+    const ctx = el.getContext('2d');
+    const span = data => data.filter((v, i) => i % 4 === 3 && v >= 128).length;
+    const width = span(ctx.getImageData(0, el.height / 2, el.width, 1).data);
+    const height = span(ctx.getImageData(el.width / 2, 0, 1, el.height).data);
+    return width / height;
+  });
+  assert.ok(Math.abs(aspect - 2) < .02, 'Mask preserves the 192×96 photo bounds');
+  await button('Photo').click();
+  assert.ok(await button('Undo').isDisabled());
 });
 assert.equal(await readFile(other, 'utf8'), 'untouched');

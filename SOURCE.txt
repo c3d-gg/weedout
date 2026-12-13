@@ -60,6 +60,7 @@ apps/desktop/src/weedout.svg
 apps/desktop/svelte.config.js
 apps/desktop/tests/access.mjs
 apps/desktop/tests/fixtures/brush.mjs
+apps/desktop/tests/fixtures/mask.mjs
 apps/desktop/tests/fixtures/viewport.html
 apps/desktop/tests/header.mjs
 apps/desktop/tests/home.mjs

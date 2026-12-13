@@ -1,4 +1,5 @@
 import { checkFineBrush } from './fixtures/brush.mjs';
+import { inspectMask } from './fixtures/mask.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
@@ -162,6 +163,7 @@ try {
       assert.deepEqual(await row(), edge);
       await page.mouse.up();
     }
+    await inspectMask(page, server.resolvedUrls.local[0] + 'tests/fixtures/viewport.html');
     await page.close();
   }
   for (const failure of ['commit', 'cancel', 'preview']) {
