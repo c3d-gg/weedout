@@ -33,8 +33,8 @@ fn offline_cutout_edit_export_and_reopen() {
     });
     app.finish(result).unwrap();
     assert!(fallback);
-    app.edit(1, "restore", 6., &[[12., 12.]]).unwrap();
-    app.edit(1, "erase", 6., &[[48., 32.]]).unwrap();
+    app.edit(1, "restore", [12, 100], &[[12., 12.]]).unwrap();
+    app.edit(1, "erase", [12, 100], &[[48., 32.]]).unwrap();
     while let Some(save) = app.next_save() {
         app.saved(save.write());
         assert_ne!(app.status().0, "failed");

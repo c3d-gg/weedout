@@ -35,7 +35,7 @@ impl Workspace {
         &mut self,
         photo_id: u32,
         action: &str,
-        radius: f32,
+        [diameter, hardness]: [u16; 2],
         points: &[[f32; 2]],
     ) -> Result<Preview, &'static str> {
         self.edit_state(photo_id)?;
@@ -45,12 +45,19 @@ impl Workspace {
                 let Some(([x, y], rest)) = points.split_first() else {
                     return Err(INVALID);
                 };
-                if !(1.0..=250.0).contains(&radius)
+                if !(1..=500).contains(&diameter)
+                    || hardness > 100
                     || !points.iter().flatten().all(|v| v.is_finite())
                 {
                     return Err(INVALID);
                 }
-                session.begin(*x, *y, radius, 1., action == "restore");
+                session.begin(
+                    *x,
+                    *y,
+                    f32::from(diameter) / 2.,
+                    f32::from(hardness) / 100.,
+                    action == "restore",
+                );
                 for &[x, y] in rest {
                     session.paint(x, y);
                 }
