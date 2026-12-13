@@ -201,6 +201,12 @@ edge treatment. Cancel keeps the selection and history. Undo restores the old
 result, including its corrections. A failed switch leaves the displayed cutout
 available for editing and export. Open Models from the editor to inspect the
 failed model, install or repair it, then retry. Export waits for the selected run and its preview.
+The editor decodes the staged PNG before accepting the replacement and
+scheduling autosave. If the commit reply is lost, it checks which result
+Rust accepted before enabling edits or export. History keeps the most recent
+2–32 segmentations depending on [image size](../../crates/editing/README.md).
+Saved projects retain known CPU fallback causes as codes. Older projects
+without a reason and unrecognized diagnostics show the reason as unavailable.
 
 On Windows, run `node tests/models.mjs --offline-switch` from the desktop
 directory with an embedded build, WEEDOUT_WEIGHTS pointing to Lite and

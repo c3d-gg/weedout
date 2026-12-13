@@ -154,7 +154,22 @@ async function launch(offline) {
       await button('Cancel').click();
       assert.equal(await next.inputValue(), 'general');
       assert.equal(await feather.inputValue(), '1');
+      // Simulate a WebView decode error after Rust has produced the new PNG.
+      await page.evaluate(() => {
+        const decode = HTMLImageElement.prototype.decode;
+        HTMLImageElement.prototype.decode = function () {
+          HTMLImageElement.prototype.decode = decode;
+          return Promise.reject(new DOMException('Preview rejected', 'EncodingError'));
+        };
+      });
       await next.selectOption('lite');
+      await button('Reprocess').click();
+      await button('Retry').waitFor({ timeout: 90000 });
+      assert.equal(await feather.inputValue(), '1');
+      await button('Save PNG').click({ trial: true });
+      await button('Restore').click();
+      await button('Restore').and(page.locator('[aria-pressed=true]')).waitFor();
+      await button('Retry').click();
       await button('Reprocess').click();
       await page.waitForFunction(() => document.querySelector('[aria-label="Feather"]').value === '0', null, {timeout: 90000});
       await button('Undo').click();

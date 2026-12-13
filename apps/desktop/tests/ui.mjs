@@ -178,7 +178,18 @@ try {
           if (window.delay) await new Promise(resolve => window.resumeProcess = resolve);
           return true;
         }
-        if (command === 'accept_processing') return window.preview;
+        if (command === 'processing_preview') {
+          if (window.failDelivery) throw 'Couldn’t display the preview. Try again.';
+          return window.badPreview ? new ArrayBuffer(3) : window.preview;
+        }
+        if (command === 'accept_processing') {
+          if (bytes.commit) {
+            window.accepted = bytes.request;
+            if (window.loseAck) throw 'Lost reply';
+          }
+          if (window.loseAck) await new Promise(resolve => window.resolveAck = resolve);
+          return window.accepted === bytes.request;
+        }
         if (command === 'edit_state') {
           if (window.delay) await new Promise((resolve, reject) => {
             window.resumeState = resolve;
@@ -282,7 +293,7 @@ try {
   await comparison.press('Home');
   assert.equal(await comparison.inputValue(), '0');
   await page.getByRole('button', { name: 'Erase' }).waitFor();
-  assert.deepEqual(await page.evaluate(() => window.commands), ['open_photo', 'process_photo', 'accept_processing', 'edit_state']);
+  assert.deepEqual(await page.evaluate(() => window.commands), ['open_photo', 'process_photo', 'processing_preview', 'accept_processing', 'edit_state']);
   await checkBackdrop(page);
   const next = page.getByRole('combobox', { name: 'Next model' });
   const initial = await next.inputValue();
@@ -312,7 +323,27 @@ try {
   await page.evaluate(() => { window.racing = false; window.late(); });
   await save.click({ trial: true });
   assert.equal(await page.evaluate(() => window.commands.filter(c => c === 'accept_processing').length), 3);
-  await page.evaluate(() => window.delay = true);
+  const beforeFailure = await page.locator('img.sr-only').last().getAttribute('src');
+  await page.evaluate(() => window.badPreview = true);
+  await page.getByRole('button', { name: 'Run again' }).click();
+  await page.getByRole('alert').waitFor();
+  assert.equal(await page.locator('img.sr-only').last().getAttribute('src'), beforeFailure);
+  await save.click({ trial: true });
+  assert.ok(await page.getByRole('button', { name: 'Erase' }).isEnabled());
+  await page.evaluate(() => { window.badPreview = false; window.failDelivery = true; });
+  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await page.getByText('Couldn’t display the preview. Try again.').waitFor();
+  assert.equal(await page.locator('img.sr-only').last().getAttribute('src'), beforeFailure);
+  await save.click({ trial: true });
+  await page.evaluate(() => { window.failDelivery = false; window.loseAck = true; });
+  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await page.waitForFunction(() => window.resolveAck);
+  assert.ok(await save.isDisabled());
+  assert.ok(await page.getByRole('button', { name: 'Erase' }).isDisabled());
+  await page.evaluate(() => window.resolveAck());
+  await save.click({ trial: true });
+  assert.notEqual(await page.locator('img.sr-only').last().getAttribute('src'), beforeFailure);
+  await page.evaluate(() => { window.loseAck = false; window.delay = true; });
   const rerun = page.getByRole('button', { name: 'Run again' });
   const previous = await page.locator('img.sr-only').last().getAttribute('src');
   await page.evaluate(() => window.obsolete = true);

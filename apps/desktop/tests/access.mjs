@@ -61,7 +61,7 @@ try {
               return ['lite', 4, null, false];
             case 'model_status':
               if (!checks++) throw 'Unavailable';
-              return ['https://example.invalid/' + 'x'.repeat(80), 12345, ['extra', 'portrait'].includes(args.model) ? 'Invalid size or SHA-256' : args.model === 'matte' ? 'Verified · SHA-256' : 'Not installed', false, '0'.repeat(64)];
+              return ['https://example.invalid/' + 'x'.repeat(80), 12345, ['extra', 'portrait'].includes(args.model) ? 'invalid' : args.model === 'matte' ? 'verified' : 'missing', false, '0'.repeat(64)];
             case 'open_reference': window.reference = args.url; return;
             case 'download_model':
               window.acquired = args.model;
@@ -90,26 +90,27 @@ try {
               progress({ index: 0, message: 'CPU fallback · CUDA unavailable' });
               if (!runs++) await new Promise((_, reject) => window.fail = () => reject('Retry the cutout.'));
               return true;
-            case 'accept_processing': return window.png;
+            case 'processing_preview': return window.png;
+            case 'accept_processing': return args.commit;
             case 'edit_photo':
               edited = args.action === 'redo';
               return window.png;
             case 'refine_photo': {
               const report = progress;
               if (args.edge === 'alpha') {
-                report({ index: 0, message: 'Alpha Matting · CPU' });
+                report({ index: 0, message: ['Alpha Matting · CPU', false] });
                 await new Promise(done => window.finishAlpha = done);
                 throw 'Alpha matting did not converge. Try Decontaminate.';
               }
               if (args.edge === 'clean') {
                 edge = args.edge;
-                report({ index: 0, message: 'Cleanup · CPU' });
+                report({ index: 0, message: ['Cleanup · CPU', false] });
                 return window.png;
               }
-              report({ index: 0, message: 'ViTMatte · Trying CUDA…' });
+              report({ index: 0, message: ['ViTMatte · Trying CUDA…', true] });
               await new Promise(done => window.finishMatte = done);
-              report({ index: 1, message: 'ViTMatte · ' + window.matteDevice });
-              report({ index: 2, message: 'Cleanup · CPU' });
+              report({ index: 1, message: ['ViTMatte · ' + window.matteDevice, false] });
+              report({ index: 2, message: ['Cleanup · CPU', false] });
               edge = args.edge;
               return window.png;
             }

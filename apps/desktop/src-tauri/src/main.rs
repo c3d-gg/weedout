@@ -151,30 +151,72 @@ async fn process_photo(
 }
 
 #[tauri::command]
-async fn accept_processing(
-    window: tauri::Window,
+async fn processing_preview(
     photo_id: u32,
     request: u32,
     workspace: tauri::State<'_, State>,
 ) -> Result<Response, &'static str> {
-    const FAILED: &str = "Processing failed. Retry the cutout.";
+    const FAILED: &str = "Couldn’t display the preview. Try again.";
     let workspace = Arc::clone(workspace.inner());
     tauri::async_runtime::spawn_blocking(move || {
-        let result = workspace
+        let preview = workspace
             .lock()
             .map_err(|_| FAILED)?
-            .accept_switch(photo_id, request);
-        match result {
-            Ok(preview) => {
-                library::schedule(workspace, window);
-                preview.encode().map(Response::new)
-            }
+            .processing_preview(photo_id, request);
+        match preview {
+            Ok(preview) => preview.encode().map(Response::new),
             Err(ProcessingError::Obsolete) => Ok(Response::new(Vec::<u8>::new())),
             Err(_) => Err(FAILED),
         }
     })
     .await
     .map_err(|_| FAILED)?
+}
+
+#[tauri::command]
+async fn accept_processing(
+    window: tauri::Window,
+    photo_id: u32,
+    request: u32,
+    commit: bool,
+    workspace: tauri::State<'_, State>,
+) -> Result<bool, &'static str> {
+    const FAILED: &str = "Processing failed. Retry the cutout.";
+    let workspace = Arc::clone(workspace.inner());
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut state = workspace.lock().map_err(|_| FAILED)?;
+        if !commit {
+            return Ok(state.resolve_switch(photo_id, request));
+        }
+        match state.accept_switch(photo_id, request) {
+            Ok(_) => {
+                drop(state);
+                library::schedule(workspace, window);
+                Ok(true)
+            }
+            Err(ProcessingError::Obsolete) => Ok(false),
+            Err(_) => Err(FAILED),
+        }
+    })
+    .await
+    .map_err(|_| FAILED)?
+}
+
+#[tauri::command]
+async fn foreground_preview(
+    photo_id: u32,
+    workspace: tauri::State<'_, State>,
+) -> Result<Response, &'static str> {
+    let workspace = Arc::clone(workspace.inner());
+    tauri::async_runtime::spawn_blocking(move || {
+        let preview = workspace
+            .lock()
+            .map_err(|_| "Editor unavailable.")?
+            .result_preview(photo_id)?;
+        preview.foreground().map(Response::new)
+    })
+    .await
+    .map_err(|_| "Editor unavailable.")?
 }
 
 #[tauri::command]
@@ -340,7 +382,9 @@ fn main() {
             library::reopen_project,
             library::result_preview,
             process_photo,
+            processing_preview,
             accept_processing,
+            foreground_preview,
             edit_state,
             edit_photo,
             edges::adjust_photo,

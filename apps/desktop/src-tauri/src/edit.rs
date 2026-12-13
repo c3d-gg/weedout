@@ -35,13 +35,7 @@ impl Workspace {
                 for stage in &run.stages {
                     let mut text = stage.name.to_owned();
                     if let Some(device) = stage.device {
-                        let label = if device == weedout_application::Device::Cpu
-                            && matches!(stage.name, "Cleanup" | "Alpha Matting")
-                        {
-                            "CPU".to_owned()
-                        } else {
-                            super::label(device)
-                        };
+                        let label = super::stage_device(stage.name, device);
                         text.push_str(&format!(" · {label}"));
                     }
                     if stage.cached {

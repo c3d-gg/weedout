@@ -17,6 +17,14 @@ returns `None`. To resume work, keep the original alpha and dimensions
 alongside `edits()`, which includes only completed gestures. Pass them to
 `Document::reopen` to replay corrections with a fresh undo history.
 
+Model changes keep the most recent 2–32 segmentations, including their
+refinements and gestures. The limit reserves three single-channel images per
+segmentation (base, Alpha Matting and ViTMatte) against a 192 MiB budget.
+At least one previous result remains undoable even when those two groups
+exceed the budget. This estimate excludes strokes, working images and any
+additional distinct solver results. Leaving a segmentation releases its
+recomputable RGB caches. Undo and redo regenerate colors from retained masks.
+
 The integration tests use literal alpha values from the reference editor's
 clipped-window, soft brush and sensitivity cases. They check the rendered
 bytes directly, before PNG encoding.

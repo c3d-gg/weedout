@@ -1,4 +1,4 @@
-use super::{Arc, Channel, Mode, Mutex, Response, State, label};
+use super::{Arc, Channel, Mode, Mutex, Response, State};
 use weedout_application::{Edge, Matting};
 
 const FAILED: &str = "Could not adjust edges. Retry the edit.";
@@ -39,7 +39,7 @@ pub async fn refine_photo(
     photo_id: u32,
     edge: String,
     cpu: bool,
-    progress: Channel<String>,
+    progress: Channel<(String, bool)>,
     workspace: tauri::State<'_, State>,
     matting: tauri::State<'_, Arc<Mutex<Matting>>>,
 ) -> Result<Response, &'static str> {
@@ -69,12 +69,9 @@ pub async fn refine_photo(
                 {
                     return;
                 }
-                let device = if matches!(stage, "Cleanup" | "Alpha Matting") {
-                    "CPU".into()
-                } else {
-                    label(device)
-                };
-                let _ = progress.send(format!("{stage} · {device}"));
+                let pending = device == weedout_application::Device::TryingCuda;
+                let label = weedout::stage_device(stage, device);
+                let _ = progress.send((format!("{stage} · {label}"), pending));
             },
         );
 

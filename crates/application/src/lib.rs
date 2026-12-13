@@ -98,9 +98,15 @@ impl Session {
             return false;
         }
         if let Some(doc) = &mut self.document {
+            let next_group = doc.segmentation_index() + 1;
+            let next_run = doc.run_index() + 1;
             if !doc.reprocess(alpha) {
                 return false;
             }
+            // Trim metadata at the same group boundary as the pixel history.
+            self.origins.drain(..next_group - doc.segmentation_index());
+            let dropped = next_run - doc.run_index();
+            self.runs.drain(..dropped.min(self.runs.len()));
         } else {
             let (w, h) = self.photo.dimensions();
             let Some(doc) = Document::from_alpha(w, h, alpha.into_raw())

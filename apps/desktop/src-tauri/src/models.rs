@@ -58,13 +58,13 @@ pub async fn model_status(
     let status = tauri::async_runtime::spawn_blocking(move || model.status(&path))
         .await
         .map_err(|_| "Could not check the model.")?;
-    let label = match status {
-        Status::Missing => "Not installed",
-        Status::Invalid => "Invalid size or SHA-256",
-        Status::Verified => "Verified · SHA-256",
-        Status::Unreadable => "Cannot read model. Check permissions.",
+    let code = match status {
+        Status::Missing => "missing",
+        Status::Invalid => "invalid",
+        Status::Verified => "verified",
+        Status::Unreadable => "unreadable",
     };
-    Ok((source, size, label, external, digest))
+    Ok((source, size, code, external, digest))
 }
 
 #[tauri::command]

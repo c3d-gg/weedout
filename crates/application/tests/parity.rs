@@ -153,10 +153,7 @@ fn saved_mattes_reopen_offline() {
     for key in ["WEEDOUT_MODEL_DIR", "WEEDOUT_CUDA_DIR", "ORT_DYLIB_PATH"] {
         assert!(!path(key).exists(), "{key} must point to a missing path");
     }
-    let saved_device = match target().1 {
-        Device::CpuFallback(_) => Device::CpuFallback("Reason unavailable for saved cutout."),
-        device => device,
-    };
+    let saved_device = target().1;
     for model in [Portrait, Lite, General] {
         for name in ["headshot", "fine", "translucent"] {
             let case = format!("{name}-{model:?}");
@@ -183,7 +180,13 @@ fn saved_mattes_reopen_offline() {
 #[test]
 #[ignore = "requires the pinned weights and synthetic headshot, see scripts/parity"]
 fn repeat_switches_and_undo() {
-    use std::collections::HashSet;
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    let fingerprint = |session: &Session| {
+        let mut hash = DefaultHasher::new();
+        session.foreground().as_raw().hash(&mut hash);
+        session.mask().unwrap().as_raw().hash(&mut hash);
+        hash.finish()
+    };
     let (mode, device) = target();
     let (mut processor, mut matte) = workers(device);
     let input = image::open(path("WEEDOUT_REFERENCE").join("headshot.png")).unwrap();
@@ -195,7 +198,7 @@ fn repeat_switches_and_undo() {
             .complete_processing(job.run(&mut processor, |_| {}))
             .unwrap();
         assert_eq!(session.last_device(), Some(device));
-        history.push((model, "clean"));
+        history.push((model, "clean", fingerprint(&session)));
         for (edge, label) in [
             (Edge::AlphaMatting, "alpha"),
             (Edge::Matte, "matte"),
@@ -206,34 +209,26 @@ fn repeat_switches_and_undo() {
                 .complete_refinement(job.run(&mut matte, mode, |_| {}))
                 .unwrap();
             stages(&session, device, Some(edge));
-            history.push((model, label));
+            history.push((model, label, fingerprint(&session)));
         }
         println!("switch {} {model:?}", history.len() / 4);
     }
-    // Count distinct RGB allocations exposed while walking still-live history.
-    // Do not keep clones of the buffers alive for this measurement.
-    let mut buffers = HashSet::new();
-    for (i, &(model, edge)) in history.iter().rev().enumerate() {
+    // Freed allocations can reuse addresses. Check actual replayed RGB and
+    // mask contents without pinning old pixels during memory sampling.
+    for (i, &(model, edge, pixels)) in history.iter().rev().enumerate() {
         if i > 0 {
             assert!(session.undo());
         }
         assert_eq!(session.last_model(), Some(model));
         assert_eq!(session.last_device(), Some(device));
         assert_eq!(session.adjustments().1, edge);
-        let rgb = session.foreground();
-        if rgb.as_ptr() != session.photo().as_ptr() {
-            buffers.insert(rgb.as_ptr());
-        }
+        assert_eq!(fingerprint(&session), pixels);
     }
     assert!(!session.can_undo());
-    println!(
-        "{} history states, {} distinct foregrounds, {} RGB bytes",
-        history.len(),
-        buffers.len(),
-        buffers.len() * session.photo().len()
-    );
-    for &(model, edge) in history.iter().skip(1) {
+    assert_eq!(history.len(), 24);
+    for &(model, edge, pixels) in history.iter().skip(1) {
         assert!(session.redo());
+        assert_eq!(fingerprint(&session), pixels);
         assert_eq!(session.last_model(), Some(model));
         assert_eq!(session.adjustments().1, edge);
     }

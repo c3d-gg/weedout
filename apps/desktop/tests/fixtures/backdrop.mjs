@@ -67,5 +67,5 @@ export async function checkBackdrop(page) {
   close((await pixels())[0], [128, 0, 127, 255]);
   await hex.press('Control+z');
   await hex.press('Control+y');
-  assert.deepEqual(await page.evaluate(() => window.commands), ['open_photo', 'process_photo', 'accept_processing', 'edit_state']);
+  assert.deepEqual(await page.evaluate(() => window.commands), ['open_photo', 'process_photo', 'processing_preview', 'accept_processing', 'edit_state']);
 }

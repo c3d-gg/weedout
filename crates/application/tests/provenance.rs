@@ -99,7 +99,10 @@ fn offline_reopen_and_failed_retries_preserve_full_size_png_and_reset_baseline()
         .run(&mut matte, Mode::Cpu, |_| {});
     assert!(s.complete_refinement(refinement).is_err());
     assert_eq!(s.last_model(), Some(Portrait));
-    assert!(matches!(s.last_device(), Some(Device::CpuFallback(_))));
+    assert_eq!(
+        s.last_device(),
+        Some(Device::CpuFallback("This build has no GPU backend."))
+    );
     assert_eq!(s.adjustments(), ([-17, 1, 2], "standard"));
     assert!(!s.needs_save());
     let png = dir.path().join("offline.png");
@@ -113,4 +116,65 @@ fn offline_reopen_and_failed_retries_preserve_full_size_png_and_reset_baseline()
     assert_eq!(reset.last_model(), Some(Portrait));
     assert_eq!(reset.adjustments(), ([0; 3], "standard"));
     assert_eq!(reset.start_export().unwrap().pixels(), &source);
+}
+
+#[test]
+fn switching_retains_recent_models_and_runs_across_eviction_and_branching() {
+    let mut s = weedout_application::Session::open(RgbImage::new(8, 8)).unwrap();
+    let mut worker = Processor::with_loader(|| Ok(Solid));
+    let models = [General, Lite, Portrait];
+    for i in 0usize..40 {
+        let job = s
+            .start_processing(Mode::Cpu)
+            .unwrap()
+            .with_model(models[i % 3]);
+        s.complete_processing(job.run(&mut worker, |_| {})).unwrap();
+        s.preview_adjust(i as i32 + 1, 0, 0);
+        s.finish();
+    }
+    for i in (8..40).rev() {
+        assert_eq!(s.adjustments().0[0], i + 1);
+        assert_eq!(s.last_model(), Some(models[i as usize % 3]));
+        assert!(s.last_run().is_some());
+        assert!(s.undo());
+        assert_eq!(s.undo(), i != 8);
+    }
+    assert!(s.redo());
+    let job = s.start_processing(Mode::Cpu).unwrap().with_model(General);
+    s.complete_processing(job.run(&mut worker, |_| {})).unwrap();
+    assert!(!s.can_redo());
+    assert!(s.undo());
+    assert_eq!(s.last_model(), Some(Portrait));
+    assert_eq!(s.adjustments().0[0], 9);
+    assert!(s.redo());
+    assert_eq!(s.last_model(), Some(General));
+}
+
+#[test]
+fn unrecognized_fallback_diagnostics_are_not_saved_as_a_reason() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = Library::new(dir.path());
+    let mut session = library.import("safe.png", RgbImage::new(8, 8)).unwrap();
+    let mut worker = Processor::with_loader(|| Ok(Solid))
+        .with_cuda_model_loader(|_| Err::<Solid, _>("private runtime path"));
+    let job = session.start_processing(Mode::Auto).unwrap();
+    session
+        .complete_processing(job.run(&mut worker, |_| {}))
+        .unwrap();
+    let save = session.start_save().unwrap();
+    session.complete_save(save.write());
+    let reopened = library.reopen(&library.entries().unwrap()[0].id).unwrap();
+    assert_eq!(
+        reopened.last_device(),
+        Some(Device::CpuFallback("Reason unavailable for saved cutout."))
+    );
+    for entry in std::fs::read_dir(dir.path()).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_file() {
+            assert!(
+                !String::from_utf8_lossy(&std::fs::read(path).unwrap())
+                    .contains("private runtime path")
+            );
+        }
+    }
 }

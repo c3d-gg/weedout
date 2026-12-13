@@ -6,7 +6,7 @@
   import { onMount, tick } from 'svelte';
   import { Button } from '@weedout/ui';
   import { PhotoViewport } from '../index';
-  import type { Entry as ModelEntry } from './Models.svelte';
+  import { openModels, type Entry as ModelEntry } from './Models.svelte';
   import Header from './Header.svelte';
   import Export from './Export.svelte';
   import Storage from './Storage.svelte';
@@ -214,8 +214,8 @@
     if (event.ctrlKey && (key === 'M' || (home ? key === 'O' : ['S', 'Z', 'Y'].includes(key)))) {
       event.preventDefault();
       if (!event.repeat) {
+        if (key === 'M') return openModels();
         const trigger = document.querySelector<HTMLButtonElement>(`button[aria-keyshortcuts="Control+${key}"]`);
-        if (key === 'M') trigger?.focus();
         trigger?.click();
       }
     } else if (!home && event.key === 'Escape' && !event.ctrlKey && !event.repeat &&

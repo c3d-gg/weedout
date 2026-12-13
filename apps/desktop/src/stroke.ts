@@ -27,7 +27,7 @@ export function brushPoint(view: ReturnType<typeof sourceView>, position: { x: n
 }
 
 export function startStroke(view: ReturnType<typeof sourceView>, source: HTMLImageElement,
-  result: HTMLImageElement, diameter: number, hardness: number, restore: boolean) {
+  result: HTMLImageElement, diameter: number, hardness: number, restore: boolean, foreground?: Uint8Array) {
   const radius = diameter / 2;
   const falloff = radius * (1 - hardness / 100);
   const layer = document.createElement('canvas');
@@ -41,6 +41,15 @@ export function startStroke(view: ReturnType<typeof sourceView>, source: HTMLIma
     return ctx.getImageData(0, 0, width, height);
   }
   const target = restore ? pixels(source).data : undefined;
+  // Canvas loses RGB under zero alpha. The cleaned foreground includes those
+  // hidden pixels, while the original still supplies the opacity ceiling.
+  if (target && foreground) {
+    for (let i = 0, p = 0; i < foreground.length; i += 3, p += 4) {
+      target[p] = foreground[i];
+      target[p + 1] = foreground[i + 1];
+      target[p + 2] = foreground[i + 2];
+    }
+  }
   const output = pixels(result);
   const base = output.data.slice();
   const coverage = new Float32Array(width * height);

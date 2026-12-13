@@ -113,7 +113,7 @@
     drag = { id: event.pointerId, x: event.clientX, y: event.clientY, compare };
     if (brush && source && cutout) {
       editing = true;
-      stroke = startStroke(brush, source, cutout, diameter, hardness, tool === 'restore');
+      stroke = startStroke(brush, source, cutout, diameter, hardness, tool === 'restore', foreground);
       paint(event);
     }
   }
@@ -128,24 +128,62 @@
   let disposed = false;
   $effect(() => () => { disposed = true; });
   const brush = $derived(view && editState && tool !== 'compare' ? sourceView(view, editState) : undefined);
+  let foreground: Uint8Array | undefined;
+  async function selectTool(mode: Tool) {
+    if (mode === 'restore' && edge !== 'standard' && !foreground && loaded) {
+      const image = loaded;
+      editing = true;
+      try {
+        const bytes = await invoke<ArrayBuffer>('foreground_preview', { photoId });
+        if (disposed || image.src !== result) return;
+        if (bytes.byteLength !== image.naturalWidth * image.naturalHeight * 3) throw new Error();
+        foreground = new Uint8Array(bytes);
+        error = '';
+      } catch {
+        tool = 'compare';
+        error = 'Couldn’t load foreground colors. Select Restore to retry.';
+        return;
+      } finally {
+        if (!disposed && image.src === result) editing = false;
+      }
+    }
+    tool = mode;
+  }
+
   let editPreview = $state<string>();
   const pending = $derived(editPreview !== result);
   const locked = $derived(disabled || editing || adjusting || pending);
   let values = $state([0, 0, 0]);
   let edge = $state('standard');
 
+  let failedPreview = $state<string>();
+  async function retryPreview() {
+    if (disabled || editing || adjusting || failedPreview !== result) return;
+    const previous = result;
+    editing = true;
+    try {
+      const png = await invoke<ArrayBuffer>('result_preview', { photoId });
+      if (!disposed && previous === result) result = replacePreview(previous, png);
+    } catch {
+      if (!disposed && previous === result) editing = false;
+    }
+  }
+
   function failed(image: HTMLImageElement) {
     if (disposed || image.src !== result) return;
     stroke = undefined;
     editing = false;
-    error = 'Couldn’t load the preview. Run background removal again.';
+    failedPreview = image.src;
+    error = 'Couldn’t load the preview. Retry to see the current cutout.';
   }
 
   async function ready(image: HTMLImageElement) {
     if (disposed || image.src !== result || loaded === image) return;
     error = '';
+    failedPreview = undefined;
     displayed = result;
     loaded = image;
+    foreground = undefined;
     stroke = undefined;
     if (photoId === undefined) return;
     try {
@@ -157,6 +195,7 @@
         if (!adjusting) {
           values = info.settings;
           edge = info.edge;
+          if (tool === 'restore') await selectTool(tool);
         }
       }
     } catch {
@@ -289,7 +328,7 @@
     {#if editState}
       {#each ['compare', 'erase', 'restore'] as mode}
         <Button variant={tool === mode ? 'default' : 'ghost'} aria-pressed={tool === mode}
-          class={mode === 'compare' ? 'w-24' : undefined} disabled={locked || !!drag} onclick={() => tool = mode as Tool}>
+          class={mode === 'compare' ? 'w-24' : undefined} disabled={locked || !!drag} onclick={() => selectTool(mode as Tool)}>
           {mask && mode === 'compare' ? 'Pan' : mode[0].toUpperCase() + mode.slice(1)}
         </Button>
       {/each}
@@ -312,6 +351,9 @@
     {/if}
     {#if cutout}<Backdrop bind:backdrop />{/if}
     {#if error}<p role="alert" class="text-error">{error}</p>{/if}
+    {#if failedPreview && failedPreview === result}
+      <Button disabled={disabled || editing || adjusting} onclick={retryPreview}>Retry preview</Button>
+    {/if}
   </div>
   {#if editState && photoId !== undefined}
     <Edges bind:recovery run={editState.run} {photoId} {cpu} {pending} bind:adjusting bind:values bind:edge bind:result disabled={disabled || editing || !!drag} />

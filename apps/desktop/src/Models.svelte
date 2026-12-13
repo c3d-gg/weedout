@@ -1,6 +1,12 @@
 <script module lang="ts">
   import type references from './references.json';
 
+  export function openModels() {
+    const trigger = document.querySelector<HTMLButtonElement>('button[aria-keyshortcuts="Control+M"]');
+    trigger?.focus();
+    trigger?.click();
+  }
+
   export type Entry = {
     id: string; label: string; purpose: string; refinement: boolean;
     notice: string; references: (keyof typeof references)[];
@@ -15,7 +21,11 @@
   import Acceleration from './Acceleration.svelte';
   import Reference from './Reference.svelte';
 
-  type Info = [source: string, bytes: number, status: string, external: boolean, digest: string];
+  const labels = {
+    missing: 'Not installed', invalid: 'Invalid size or SHA-256',
+    verified: 'Verified · SHA-256', unreadable: 'Cannot read model. Check permissions.',
+  };
+  type Info = [source: string, bytes: number, status: keyof typeof labels, external: boolean, digest: string];
   type Advice = [id: string, threads: number, memory: number | null, eligible: boolean];
   let { model = $bindable(), device, loadCatalog, recovery }: { recovery?: string; loadCatalog: LoadCatalog; model: string; device: string } = $props();
   let selector = $state<HTMLSelectElement>();
@@ -34,7 +44,7 @@
   let error = $state('');
   let failure = $state<{ id: string; message: string }>();
   const label = (id: string) => entries.find(item => item.id === id)?.label ?? id;
-  const verified = (id: string) => info[id]?.[2].startsWith('Verified');
+  const verified = (id: string) => info[id]?.[2] === 'verified';
   const groups = ['Installed', 'Available', 'Optional refinement'];
   const group = (item: Entry) => item.refinement ? 2 : verified(item.id) ? 0 : 1;
 
@@ -86,7 +96,7 @@
     cancel?.focus();
     try {
       await invoke('download_model', { progress, model: id });
-      details[2] = 'Verified · SHA-256';
+      details[2] = 'verified';
     } catch (reason) {
       failure = { id, message: typeof reason === 'string' ? reason : 'Download interrupted.' };
     } finally {
@@ -132,7 +142,7 @@
     {/if}
     {#if info[selected]}
       {@const [source, size, status, external, digest] = info[selected]!}
-      <p role="status">{status}</p>
+      <p role="status">{labels[status]}</p>
       <p>{(size / 1e6).toFixed(1)} MB · {size.toLocaleString('en-US')} bytes</p>
       <p class="break-all text-xs text-muted">{source}</p>
       <p class="break-all text-xs text-muted">SHA-256 · {digest}</p>
@@ -151,7 +161,7 @@
       {:else if external}
         <p>Using WEEDOUT_WEIGHTS. Clear it and restart to download here.</p>
       {:else if !verified(selected)}
-        <Button bind:ref={action} disabled={scanning} onclick={download}>{failure?.id === selected ? 'Retry' : status === 'Not installed' ? 'Download' : 'Repair'}</Button>
+        <Button bind:ref={action} disabled={scanning} onclick={download}>{failure?.id === selected ? 'Retry' : status === 'missing' ? 'Download' : 'Repair'}</Button>
       {/if}
     {:else if scanning}
       <p role="status">Checking local models…</p>

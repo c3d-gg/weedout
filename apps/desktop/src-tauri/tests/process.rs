@@ -400,3 +400,64 @@ fn only_the_latest_confirmed_switch_can_replace_the_displayed_cutout() {
     assert_eq!(state.settings, [20, 0, 0]);
     assert!(w.start_export(7).is_ok());
 }
+
+#[test]
+fn failed_preview_delivery_preserves_the_saved_edit_and_lost_commit_replies_are_recoverable() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = weedout_application::Library::new(dir.path());
+    let mut w = Workspace::default();
+    w.import(7, &photo(32), Some((&library, "photo")), false)
+        .unwrap();
+    let mut worker = Processor::with_loader(|| Ok(Half));
+    let first = w
+        .switch(7, 1, Mode::Cpu, false)
+        .unwrap()
+        .run(&mut worker, |_| {});
+    w.stage(1, first).unwrap();
+    w.accept_switch(7, 1).unwrap();
+    w.adjust(7, [20, 2, 0], true).unwrap();
+    let save = w.next_save().unwrap().write();
+    w.saved(save);
+    let prior = w.start_export(7).unwrap().pixels().clone();
+    for request in [2, 3] {
+        let done = w
+            .switch(7, request, Mode::Cpu, true)
+            .unwrap()
+            .run(&mut worker, |_| {});
+        w.stage(request, done).unwrap();
+        let png = w.processing_preview(7, request).unwrap().encode().unwrap();
+        assert_ne!(image::load_from_memory(&png).unwrap().into_rgba8(), prior);
+        assert!(w.next_save().is_none());
+        assert!(w.start_export(7).is_err());
+        if request == 2 {
+            assert!(!w.resolve_switch(7, request));
+            assert!(w.accept_switch(7, request).is_err());
+            assert_eq!(w.start_export(7).unwrap().pixels(), &prior);
+            assert!(w.edit_state(7).unwrap().corrected);
+        } else {
+            w.accept_switch(7, request).unwrap();
+            assert!(w.resolve_switch(7, request));
+            assert!(w.resolve_switch(7, request));
+            assert_eq!(
+                w.start_export(7).unwrap().pixels(),
+                &image::load_from_memory(&png).unwrap().into_rgba8()
+            );
+            assert!(w.next_save().is_some());
+        }
+    }
+}
+
+#[test]
+fn cancelling_a_lost_request_also_rejects_its_late_worker_result() {
+    let mut w = Workspace::default();
+    w.open(7, &photo(32)).unwrap();
+    let mut worker = Processor::with_loader(|| Ok(Half));
+    let first = w.start(7, Mode::Cpu).unwrap().run(&mut worker, |_| {});
+    w.finish(first).unwrap();
+    let job = w.switch(7, 1, Mode::Cpu, false).unwrap();
+    assert!(!w.resolve_switch(7, 1));
+    assert!(w.start_export(7).is_ok());
+    assert!(w.stage(1, job.run(&mut worker, |_| {})).is_err());
+    assert!(w.accept_switch(7, 1).is_err());
+    assert!(!w.edit_state(7).unwrap().undo);
+}

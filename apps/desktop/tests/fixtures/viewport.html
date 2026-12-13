@@ -15,6 +15,11 @@
       ctx.fillStyle = 'rgba(255,0,0,.5)';
       ctx.fillRect(0, 0, 50, 100);
     }
+    if (color === 'blue' && location.search === '?fringe') {
+      ctx.clearRect(0, 0, 100, 100);
+      ctx.fillStyle = 'rgba(0,0,255,.25)';
+      ctx.fillRect(0, 0, 50, 100);
+    }
     if (color === 'red' && location.search) {
       ctx.clearRect(0, 0, 100, 100);
       ctx.fillStyle = 'rgba(255,0,0,.5)';
@@ -28,7 +33,8 @@
   window.edits = [];
   window.__TAURI_INTERNALS__ = {
     invoke: async (command, args) => {
-      if (command === 'edit_state') return { width: 1000, height: 1000, undo: !!window.edits.length, redo: false, reset: !!window.edits.length, settings: [0, 0, 0], edge: 'standard' };
+      if (command === 'edit_state') return { width: 1000, height: 1000, undo: !!window.edits.length, redo: false, reset: !!window.edits.length, settings: [0, 0, 0], edge: location.search === '?fringe' ? 'clean' : 'standard' };
+      if (command === 'foreground_preview') return Uint8Array.from({length: 30000}, (_, i) => i % 3 === 2 ? 255 : 0).buffer;
       if (command !== 'edit_photo') throw Error(command);
       window.edits.push(args);
       return authoritative;

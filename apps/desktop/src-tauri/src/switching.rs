@@ -1,6 +1,15 @@
 use super::{Preview, Workspace};
 use weedout_application::{Device, Mode, ProcessingCompletion, ProcessingError, ProcessingJob};
 
+#[derive(Default)]
+pub(super) enum SwitchState {
+    #[default]
+    Idle,
+    Running,
+    Staged(ProcessingCompletion),
+    Accepted,
+}
+
 impl Workspace {
     // Reserve the request before waiting for the processor. Blocking tasks can start out of order.
     pub fn switch(
@@ -18,12 +27,17 @@ impl Workspace {
         }
         let job = self.start(photo, mode)?;
         self.request = request;
-        self.staged = None;
+        self.switch_state = SwitchState::Running;
         Ok(job)
     }
 
     pub fn pending(&self, photo: u32, request: u32) -> bool {
-        self.photo_id == photo && self.request == request && self.active().is_some()
+        self.photo_id == photo
+            && self.request == request
+            && matches!(
+                self.switch_state,
+                SwitchState::Running | SwitchState::Staged(_)
+            )
     }
 
     // Keep the ticket live (and export blocked) until the editor acknowledges this response.
@@ -32,22 +46,56 @@ impl Workspace {
         request: u32,
         done: ProcessingCompletion,
     ) -> Result<(), ProcessingError> {
-        if self.request != request {
+        if self.request != request || !matches!(self.switch_state, SwitchState::Running) {
             return Err(ProcessingError::Obsolete);
         }
         self.active()
             .ok_or(ProcessingError::Obsolete)?
             .check_processing(&done)?;
-        self.staged = Some(done);
+        self.switch_state = SwitchState::Staged(done);
         Ok(())
+    }
+
+    pub fn processing_preview(&self, photo: u32, request: u32) -> Result<Preview, ProcessingError> {
+        if !self.pending(photo, request) {
+            return Err(ProcessingError::Obsolete);
+        }
+        let SwitchState::Staged(done) = &self.switch_state else {
+            return Err(ProcessingError::Obsolete);
+        };
+        self.active()
+            .ok_or(ProcessingError::Obsolete)?
+            .processing_snapshot(done)
+            .map(|pixels| Preview(Some(pixels)))
+    }
+
+    // Serialize cancellation with commit. A delayed commit cannot install a rejected preview.
+    pub fn resolve_switch(&mut self, photo: u32, request: u32) -> bool {
+        if self.photo_id != photo || self.request != request {
+            return false;
+        }
+        if matches!(self.switch_state, SwitchState::Accepted) {
+            return true;
+        }
+        if self.pending(photo, request) {
+            self.switch_state = SwitchState::Idle;
+            if let Some(session) = &mut self.active {
+                session.cancel_processing();
+            }
+        }
+        false
     }
 
     pub fn accept_switch(&mut self, photo: u32, request: u32) -> Result<Preview, ProcessingError> {
         if !self.pending(photo, request) {
             return Err(ProcessingError::Obsolete);
         }
-        let done = self.staged.take().ok_or(ProcessingError::Obsolete)?;
-        self.finish(done)
+        let SwitchState::Staged(done) = std::mem::take(&mut self.switch_state) else {
+            return Err(ProcessingError::Obsolete);
+        };
+        let preview = self.finish(done)?;
+        self.switch_state = SwitchState::Accepted;
+        Ok(preview)
     }
 }
 
@@ -57,5 +105,13 @@ pub fn label(device: Device) -> String {
         Device::Cuda => "CUDA".into(),
         Device::Cpu => "CPU only".into(),
         Device::CpuFallback(reason) => format!("CPU fallback · {reason}"),
+    }
+}
+
+pub fn stage_device(stage: &str, device: Device) -> String {
+    if device == Device::Cpu && matches!(stage, "Cleanup" | "Alpha Matting") {
+        "CPU".into()
+    } else {
+        label(device)
     }
 }

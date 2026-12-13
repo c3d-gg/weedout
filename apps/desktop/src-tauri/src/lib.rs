@@ -5,13 +5,13 @@ use weedout_preview::preview_size;
 
 mod switching;
 pub mod window_frame;
-pub use switching::label;
+pub use switching::{label, stage_device};
 
 #[derive(Default)]
 pub struct Workspace {
     active: Option<Session>,
     request: u32,
-    staged: Option<ProcessingCompletion>,
+    switch_state: switching::SwitchState,
     closed: bool,
     identity: Arc<()>,
     photo_id: u32,
@@ -57,7 +57,7 @@ impl Workspace {
     }
 
     pub fn mark_closed(&mut self) {
-        self.staged = None;
+        self.switch_state = Default::default();
         self.active = None;
         self.closed = true;
     }
@@ -81,7 +81,7 @@ impl Workspace {
         self.can_leave(prior.discard)?;
         self.identity = Arc::new(());
         self.request = 0;
-        self.staged = None;
+        self.switch_state = Default::default();
         self.active = Some(prepared.session);
         self.photo_id = prepared.photo_id;
         Ok(prepared.png)
@@ -176,6 +176,13 @@ impl Workspace {
 pub struct Preview(Option<weedout_application::Snapshot>);
 
 impl Preview {
+    pub fn foreground(self) -> Result<Vec<u8>, &'static str> {
+        let snapshot = self.0.ok_or("No cutout.")?;
+        let (photo, _) = snapshot.pixels();
+        let (w, h) = preview_size(photo.width(), photo.height(), 1536);
+        Ok(image::imageops::thumbnail(photo, w, h).into_raw())
+    }
+
     pub fn encode(self) -> Result<Vec<u8>, &'static str> {
         let Some(pixels) = self.0 else {
             return Ok(Vec::new());

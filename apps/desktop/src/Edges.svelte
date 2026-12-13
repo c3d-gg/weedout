@@ -8,6 +8,7 @@
 </script>
 
 <script lang="ts">
+  import { openModels } from './Models.svelte';
   import { replacePreview } from './preview';
   import { Channel, invoke } from '@tauri-apps/api/core';
   import { Button } from '@weedout/ui';
@@ -52,12 +53,14 @@
     error = '';
     stages = [];
     if (recovery === 'matte') recovery = undefined;
-    const progress = new Channel<string>();
+    const progress = new Channel<[label: string, provisional: boolean]>();
+    let provisional = false;
     const id = photoId;
     const run = stages;
-    progress.onmessage = stage => {
+    progress.onmessage = ([stage, pending]) => {
       if (disposed || photoId !== id || !refining || run !== stages) return;
-      if (run.at(-1) === 'ViTMatte · Trying CUDA…') run.pop();
+      if (provisional) run.pop();
+      provisional = pending;
       run.push(stage);
     };
     try {
@@ -174,7 +177,7 @@
   </div>
   {#if error && failedResult === result}<p role="alert" class="text-error">{error}</p>
     {#if recovery === 'matte'}
-      <Button onclick={() => document.querySelector<HTMLButtonElement>('button[aria-keyshortcuts="Control+M"]')?.click()}>Set up ViTMatte</Button>
+      <Button onclick={openModels}>Set up ViTMatte</Button>
     {/if}
   {/if}
 </div>

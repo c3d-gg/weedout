@@ -36,6 +36,18 @@
     } else void process(value, false);
   }
 
+  async function withTimeout<T>(operation: Promise<T>, ms: number) {
+    let timer: number | undefined;
+    try {
+      return await Promise.race([
+        operation,
+        new Promise<never>((_, reject) => timer = window.setTimeout(() => reject('Preview timed out. Try again.'), ms)),
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async function process(value: string, confirmed: boolean) {
     if (disabled || committing) return;
     if (value !== next) model = value;
@@ -48,22 +60,49 @@
     stages = [];
     const progress = new Channel<string>();
     progress.onmessage = stage => { if (current() && running) stages.push(stage); };
+    const args = { photoId, request: id };
+    const settle = (commit: boolean) => withTimeout(invoke<boolean>('accept_processing', { ...args, commit }), 5000);
+    let candidate: string | undefined;
+    let accepted = false;
     try {
-      const ready = await invoke<boolean>('process_photo', { photoId, request: id, confirmed, model: value, cpu: cpu === 'cpu', progress });
+      const ready = await invoke<boolean>('process_photo', { ...args, confirmed, model: value, cpu: cpu === 'cpu', progress });
       if (!current()) return;
       if (!ready) {
         stages = [];
         return;
       }
       committing = true;
-      const png = await invoke<ArrayBuffer>('accept_processing', { photoId, request: id });
-      if (current() && png.byteLength) fresh = result = replacePreview(result, png);
+      const png = await withTimeout(invoke<ArrayBuffer>('processing_preview', args), 30000);
+      if (!current()) return;
+      if (!png.byteLength) throw 'Preview unavailable. Try again.';
+      candidate = replacePreview(undefined, png);
+      const image = new Image();
+      image.src = candidate;
+      await withTimeout(image.decode(), 10000);
+      if (current()) accepted = await settle(true);
     } catch (reason) {
-      if (current()) {
-        recovery = value;
+      // Keep editing and export blocked until Rust has either discarded the
+      // staged ticket or confirmed that the decoded image was already committed.
+      if (current()) committing = true;
+      while (current()) {
+        try {
+          accepted = await settle(false);
+          break;
+        } catch {
+          error = 'Checking the active cutout…';
+          await new Promise(resolve => setTimeout(resolve, 500));
+        }
+      }
+      if (current() && !accepted) {
+        if (!candidate) recovery = value;
         error = typeof reason === 'string' ? reason : 'Processing failed. Retry the cutout.';
       }
     } finally {
+      if (candidate && current() && accepted) {
+        error = '';
+        if (result) URL.revokeObjectURL(result);
+        fresh = result = candidate;
+      } else if (candidate) URL.revokeObjectURL(candidate);
       if (current()) {
         running = false;
         committing = false;

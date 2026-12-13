@@ -272,6 +272,11 @@ impl Session {
         })
     }
 
+    /// Release the export guard and invalidate progress from a detached worker.
+    pub fn cancel_processing(&mut self) {
+        self.processing = Default::default();
+    }
+
     pub(super) fn current(&self, ticket: &Arc<u64>) -> bool {
         self.preview.is_none()
             && **ticket == self.revision
@@ -302,6 +307,15 @@ impl Session {
             return Err(ProcessingError::Obsolete);
         }
         done.result.as_ref().map(|_| ()).map_err(|e| *e)
+    }
+
+    pub fn processing_snapshot(
+        &self,
+        done: &ProcessingCompletion,
+    ) -> Result<super::Snapshot, ProcessingError> {
+        self.check_processing(done)?;
+        let (mask, cleanup, _) = done.result.as_ref().map_err(|e| *e)?;
+        Ok(cleanup.snapshot(self.photo.clone(), mask, self.alpha.clone()))
     }
 
     pub fn complete_processing(

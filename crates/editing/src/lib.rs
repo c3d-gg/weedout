@@ -10,7 +10,7 @@ type Point = (f32, f32);
 #[derive(Clone)]
 struct Edge {
     closed_form: bool,
-    matte: Option<GrayImage>,
+    matte: Option<Arc<GrayImage>>,
     foreground: OnceLock<RgbImage>,
 }
 
@@ -94,6 +94,28 @@ impl Snapshot {
 pub struct Cleanup(Arc<Edge>);
 
 impl Cleanup {
+    pub fn snapshot(
+        &self,
+        photo: Arc<RgbImage>,
+        mask: &GrayImage,
+        source: Option<Arc<GrayImage>>,
+    ) -> Snapshot {
+        let segmentation = Arc::new(mask.clone());
+        let mut mask = segmentation.clone();
+        if let Some(alpha) = &source {
+            for (a, &limit) in Arc::make_mut(&mut mask).iter_mut().zip(alpha.iter()) {
+                *a = (*a).min(limit);
+            }
+        }
+        Snapshot {
+            photo,
+            mask,
+            segmentation,
+            source,
+            edge: Some(self.0.clone()),
+        }
+    }
+
     fn empty() -> Self {
         Self(Arc::new(Edge {
             closed_form: false,
@@ -118,7 +140,7 @@ impl Edge {
     ) -> &RgbImage {
         self.foreground.get_or_init(|| {
             let mut result =
-                edges::decontaminate(photo, self.matte.as_ref().unwrap_or(segmentation));
+                edges::decontaminate(photo, self.matte.as_deref().unwrap_or(segmentation));
             if let Some(source) = source {
                 for ((pixel, original), &opacity) in
                     result.pixels_mut().zip(photo.pixels()).zip(source.iter())
@@ -212,9 +234,56 @@ impl Document {
             return false;
         }
         self.finish();
+        self.release_foregrounds();
         self.commit(Edit::Reprocess(Arc::new(mask), None));
+        // Reserve a segmentation and two solver mattes per group. Always keep
+        // the preceding cutout so even a maximum-size replacement is undoable.
+        let groups = (192 * 1024 * 1024 / self.mask.len() / 3).clamp(2, 32);
+        if self.segmentation_index() >= groups {
+            let first = self
+                .history
+                .iter()
+                .position(|e| matches!(e, Edit::Reprocess(..)))
+                .unwrap();
+            let Edit::Reprocess(mask, edge) = self.history.drain(..=first).last().unwrap() else {
+                unreachable!()
+            };
+            self.automatic = mask;
+            self.initial_edge = edge;
+            self.cursor -= first + 1;
+            self.baseline = 0;
+        }
         self.replay();
         true
+    }
+
+    // Keep RGB caches only in the active segmentation. Snapshots may still
+    // own the old cache, so detach it without invalidating an in-flight export.
+    fn release_foregrounds(&mut self) {
+        let mut cold = std::collections::HashMap::new();
+        let mut release = |edge: &mut Option<Arc<Edge>>| {
+            if let Some(e) = edge
+                && e.foreground.get().is_some()
+            {
+                *e = cold
+                    .entry(Arc::as_ptr(e))
+                    .or_insert_with(|| {
+                        Arc::new(Edge {
+                            closed_form: e.closed_form,
+                            matte: e.matte.clone(),
+                            foreground: OnceLock::new(),
+                        })
+                    })
+                    .clone();
+            }
+        };
+        release(&mut self.initial_edge);
+        for edit in &mut self.history {
+            match edit {
+                Edit::Refine(edge) | Edit::Reprocess(_, edge) => release(edge),
+                _ => {}
+            }
+        }
     }
 
     // Reset clears corrections. Only reprocessing invalidates the refined result.
@@ -306,14 +375,13 @@ impl Document {
         alpha: Option<Vec<u8>>,
         closed_form: bool,
     ) -> Option<()> {
-        let matte =
-            match alpha {
-                Some(bytes) if clean && bytes.len() == self.mask.len() => Some(
-                    GrayImage::from_raw(self.mask.width(), self.mask.height(), bytes)?,
-                ),
-                Some(_) => return None,
-                None => None,
-            };
+        let matte = match alpha {
+            Some(bytes) if clean && bytes.len() == self.mask.len() => Some(Arc::new(
+                GrayImage::from_raw(self.mask.width(), self.mask.height(), bytes)?,
+            )),
+            Some(_) => return None,
+            None => None,
+        };
         self.finish();
         // Switching modes repeatedly must not retain a full RGB copy per click.
         let edge = clean.then(|| {
@@ -367,7 +435,7 @@ impl Document {
             closed_form: self.edge().is_some_and(|edge| edge.closed_form),
             matte: self
                 .edge()
-                .and_then(|e| e.matte.as_ref())
+                .and_then(|e| e.matte.as_deref())
                 .map(|m| m.as_raw().clone()),
             settings: self.committed_settings(),
             strokes: self.history[self.start()..self.cursor]
@@ -523,6 +591,9 @@ impl Document {
     pub fn undo(&mut self) {
         self.finish();
         if self.cursor > self.baseline {
+            if matches!(self.history[self.cursor - 1], Edit::Reprocess(..)) {
+                self.release_foregrounds();
+            }
             self.cursor -= 1;
             self.replay();
         }
@@ -531,6 +602,9 @@ impl Document {
     pub fn redo(&mut self) {
         self.finish();
         if self.can_redo() {
+            if matches!(self.history[self.cursor], Edit::Reprocess(..)) {
+                self.release_foregrounds();
+            }
             self.cursor += 1;
             self.replay();
         }
@@ -565,7 +639,7 @@ impl Document {
         let automatic = self.active_segmentation().clone();
         let base = edge
             .as_ref()
-            .and_then(|e| e.matte.as_ref())
+            .and_then(|e| e.matte.as_deref())
             .unwrap_or(&automatic);
         self.scratch
             .adjust(base, Arc::make_mut(&mut self.mask), settings);

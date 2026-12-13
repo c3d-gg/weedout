@@ -172,6 +172,16 @@ try {
     }
     await checkFineBrush(page, canvas, server.resolvedUrls.local[0], scale);
     if (scale === 1) {
+      await page.goto(server.resolvedUrls.local[0] + 'tests/fixtures/viewport.html?fringe');
+      await page.getByRole('button', { name: 'Restore' }).click();
+      await page.getByLabel('Diameter').fill('300');
+      await page.getByLabel('Hardness').press('End');
+      const fringe = await canvas.boundingBox();
+      await page.mouse.move(fringe.width / 2, fringe.height / 2);
+      await page.mouse.down();
+      // Both the translucent fringe and erased region restore cleaned blue, capped by source alpha.
+      for (const x of [.48, .52]) assert.deepEqual(await sample(x), [0, 0, 255, 128]);
+      await page.mouse.up();
       await page.goto(server.resolvedUrls.local[0] + 'tests/fixtures/viewport.html?alpha');
       await page.getByRole('button', { name: 'Restore' }).click();
       const bounds = await canvas.boundingBox();
@@ -201,6 +211,29 @@ try {
       await page.mouse.up();
     }
     await inspectMask(page, server.resolvedUrls.local[0] + 'tests/fixtures/viewport.html');
+    await page.close();
+  }
+  {
+    const page = await browser.newPage();
+    page.setDefaultTimeout(5000);
+    await page.goto(server.resolvedUrls.local[0] + 'tests/fixtures/viewport.html');
+    const erase = page.getByRole('button', { name: 'Erase' });
+    await erase.click();
+    await page.evaluate(async () => {
+      const png = await (await fetch(document.images[1].src)).arrayBuffer();
+      const invoke = window.__TAURI_INTERNALS__.invoke;
+      window.__TAURI_INTERNALS__.invoke = (command, args) => {
+        if (command === 'edit_photo') return new ArrayBuffer(3);
+        if (command === 'result_preview') return png;
+        return invoke(command, args);
+      };
+    });
+    await page.locator('canvas').click();
+    await page.getByRole('alert').waitFor();
+    assert.ok(await erase.isDisabled());
+    await page.getByRole('button', { name: 'Retry preview' }).click();
+    await erase.click({ trial: true });
+    assert.equal(await page.getByRole('alert').count(), 0);
     await page.close();
   }
   for (const failure of ['commit', 'cancel', 'preview']) {

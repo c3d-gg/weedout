@@ -65,7 +65,8 @@ matting ran on CPU. Each saved ViTMatte project reopened in a fresh process
 with model, acceleration and runtime paths missing. All nine per run retained
 the segmenter, segmentation device and matte mode and reproduced every RGBA
 byte. Reopen showed no new inference run. Fallback retained its device
-category without the original reason.
+category without the original reason in that build. The revised offline
+test requires the specific known cause for newly saved projects.
 
 Observed ranges in ms under concurrent load, rounded. Warm segmentation
 uses the second and third image per model. Other columns include first
@@ -91,10 +92,18 @@ traversed all 24 states. During undo, 18 distinct non-source foreground
 buffers remained accessible, totaling 62,325,774 RGB bytes (59.4 MiB).
 This excludes masks, source pixels and inference allocations. Repeating
 the same cleanup reused its buffer within each segmentation. Additional
-reprocessing can still grow undo memory. Across 101 observations in 105 s
+reprocessing could still grow undo memory in that build. Across 101 observations in 105 s
 on CUDA, the test process reached a 3475 MiB peak working set. The
 highest valid per-process dedicated GPU sample was 3919 MiB. Sampling
 roughly once a second can miss short GPU peaks.
+
+After the review fixes, the CUDA switch test verified RGB and mask hashes
+through all 24 states in both directions. It ran in 81.93 s with 79 samples,
+a 3438 MiB peak working set and 3547 MiB maximum sampled dedicated GPU
+memory. CPU parity ran concurrently. The editor now releases inactive
+foregrounds and [bounds segmentation history](crates/editing/README.md).
+Allocation addresses can be reused after eviction, so the test compares
+pixels instead of inferring live memory from distinct pointers.
 
 ## Packaged Windows release · 7695ed7
 
