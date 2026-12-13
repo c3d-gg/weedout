@@ -48,6 +48,7 @@ pub async fn refine_photo(
     let edge = match edge.as_str() {
         "standard" => Edge::Standard,
         "clean" => Edge::Clean,
+        "alpha" => Edge::AlphaMatting,
         "matte" => Edge::Matte,
         _ => return Err(FAILED),
     };
@@ -68,7 +69,7 @@ pub async fn refine_photo(
                 {
                     return;
                 }
-                let device = if stage == "Cleanup" {
+                let device = if matches!(stage, "Cleanup" | "Alpha Matting") {
                     "CPU".into()
                 } else {
                     label(device)

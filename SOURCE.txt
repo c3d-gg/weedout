@@ -105,6 +105,7 @@ crates/preview/tests/size.rs
 crates/processing/Cargo.toml
 crates/processing/examples/cutout.rs
 crates/processing/README.md
+crates/processing/src/alpha.rs
 crates/processing/src/lib.rs
 crates/processing/src/matte.rs
 crates/processing/tests/offline.rs

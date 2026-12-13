@@ -44,3 +44,14 @@ fn standard_cpu_cutout_matches_reference_alpha() {
             .eq(expected.pixels().map(|p| p[3]))
     );
 }
+
+#[test]
+fn alpha_matting_rejects_over_a_million_unknowns_before_matrix_allocation() {
+    let photo = image::RgbImage::new(1024, 1024);
+    let mask = image::GrayImage::from_pixel(1024, 1024, image::Luma([128]));
+    let error = weedout_processing::alpha_matte(&photo, &mask).unwrap_err();
+    assert!(
+        error.contains("1,000,000") && error.contains("Decontaminate"),
+        "{error}"
+    );
+}
