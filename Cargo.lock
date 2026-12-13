@@ -4023,6 +4023,7 @@ dependencies = [
  "gtk",
  "image",
  "libc",
+ "rayon",
  "reqwest",
  "serde",
  "serde_json",

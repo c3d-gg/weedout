@@ -43,6 +43,38 @@ fn cutout_returns_bounded_transparent_png_and_keeps_full_mask() {
 }
 
 #[test]
+fn delayed_history_previews_match_full_resolution_pixels_after_replacement() {
+    // Fractional scale on both axes, with color even under fully transparent pixels.
+    let source = image::RgbaImage::from_fn(4096, 35, |x, y| {
+        image::Rgba([x as u8, (x * y) as u8, (7 * y) as u8, (x + 9 * y) as u8])
+    });
+    let mut bytes = Cursor::new(Vec::new());
+    source.write_to(&mut bytes, ImageFormat::Png).unwrap();
+    let mut w = Workspace::default();
+    w.open(1, bytes.get_ref()).unwrap();
+    let mut worker = Processor::with_loader(|| Ok(Half));
+    let done = w.start(1, Mode::Cpu).unwrap().run(&mut worker, |_| {});
+    w.finish(done).unwrap();
+    let reference = |w: &mut Workspace| {
+        image::imageops::thumbnail(w.start_export(1).unwrap().pixels(), 1536, 13)
+    };
+    let clean = reference(&mut w);
+    let erased = w.edit(1, "erase", [31, 70], &[[3061., 17.]]).unwrap();
+    let dab = reference(&mut w);
+    assert_ne!(clean, dab);
+    let undo = w.edit(1, "undo", [0, 0], &[]).unwrap();
+    let redo = w.edit(1, "redo", [0, 0], &[]).unwrap();
+    w.import(1, &photo(32), None, true).unwrap();
+    for (preview, expected) in [(redo, &dab), (undo, &clean), (erased, &dab)] {
+        let png = preview.encode().unwrap();
+        assert_eq!(
+            &image::load_from_memory(&png).unwrap().into_rgba8(),
+            expected
+        );
+    }
+}
+
+#[test]
 fn a_queued_request_cannot_start_on_a_replacement_photo() {
     let mut workspace = Workspace::default();
     workspace.open(1, &photo(32)).unwrap();

@@ -381,3 +381,49 @@ the paired corpus was 6.01% (342 bytes). These synthetic results do not
 bound file sizes on real photographs. They do not measure dialog or disk
 latency, other models or edges, startup, memory or physical presentation.
 No new exception was applied.
+
+## Native history preview timing
+
+Windows x64, 2026-12-13. Rebuild `df88a5f` and the combined thumbnail
+change in release mode. Use the isolated desktop procedure above with
+4096 × 3072 large.png, Lite on CUDA, CPU Cleanup, then cached Standard.
+After zoom and Fit, erase once at the center with a hard diameter of 40.
+Alternate Undo and Redo eight times each per launch. For half the pairs
+poll center alpha each animation callback. For the rest wait for the first
+callback after drawing the new preview. Check alpha and PNG hashes after
+timing. These short diagnostics omit the idle and load admission checks.
+
+In separate instrumented builds time the edit inside the workspace lock
+and the encode stages outside it with a monotonic clock. Median ms over
+16 actions per build, excluding the initial dab. Medians need not add up.
+
+| Native stage | Baseline | Combined |
+| --- | ---: | ---: |
+| Workspace edit | 0.68 | 0.64 |
+| Snapshot foreground access | <0.001 | <0.001 |
+| RGB thumbnail, alpha thumbnail, RGBA packing | 79.50 + 25.20 + 3.73 | 4.04 together |
+| PNG write | 2.31 | 3.11 |
+| Entire preview encode | 109.16 | 7.06 |
+
+Standard uses the original foreground. This does not time uncached edge
+cleanup. The new path averages all four channels independently in parallel
+rows using the same source rectangles and rounding. It retains no preview
+between actions. The PNG writer is unchanged.
+
+In uninstrumented packages, measure the first `edit_photo` fetch through
+response headers separately from click timestamp through the callback.
+The first baseline overlapped compilation (138.7 / 151.3 ms medians).
+The next three launches gave these medians in order.
+
+| Build | Fetch to headers ms | Click to callback ms | Body read ms |
+| --- | ---: | ---: | ---: |
+| Combined | 14.1 | 31.9 | 0.4 |
+| Baseline | 105.9 | 118.0 | 0.4 |
+| Combined | 14.3 | 32.0 | 0.4 |
+
+All 96 previews matched the original 1536 × 1152 PNG bytes for their
+action. All six full-size exports matched the reference RGB and edited
+alpha, including hidden colors. Scaled canvas hashes varied even for
+identical PNGs. The callbacks still span about two 60 Hz intervals and
+do not measure physical presentation. Wheel timing, mixed DPI and the
+release performance gates remain separate. No new exception was applied.

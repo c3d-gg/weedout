@@ -189,18 +189,61 @@ impl Preview {
         };
         let (photo, mask) = pixels.pixels();
         let (w, h) = preview_size(photo.width(), photo.height(), 1536);
-        let rgb = image::imageops::thumbnail(photo, w, h);
-        let alpha = image::imageops::thumbnail(mask, w, h);
-        let preview = image::RgbaImage::from_fn(w, h, |x, y| {
-            let [r, g, b] = rgb.get_pixel(x, y).0;
-            image::Rgba([r, g, b, alpha.get_pixel(x, y)[0]])
-        });
+        let preview = cutout_thumbnail(photo, mask, w, h);
         let mut png = Cursor::new(Vec::new());
         preview
             .write_to(&mut png, ImageFormat::Png)
             .map_err(|_| "Couldn’t display the preview. Try again.")?;
         Ok(png.into_inner())
     }
+}
+
+fn cutout_thumbnail(
+    photo: &image::RgbImage,
+    mask: &image::GrayImage,
+    w: u32,
+    h: u32,
+) -> image::RgbaImage {
+    use rayon::prelude::*;
+
+    // Match image::imageops::thumbnail for downscaling. Keep the f32 addition
+    // before ceil: multiplying the next index instead can move a boundary.
+    let spans = |source: u32, target: u32| {
+        let scale = source as f32 / target as f32;
+        (0..target)
+            .map(move |i| {
+                let start = i as f32 * scale;
+                start.ceil() as usize..((start + scale).ceil() as usize).min(source as usize)
+            })
+            .collect::<Vec<_>>()
+    };
+    let columns = spans(photo.width(), w);
+    let rows = spans(photo.height(), h);
+    let stride = photo.width() as usize;
+    let mut preview = image::RgbaImage::new(w, h);
+    preview
+        .par_chunks_mut(w as usize * 4)
+        .zip(rows)
+        .for_each(|(row, ys)| {
+            for (pixel, xs) in row.chunks_exact_mut(4).zip(&columns) {
+                let count = (xs.len() * ys.len()) as u64;
+                // Round each channel independently, including RGB under zero alpha.
+                let mut sum = [count / 2; 4];
+                for y in ys.clone() {
+                    let start = y * stride + xs.start;
+                    let end = y * stride + xs.end;
+                    let rgb = &photo.as_raw()[start * 3..end * 3];
+                    for (color, &alpha) in rgb.chunks_exact(3).zip(&mask.as_raw()[start..end]) {
+                        sum[0] += u64::from(color[0]);
+                        sum[1] += u64::from(color[1]);
+                        sum[2] += u64::from(color[2]);
+                        sum[3] += u64::from(alpha);
+                    }
+                }
+                pixel.copy_from_slice(&sum.map(|v| (v / count) as u8));
+            }
+        });
+    preview
 }
 
 mod edit;
