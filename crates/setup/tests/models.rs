@@ -70,3 +70,21 @@ fn invalid_optional_weight_cannot_replace_an_install() {
     assert_eq!(std::fs::read(&path).unwrap(), b"previous");
     assert_eq!(MATTE.status(&path), Status::Invalid);
 }
+
+#[test]
+fn general_has_its_own_verified_release_and_install_path() {
+    use weedout_setup::SegmenterId::{General, Lite};
+    let (model, source) = General.release();
+    assert_eq!(model.size, 972_666_916);
+    assert_eq!(
+        model.sha256,
+        "58f621f00f5d756097615970a88a791584600dcf7c45b18a0a6267535a1ebd3c"
+    );
+    assert_eq!(
+        source,
+        "https://github.com/danielgatis/rembg/releases/download/v0.0.0/BiRefNet-general-epoch_244.onnx"
+    );
+    assert_eq!(General.filename(), "birefnet-general.onnx");
+    assert_eq!(Lite.filename(), "birefnet-general-lite.onnx");
+    assert_eq!(Lite.release().0.size, 224_005_088);
+}

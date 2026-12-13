@@ -31,6 +31,7 @@ pub struct Session {
     exported: Option<u64>,
     processing: Weak<u64>,
     last_device: Option<Device>,
+    last_model: Option<SegmenterId>,
 }
 
 impl Session {
@@ -46,6 +47,7 @@ impl Session {
             exported: None,
             processing: Weak::new(),
             last_device: None,
+            last_model: None,
         })
     }
 
@@ -329,7 +331,7 @@ impl Export {
 mod processing;
 pub use processing::{
     CpuModel, Device, Mode, ProcessingCompletion, ProcessingError, ProcessingJob, Processor,
-    Progress, Stage,
+    Progress, SegmenterId, Stage,
 };
 
 mod refinement;

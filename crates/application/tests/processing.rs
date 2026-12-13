@@ -225,3 +225,153 @@ fn processing_and_export_reserve_the_result_until_completion_or_drop() {
     drop(export);
     assert!(session.start_processing(Mode::Auto).is_some());
 }
+
+#[test]
+fn switching_segmenters_evicts_old_sessions_and_reuses_the_current_one() {
+    use weedout_application::SegmenterId::{General, Lite};
+    let loads = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let record = loads.clone();
+    let mut worker = Processor::with_model_loader(move |id| {
+        record.lock().unwrap().push(id);
+        Ok(Solid)
+    });
+    let mut doc = Session::open(RgbImage::new(12, 8)).unwrap();
+    for id in [General, General, Lite, Lite, General] {
+        let done = doc
+            .start_processing(Mode::Cpu)
+            .unwrap()
+            .with_model(id)
+            .run(&mut worker, |_| {});
+        doc.complete_processing(done).unwrap();
+        assert_eq!(doc.last_model(), Some(id));
+    }
+    assert_eq!(*loads.lock().unwrap(), [General, Lite, General]);
+}
+
+#[test]
+fn switching_models_and_devices_releases_previous_sessions_and_reuses_general_preload() {
+    use std::sync::{Arc, Mutex};
+    use weedout_application::SegmenterId::{self, General, Lite};
+    type Events = Arc<Mutex<Vec<(&'static str, SegmenterId, Device)>>>;
+    struct Tracked(Events, SegmenterId, Device);
+    impl Drop for Tracked {
+        fn drop(&mut self) {
+            self.0.lock().unwrap().push(("drop", self.1, self.2));
+        }
+    }
+    impl CpuModel for Tracked {
+        fn segment(&mut self, photo: &RgbImage) -> Result<GrayImage, ProcessingError> {
+            self.0.lock().unwrap().push(("run", self.1, self.2));
+            Solid.segment(photo)
+        }
+    }
+    let events = Events::default();
+    let loader = |device| {
+        let log = events.clone();
+        move |id| {
+            log.lock().unwrap().push(("load", id, device));
+            Tracked(log.clone(), id, device)
+        }
+    };
+    let cpu = loader(Device::Cpu);
+    let cuda = loader(Device::Cuda);
+    let mut worker = Processor::with_model_loader(move |id| Ok(cpu(id)))
+        .with_cuda_model_loader(move |id| Ok(cuda(id)));
+    assert_eq!(worker.preload_model(General, Mode::Auto), Ok(Device::Cuda));
+    let mut doc = Session::open(RgbImage::new(12, 8)).unwrap();
+    let job = doc
+        .start_processing(Mode::Auto)
+        .unwrap()
+        .with_model(General);
+    doc.complete_processing(job.run(&mut worker, |_| {}))
+        .unwrap();
+    assert_eq!(doc.last_device(), Some(Device::Cuda));
+    assert_eq!(worker.preload_model(Lite, Mode::Auto), Ok(Device::Cuda));
+    assert_eq!(worker.preload_model(Lite, Mode::Cpu), Ok(Device::Cpu));
+    assert_eq!(worker.preload_model(General, Mode::Cpu), Ok(Device::Cpu));
+    assert_eq!(worker.preload_model(General, Mode::Auto), Ok(Device::Cuda));
+    assert_eq!(
+        *events.lock().unwrap(),
+        [
+            ("load", General, Device::Cuda),
+            ("run", General, Device::Cuda),
+            ("drop", General, Device::Cuda),
+            ("load", Lite, Device::Cuda),
+            ("drop", Lite, Device::Cuda),
+            ("load", Lite, Device::Cpu),
+            ("drop", Lite, Device::Cpu),
+            ("load", General, Device::Cpu),
+            // Only a successful CUDA load can displace the warm fallback.
+            ("load", General, Device::Cuda),
+            ("drop", General, Device::Cpu),
+        ]
+    );
+}
+
+#[test]
+fn general_preload_reuses_warm_cpu_when_cuda_loading_fails() {
+    use weedout_application::SegmenterId::General;
+    let mut cold = true;
+    let mut worker = Processor::with_model_loader(move |id| {
+        assert_eq!(id, General);
+        assert!(cold, "reloaded a warm CPU session");
+        cold = false;
+        Ok(Solid)
+    })
+    .with_cuda_model_loader(|id| {
+        assert_eq!(id, General);
+        Err::<Solid, _>("CUDA unavailable")
+    });
+    assert_eq!(worker.preload_model(General, Mode::Cpu), Ok(Device::Cpu));
+    let fallback = Device::CpuFallback("CUDA unavailable");
+    assert_eq!(worker.preload_model(General, Mode::Auto), Ok(fallback));
+    let mut doc = Session::open(RgbImage::new(12, 8)).unwrap();
+    let job = doc
+        .start_processing(Mode::Auto)
+        .unwrap()
+        .with_model(General);
+    doc.complete_processing(job.run(&mut worker, |_| {}))
+        .unwrap();
+    assert_eq!(doc.last_device(), Some(fallback));
+    assert_eq!(doc.last_model(), Some(General));
+}
+
+#[test]
+fn failed_general_switch_preserves_edited_lite_pixels_and_device() {
+    use weedout_application::SegmenterId::{General, Lite};
+    let mut worker = Processor::with_model_loader(|id| match id {
+        Lite => Ok(Solid),
+        General => Err(ProcessingError::ModelUnavailable),
+    })
+    .with_cuda_model_loader(|id| match id {
+        Lite => Ok(Solid),
+        General => Err("CUDA unavailable"),
+    });
+    let mut doc = Session::open(RgbImage::new(16, 16)).unwrap();
+    let first = doc.start_processing(Mode::Auto).unwrap().with_model(Lite);
+    doc.complete_processing(first.run(&mut worker, |_| {}))
+        .unwrap();
+    doc.begin(4., 4., 2., 1., false);
+    doc.finish();
+    let before = doc.start_export().unwrap().pixels().clone();
+    let revision = doc.revision();
+    let retry = doc
+        .start_processing(Mode::Auto)
+        .unwrap()
+        .with_model(General);
+    assert_eq!(
+        doc.complete_processing(retry.run(&mut worker, |_| {})),
+        Err(ProcessingError::ModelUnavailable)
+    );
+    assert_eq!(doc.last_device(), Some(Device::Cuda));
+    assert_eq!(doc.last_model(), Some(Lite));
+    assert_eq!(doc.revision(), revision);
+    assert_eq!(doc.start_export().unwrap().pixels(), &before);
+    doc.begin(12., 12., 2., 1., false);
+    doc.finish();
+    let export = doc.start_export().unwrap();
+    for x in [4, 12] {
+        assert_eq!(export.pixels().get_pixel(x, x)[3], 0);
+    }
+    assert_eq!(export.pixels().get_pixel(0, 0)[3], 255);
+}

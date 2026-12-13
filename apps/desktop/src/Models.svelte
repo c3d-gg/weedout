@@ -4,6 +4,7 @@
   import { Button, Dialog } from '@weedout/ui';
   import Reference from './Reference.svelte';
 
+  let { model = $bindable() }: { model: string } = $props();
   let selector = $state<HTMLSelectElement>();
   let action = $state<HTMLButtonElement>();
   let matte = $state(false);
@@ -11,6 +12,7 @@
   let source = $state('');
   let size = $state(0);
   let status = $state('');
+  let digest = $state('');
   let external = $state(false);
   let running = $state(false);
   let received = $state(0);
@@ -22,9 +24,9 @@
     status = source = error = '';
     external = false;
     try {
-      const info = await invoke<[string, number, string, boolean]>('model_status', { matte });
+      const info = await invoke<[string, number, string, boolean, string]>('model_status', { model: matte ? 'matte' : model });
       if (id !== checkId) return;
-      [source, size, status, external] = info;
+      [source, size, status, external, digest] = info;
       error = failure;
     } catch {
       if (id === checkId) error = 'Could not check the model. Try again.';
@@ -40,7 +42,7 @@
     await tick();
     const initial = document.activeElement;
     try {
-      await invoke('download_model', { progress, matte });
+      await invoke('download_model', { progress, model: matte ? 'matte' : model });
       status = 'Verified · SHA-256';
     } catch (reason) {
       error = typeof reason === 'string' ? reason : 'Download interrupted.';
@@ -58,12 +60,15 @@
   {#snippet trigger()}Models{/snippet}
   <section {@attach () => { void untrack(check); }} class="mt-4 grid gap-3 text-sm">
     <select bind:this={selector} aria-label="Model" class="w-full rounded border border-line bg-panel p-2" disabled={running}
-      onchange={event => { matte = event.currentTarget.value === 'matte'; void check(); }}>
-      <option selected={!matte} value="lite">BiRefNet General Lite</option>
+      onchange={event => { matte = event.currentTarget.value === 'matte'; if (!matte) model = event.currentTarget.value; void check(); }}>
+      <option selected={!matte && model === 'lite'} value="lite">BiRefNet General Lite</option>
+      <option selected={!matte && model === 'general'} value="general">BiRefNet General</option>
       <option selected={matte} value="matte">ViTMatte · Optional</option>
     </select>
+    <p>Next background removal · {model === 'general' ? 'General' : 'Lite'}</p>
     {#if source}
       <p class="break-all text-xs text-muted">{source}</p>
+      <p class="break-all text-xs text-muted">SHA-256 · {digest}</p>
       <p>{size.toLocaleString('en-US')} bytes · {matte ? 'Fine edge refinement' : 'Local background removal'}</p>
       {#if matte}
         <p>rembg’s <Reference name="ViTMatte export" /> uses a fixed 1024 × 1024 input.

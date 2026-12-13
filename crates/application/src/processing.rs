@@ -2,6 +2,7 @@ use super::Session;
 use image::{GrayImage, RgbImage};
 use std::{fmt, path::PathBuf, sync::Arc};
 use weedout_processing::CpuSegmenter;
+pub use weedout_processing::SegmenterId;
 
 #[derive(Clone, Copy)]
 pub enum Mode {
@@ -20,7 +21,7 @@ impl fmt::Display for ProcessingError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::ModelUnavailable => {
-                "Install BiRefNet General Lite and check the ONNX Runtime setup."
+                "Install BiRefNet General Lite or General and check the ONNX Runtime setup."
             }
             Self::Obsolete => "Processing request is no longer current.",
             Self::Inference => "Processing failed. Retry the cutout.",
@@ -62,23 +63,69 @@ impl CpuModel for CpuSegmenter {
 }
 
 type Model = Box<dyn CpuModel>;
+#[derive(PartialEq, Eq)]
+struct FileStamp {
+    size: u64,
+    modified: std::time::SystemTime,
+    created: Option<std::time::SystemTime>,
+}
+
+impl FileStamp {
+    fn read(path: &std::path::Path) -> std::io::Result<Self> {
+        let meta = path.metadata()?;
+        Ok(Self {
+            size: meta.len(),
+            modified: meta.modified()?,
+            created: meta.created().ok(),
+        })
+    }
+}
+
 pub struct Processor {
+    path: Option<Box<dyn Fn(SegmenterId) -> PathBuf + Send>>,
+    stamp: Option<FileStamp>,
+    active: Option<SegmenterId>,
     cpu: Option<Model>,
-    load: Box<dyn FnMut() -> Result<Model, ProcessingError> + Send>,
+    load: Box<dyn FnMut(SegmenterId) -> Result<Model, ProcessingError> + Send>,
     cuda: Option<Model>,
-    accelerate: Option<Box<dyn FnMut() -> Result<Model, &'static str> + Send>>,
+    accelerate: Option<Box<dyn FnMut(SegmenterId) -> Result<Model, &'static str> + Send>>,
 }
 
 impl Processor {
     pub fn preload(&mut self, mode: Mode) -> Result<Device, ProcessingError> {
-        self.prepare(mode, |_| {})
+        self.preload_model(SegmenterId::Lite, mode)
+    }
+
+    pub fn preload_model(
+        &mut self,
+        model: SegmenterId,
+        mode: Mode,
+    ) -> Result<Device, ProcessingError> {
+        self.prepare(model, mode, |_| {})
     }
 
     fn prepare(
         &mut self,
+        model: SegmenterId,
         mode: Mode,
         mut report: impl FnMut(Device),
     ) -> Result<Device, ProcessingError> {
+        // A removed file may still be served by its verified in-memory session.
+        // A replacement must pass full verification before either device uses it.
+        let stamp = match &self.path {
+            Some(path) => match FileStamp::read(&path(model)) {
+                Ok(stamp) => Some(stamp),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+                Err(_) => return Err(ProcessingError::ModelUnavailable),
+            },
+            None => None,
+        };
+        if self.active != Some(model) || (stamp.is_some() && stamp != self.stamp) {
+            self.stamp = stamp;
+            self.cpu = None;
+            self.cuda = None;
+            self.active = Some(model);
+        }
         let device = match mode {
             Mode::Cpu => Device::Cpu,
             Mode::Auto => match &mut self.accelerate {
@@ -88,8 +135,10 @@ impl Processor {
                     if self.cuda.is_some() {
                         return Ok(Device::Cuda);
                     }
-                    match load() {
+                    match load(model) {
                         Ok(model) => {
+                            // Keep a warm CPU fallback until CUDA actually loads.
+                            self.cpu = None;
                             self.cuda = Some(model);
                             return Ok(Device::Cuda);
                         }
@@ -99,57 +148,91 @@ impl Processor {
             },
         };
         report(device);
-        self.prepare_cpu()?;
+        self.prepare_cpu(model)?;
         Ok(device)
     }
 
-    fn prepare_cpu(&mut self) -> Result<(), ProcessingError> {
+    fn prepare_cpu(&mut self, model: SegmenterId) -> Result<(), ProcessingError> {
+        self.cuda = None;
         if self.cpu.is_none() {
-            self.cpu = Some((self.load)()?);
+            self.cpu = Some((self.load)(model)?);
         }
         Ok(())
     }
 
     pub fn with_cuda_loader<M: CpuModel + 'static>(
-        mut self,
+        self,
         mut load: impl FnMut() -> Result<M, &'static str> + Send + 'static,
     ) -> Self {
-        self.accelerate = Some(Box::new(move || Ok(Box::new(load()?))));
+        self.with_cuda_model_loader(move |_| load())
+    }
+
+    pub fn with_cuda_model_loader<M: CpuModel + 'static>(
+        mut self,
+        mut load: impl FnMut(SegmenterId) -> Result<M, &'static str> + Send + 'static,
+    ) -> Self {
+        self.accelerate = Some(Box::new(move |id| Ok(Box::new(load(id)?))));
         self
     }
 
     pub fn accelerated(path: PathBuf, dir: PathBuf) -> Self {
-        let cpu = Self::new(path.clone());
-        #[cfg(all(windows, target_arch = "x86_64"))]
-        return cpu.with_cuda_loader(move || weedout_processing::Segmenter::cuda(&path, &dir));
-        #[cfg(not(all(windows, target_arch = "x86_64")))]
-        {
-            let _ = dir;
-            cpu
-        }
+        Self::catalog(path.clone(), path, dir)
     }
 
     pub fn new(path: PathBuf) -> Self {
-        Self::with_loader(move || {
-            CpuSegmenter::load(&path).map_err(|_| ProcessingError::ModelUnavailable)
-        })
+        Self::from_paths(path.clone(), path, None)
+    }
+
+    pub fn catalog(lite: PathBuf, general: PathBuf, dir: PathBuf) -> Self {
+        Self::from_paths(lite, general, Some(dir))
+    }
+
+    fn from_paths(lite: PathBuf, general: PathBuf, dir: Option<PathBuf>) -> Self {
+        let path = move |id| match id {
+            SegmenterId::Lite => lite.clone(),
+            SegmenterId::General => general.clone(),
+        };
+        let cpu_path = path.clone();
+        let mut worker = Self::with_model_loader(move |id| {
+            CpuSegmenter::load_model(id, &cpu_path(id))
+                .map_err(|_| ProcessingError::ModelUnavailable)
+        });
+        worker.path = Some(Box::new(path.clone()));
+        #[cfg(all(windows, target_arch = "x86_64"))]
+        if let Some(dir) = dir {
+            worker = worker
+                .with_cuda_model_loader(move |id| CpuSegmenter::cuda_model(id, &path(id), &dir));
+        }
+        #[cfg(not(all(windows, target_arch = "x86_64")))]
+        let _ = dir;
+        worker
     }
 
     /// Supply a trusted loader that verifies its weights before creating a session.
     pub fn with_loader<M: CpuModel + 'static>(
         mut load: impl FnMut() -> Result<M, ProcessingError> + Send + 'static,
     ) -> Self {
+        Self::with_model_loader(move |_| load())
+    }
+
+    pub fn with_model_loader<M: CpuModel + 'static>(
+        mut load: impl FnMut(SegmenterId) -> Result<M, ProcessingError> + Send + 'static,
+    ) -> Self {
         Self {
+            path: None,
+            stamp: None,
+            active: None,
             cpu: None,
             cuda: None,
             accelerate: None,
-            load: Box::new(move || Ok(Box::new(load()?))),
+            load: Box::new(move |id| Ok(Box::new(load(id)?))),
         }
     }
 }
 
 #[must_use]
 pub struct ProcessingJob {
+    model: SegmenterId,
     ticket: Arc<u64>,
     photo: Arc<RgbImage>,
     mode: Mode,
@@ -157,6 +240,7 @@ pub struct ProcessingJob {
 
 #[must_use]
 pub struct ProcessingCompletion {
+    model: SegmenterId,
     ticket: Arc<u64>,
     result: Result<GrayImage, ProcessingError>,
     device: Device,
@@ -170,6 +254,7 @@ impl Session {
         let ticket = Arc::new(self.revision);
         self.processing = Arc::downgrade(&ticket);
         Some(ProcessingJob {
+            model: SegmenterId::Lite,
             ticket,
             photo: self.photo.clone(),
             mode,
@@ -187,6 +272,10 @@ impl Session {
         self.current(&progress.ticket)
     }
 
+    pub fn last_model(&self) -> Option<SegmenterId> {
+        self.last_model
+    }
+
     pub fn last_device(&self) -> Option<Device> {
         self.last_device
     }
@@ -199,14 +288,21 @@ impl Session {
             return Err(ProcessingError::Obsolete);
         }
         self.processing = Default::default();
-        self.last_device = Some(done.device);
         self.apply_mask(done.result?)
             .then_some(())
-            .ok_or(ProcessingError::Inference)
+            .ok_or(ProcessingError::Inference)?;
+        self.last_device = Some(done.device);
+        self.last_model = Some(done.model);
+        Ok(())
     }
 }
 
 impl ProcessingJob {
+    pub fn with_model(mut self, model: SegmenterId) -> Self {
+        self.model = model;
+        self
+    }
+
     pub fn run(
         self,
         worker: &mut Processor,
@@ -222,7 +318,7 @@ impl ProcessingJob {
             });
         };
         let result = worker
-            .prepare(self.mode, |d| emit(Stage::PreparingModel, d))
+            .prepare(self.model, self.mode, |d| emit(Stage::PreparingModel, d))
             .and_then(|mut d| {
                 emit(Stage::Segmenting, d);
                 if d == Device::Cuda {
@@ -232,7 +328,7 @@ impl ProcessingJob {
                     worker.cuda = None;
                     d = Device::CpuFallback("CUDA inference failed. Try freeing GPU memory.");
                     emit(Stage::PreparingModel, d);
-                    worker.prepare_cpu()?;
+                    worker.prepare_cpu(self.model)?;
                     emit(Stage::Segmenting, d);
                 }
                 let result = worker.cpu.as_mut().unwrap().segment(&self.photo);
@@ -242,6 +338,7 @@ impl ProcessingJob {
                 result
             });
         ProcessingCompletion {
+            model: self.model,
             ticket: self.ticket,
             result,
             device,
