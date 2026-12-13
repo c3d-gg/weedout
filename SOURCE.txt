@@ -63,6 +63,7 @@ apps/desktop/tests/fixtures/viewport.html
 apps/desktop/tests/header.mjs
 apps/desktop/tests/home.mjs
 apps/desktop/tests/library.mjs
+apps/desktop/tests/mask.mjs
 apps/desktop/tests/linux-input.py
 apps/desktop/tests/linux-input.sh
 apps/desktop/tests/models.mjs

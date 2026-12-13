@@ -118,7 +118,8 @@ fn desktop_library_journey() {
     let lib = Library::new(&root);
     for name in ["moon.png", "sun.png"] {
         let mut s = lib.import(name, RgbImage::new(128, 128)).unwrap();
-        s.apply_mask(image::GrayImage::from_pixel(128, 128, image::Luma([255])));
+        let alpha = if name == "moon.png" { 128 } else { 255 };
+        s.apply_mask(image::GrayImage::from_pixel(128, 128, image::Luma([alpha])));
         let done = s.start_save().unwrap().write();
         s.complete_save(done);
         assert!(s.save_error().is_none());
@@ -131,6 +132,19 @@ fn desktop_library_journey() {
         .status()
         .unwrap();
     assert!(status.success());
+    // The moon project was only inspected. Its full-resolution export must be unchanged.
+    let moon = lib
+        .entries()
+        .unwrap()
+        .into_iter()
+        .find(|entry| entry.name == "moon.png")
+        .unwrap();
+    let mut reopened = lib.reopen(&moon.id).unwrap();
+    let export = reopened.start_export().unwrap();
+    assert_eq!(
+        export.pixels(),
+        &image::RgbaImage::from_pixel(128, 128, image::Rgba([0, 0, 0, 128]))
+    );
 }
 
 #[test]

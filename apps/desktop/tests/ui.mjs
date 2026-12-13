@@ -294,8 +294,11 @@ try {
   assert.deepEqual(await page.evaluate(() => window.lastExport), { photoId: 1, copy: false, background: null });
   await save.click();
   await page.getByRole('alert').filter({ hasText: 'another folder' }).waitFor();
+  await page.getByRole('button', { name: 'Mask', exact: true }).click();
   await save.click();
   await page.getByText('PNG saved.').waitFor();
+  assert.deepEqual(await page.evaluate(() => window.lastExport), { photoId: 1, copy: false, background: null });
+  await page.getByRole('button', { name: 'Photo', exact: true }).click();
   await page.getByLabel('Export background').selectOption('solid');
   await page.getByLabel('Background color').fill('#123456');
   await page.getByRole('button', { name: 'Copy image' }).click();
