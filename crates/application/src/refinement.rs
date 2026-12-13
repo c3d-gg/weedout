@@ -1,5 +1,12 @@
 use super::{Device, Mode, Session};
-use std::time::{Duration, Instant};
+use image::{GrayImage, RgbImage};
+use std::{
+    path::PathBuf,
+    sync::Arc,
+    time::{Duration, Instant},
+};
+use weedout_editing::Document;
+use weedout_processing::Matte;
 
 #[derive(Clone)]
 pub struct RunStage {
@@ -14,10 +21,6 @@ pub struct Run {
     pub stages: Vec<RunStage>,
     pub elapsed: Duration,
 }
-use image::{GrayImage, RgbImage};
-use std::{path::PathBuf, sync::Arc};
-use weedout_editing::Document;
-use weedout_processing::Matte;
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Edge {

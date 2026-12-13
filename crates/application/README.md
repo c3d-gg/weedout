@@ -74,6 +74,12 @@ path. See the processing crate for real-model checks.
 
 ## Edge edits
 
+Model processing applies Decontaminate to each new segmentation as its
+baseline. An externally supplied mask starts in Standard. The baseline is
+saved with the edits so reopening an untouched cutout keeps it uncorrected.
+Use `last_run()` for elapsed time and device details of the displayed run.
+Undo and redo restore this information. Reopened projects have no run timing.
+
 Use `start_refinement` on the session and run the job with a reusable
 `Matting` worker. Return it through `complete_refinement`. An obsolete or
 failed completion leaves the document and undo history untouched.

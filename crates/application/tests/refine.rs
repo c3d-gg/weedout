@@ -316,3 +316,86 @@ fn offline_edges_keep_hidden_source_rgb_and_limit_opacity() {
         assert_eq!(s.snapshot().unwrap().pixels().0[(12, 8)].0, [128, 80, 127]);
     }
 }
+
+#[test]
+#[ignore = "requires local WEEDOUT_MATTE and CPU ONNX Runtime"]
+fn all_edges_replay_the_same_rgba_after_adjustments_without_segmenter_weights() {
+    let root = tempfile::tempdir().unwrap();
+    let mut worker = Matting::new(
+        std::env::var_os("WEEDOUT_MATTE").unwrap().into(),
+        root.path().join("missing"),
+    );
+    let source = image::RgbaImage::from_fn(64, 32, |x, _| {
+        let a = ((x as i32 - 28) * 32).clamp(0, 255) as u8;
+        image::Rgba([
+            a,
+            80,
+            255 - a,
+            match x {
+                32 => 0,
+                33 => 51,
+                _ => 255,
+            },
+        ])
+    });
+    let mut session = Session::open_image(source.clone().into()).unwrap();
+    assert!(
+        session.apply_mask(GrayImage::from_fn(64, 32, |x, _| Luma([if x < 32 {
+            0
+        } else {
+            255
+        }])))
+    );
+    session.preview_adjust(5, 1, 1);
+    session.finish();
+    session.begin(48.5, 16.5, 2., 1., false);
+    session.finish();
+    let mut expected = Vec::new();
+    for cycle in 0..2 {
+        for (i, edge) in [Edge::Standard, Edge::Clean, Edge::AlphaMatting, Edge::Matte]
+            .into_iter()
+            .enumerate()
+        {
+            let done = session
+                .start_refinement(edge)
+                .unwrap()
+                .run(&mut worker, Mode::Cpu, |_| {});
+            session.complete_refinement(done).unwrap();
+            let stages = &session.last_run().unwrap().stages;
+            assert!(stages[0].cached && stages[0].device.is_none());
+            if i >= 2 {
+                assert!(!stages[1].cached);
+                assert_eq!(stages[1].device, Some(Device::Cpu));
+                assert_eq!(stages[2].name, "Cleanup");
+                assert_eq!(stages[2].cached, cycle == 1);
+            }
+            assert_eq!(session.adjustments().0, [5, 1, 1]);
+            session.preview_adjust(-40, -2, 0);
+            assert!(session.start_refinement(Edge::Standard).is_none());
+            session.cancel();
+            let path = root.path().join(format!("{cycle}-{i}.png"));
+            session.export_png(&path).unwrap();
+            let png = image::open(&path).unwrap().into_rgba8();
+            assert_eq!(png.dimensions(), source.dimensions());
+            assert_eq!(png[(48, 16)][3], 0);
+            for (pixel, original) in png.pixels().zip(source.pixels()) {
+                assert!(pixel[3] <= original[3]);
+                if original[3] == 0 || edge == Edge::Standard {
+                    assert_eq!(pixel.0[..3], original.0[..3]);
+                }
+            }
+            if cycle == 0 {
+                expected.push(png);
+            } else {
+                assert_eq!(png, expected[i]);
+            }
+        }
+    }
+    assert!(
+        expected[0]
+            .pixels()
+            .zip(expected[1].pixels())
+            .all(|(a, b)| a[3] == b[3])
+    );
+    assert_ne!(expected[0], expected[1]);
+}

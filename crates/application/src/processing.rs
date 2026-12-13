@@ -45,6 +45,7 @@ pub enum Device {
 pub enum Stage {
     PreparingModel,
     Segmenting,
+    Cleanup,
 }
 
 pub struct Progress {
@@ -368,6 +369,11 @@ impl ProcessingJob {
                 return Err(ProcessingError::Inference);
             }
             let segmentation = start.elapsed();
+            report(Progress {
+                ticket: self.ticket.clone(),
+                stage: Stage::Cleanup,
+                device: Device::Cpu,
+            });
             let timer = Instant::now();
             let cleanup = Cleanup::prepare(&self.photo, &mask, self.alpha.as_deref());
             let stages = vec![

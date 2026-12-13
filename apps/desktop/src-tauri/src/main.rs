@@ -120,6 +120,10 @@ async fn process_photo(
             let stage = match event.stage {
                 Stage::PreparingModel => "Preparing model",
                 Stage::Segmenting => "Removing background",
+                Stage::Cleanup => {
+                    let _ = progress.send("Cleanup · CPU".into());
+                    return;
+                }
             };
             let device = label(event.device);
             let _ = progress.send(format!("{stage} · {} · {device}", model.label()));

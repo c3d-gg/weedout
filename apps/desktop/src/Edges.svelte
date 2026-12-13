@@ -22,6 +22,7 @@
   ];
 
   let completed = $state<string>();
+  let failedResult = $state<string>();
   let refining = $state(false);
   let error = $state('');
   let stages = $state<string[]>([]);
@@ -64,6 +65,7 @@
       completed = result;
     } catch (reason) {
       if (disposed || photoId !== id) return;
+      failedResult = result;
       if (mode === 'matte') recovery = mode;
       error = typeof reason === 'string' ? reason : 'Refinement failed. Retry or use Decontaminate.';
     } finally {
@@ -94,6 +96,8 @@
     if (commit && dragging === undefined) return;
     if (commit || cancel) dragging = undefined;
     error = '';
+    stages = [];
+    if (recovery === 'matte') recovery = undefined;
     adjusting = true;
     const last = queue.at(-1);
     if (last && !last.commit && !last.cancel) queue.pop();
@@ -130,6 +134,7 @@
         }
       }
     }
+    if (error) failedResult = result;
     recovering = false;
     running = false;
     adjusting = dragging !== undefined;
@@ -160,11 +165,11 @@
   </details>
   <div role="status" class="text-xs text-muted">
     {#if refining}Refining edges… {/if}
-    {#if stages.length && (refining || error || (!run && completed === result))}
+    {#if stages.length && (refining || (error && failedResult === result) || (!run && completed === result))}
       <span>Last edge run · </span><span>{stages.join(' · ')}</span>
     {/if}
   </div>
-  {#if error}<p role="alert" class="text-error">{error}</p>
+  {#if error && failedResult === result}<p role="alert" class="text-error">{error}</p>
     {#if recovery === 'matte'}
       <Button onclick={() => document.querySelector<HTMLButtonElement>('button[aria-keyshortcuts="Control+M"]')?.click()}>Set up ViTMatte</Button>
     {/if}

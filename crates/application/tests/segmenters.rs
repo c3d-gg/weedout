@@ -2,6 +2,18 @@
 use std::{env, fs};
 use weedout_application::{Device, Mode, Processor};
 
+fn select_standard(doc: &mut weedout_application::Session) {
+    let standard = doc
+        .start_refinement(weedout_application::Edge::Standard)
+        .unwrap()
+        .run(
+            &mut weedout_application::Matting::new("missing".into(), "missing".into()),
+            Mode::Cpu,
+            |_| {},
+        );
+    doc.complete_refinement(standard).unwrap();
+}
+
 #[test]
 #[ignore = "requires both pinned models, CPU runtime, synthetic input and Standard reference PNGs"]
 fn standard_switches_at_full_resolution_and_rejects_replacement() {
@@ -37,15 +49,7 @@ fn standard_switches_at_full_resolution_and_rejects_replacement() {
                     Mode::Auto => Device::CpuFallback("NVIDIA acceleration is not installed."),
                 })
             );
-            let standard = doc
-                .start_refinement(weedout_application::Edge::Standard)
-                .unwrap()
-                .run(
-                    &mut weedout_application::Matting::new("missing".into(), "missing".into()),
-                    Mode::Cpu,
-                    |_| {},
-                );
-            doc.complete_refinement(standard).unwrap();
+            select_standard(&mut doc);
             assert_eq!(doc.start_export().unwrap().pixels(), &reference);
         }
     }
@@ -116,15 +120,7 @@ fn portrait_only_then_switch_and_reject_corruption() {
             .unwrap();
         assert_eq!(doc.last_model(), Some(Portrait));
         assert_eq!(doc.last_device(), Some(device));
-        let standard = doc
-            .start_refinement(weedout_application::Edge::Standard)
-            .unwrap()
-            .run(
-                &mut weedout_application::Matting::new("missing".into(), "missing".into()),
-                Mode::Cpu,
-                |_| {},
-            );
-        doc.complete_refinement(standard).unwrap();
+        select_standard(&mut doc);
         assert_eq!(doc.start_export().unwrap().pixels(), &reference);
     }
     fs::copy(path("WEEDOUT_WEIGHTS"), &lite).unwrap();
@@ -143,15 +139,7 @@ fn portrait_only_then_switch_and_reject_corruption() {
         doc.complete_processing(retry.run(&mut worker, |_| {})),
         Err(ProcessingError::ModelUnavailable)
     );
-    let standard = doc
-        .start_refinement(weedout_application::Edge::Standard)
-        .unwrap()
-        .run(
-            &mut weedout_application::Matting::new("missing".into(), "missing".into()),
-            Mode::Cpu,
-            |_| {},
-        );
-    doc.complete_refinement(standard).unwrap();
+    select_standard(&mut doc);
     assert_eq!(doc.start_export().unwrap().pixels(), &reference);
     let job = doc.start_processing(Mode::Cpu).unwrap().with_model(Lite);
     doc.complete_processing(job.run(&mut worker, |_| {}))

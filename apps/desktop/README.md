@@ -144,10 +144,18 @@ source and size (114,423,212 bytes), then choose **Download**. Weedout
 verifies SHA-256 before installation and again when loading vitmatte.onnx.
 An external WEEDOUT_WEIGHTS file overrides only the segmentation model.
 
+On Windows, run the embedded build with
+`pnpm --filter @weedout/desktop exec node tests/models.mjs --offline-switch`
+from the workspace root. Set WEEDOUT_WEIGHTS to Lite and WEEDOUT_MATTE to
+ViTMatte. The journey removes its temporary Lite copy before changing edges.
+It checks missing-model recovery, optional ViTMatte retry and CPU fallback.
+For a synthetic four-mode PNG comparison, set ORT_DYLIB_PATH and WEEDOUT_MATTE
+and run `cargo test --locked -p weedout-application --test refine all_edges -- --ignored`.
+
 For the separate real CPU test, set ORT_DYLIB_PATH and WEEDOUT_MODEL_DIR
 to the trusted runtime and directory containing both installed weights.
 Set WEEDOUT_FIXTURES to a directory with fine.png and translucent.png.
-Run `cargo test --locked -p weedout-application --test refine -- --ignored`.
+Run `cargo test --locked -p weedout-application --test refine real_edges -- --ignored`.
 For the Windows inference test below, set WEEDOUT_MATTE to the verified
 file to exercise installation status and retry with a temporary copy.
 

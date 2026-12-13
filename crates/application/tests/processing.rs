@@ -55,7 +55,11 @@ fn automatic_fallback_is_visible_during_inference_and_after_success() {
         doc.complete_processing(done).unwrap();
         assert_eq!(
             events,
-            [(Stage::PreparingModel, device), (Stage::Segmenting, device)]
+            [
+                (Stage::PreparingModel, device),
+                (Stage::Segmenting, device),
+                (Stage::Cleanup, Device::Cpu)
+            ]
         );
         assert_eq!(doc.last_device(), Some(device));
         assert_eq!(doc.mask().unwrap().get_pixel(0, 0)[0], 255);
@@ -207,7 +211,8 @@ fn failed_cuda_inference_retries_on_cpu_and_explains_why() {
             (Stage::PreparingModel, Device::Cuda),
             (Stage::Segmenting, Device::Cuda),
             (Stage::PreparingModel, fallback),
-            (Stage::Segmenting, fallback)
+            (Stage::Segmenting, fallback),
+            (Stage::Cleanup, Device::Cpu)
         ]
     );
     assert_eq!(doc.last_device(), Some(fallback));
