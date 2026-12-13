@@ -237,6 +237,17 @@ try {
     await fits();
     assert.ok(await page.locator('canvas').evaluate(el => el.clientHeight >= 96));
     await button('Undo').and(page.locator(':enabled')).waitFor();
+    const hex = page.getByLabel('Preview HEX');
+    await hex.fill('#d5fb82');
+    const height = await page.locator('canvas').evaluate(el => el.clientHeight);
+    await hex.fill('invalid');
+    await fits();
+    assert.equal(await page.locator('canvas').evaluate(el => el.clientHeight), height);
+    const hint = await page.getByRole('alert').filter({ hasText: '#RRGGBB' }).boundingBox();
+    assert.ok(hint.x >= 0 && hint.x + hint.width <= page.viewportSize().width);
+    await hex.press('Escape');
+    await focused(hex);
+    await hex.press('Tab');
     await page.keyboard.press('Control+z');
     await button('Redo').and(page.locator(':enabled')).waitFor();
     await page.keyboard.press('Control+y');

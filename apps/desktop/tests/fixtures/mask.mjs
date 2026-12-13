@@ -19,10 +19,13 @@ export async function inspectMask(page, url) {
   assert.deepEqual(await marker(), [0, 255, 0, 255]);
   await button('Mask').click();
   await page.getByText('125%').waitFor();
+  await page.getByLabel('Preview HEX').fill('#00ffff');
+  assert.ok(await split.isHidden());
   assert.deepEqual(await marker(), [255, 255, 255, 255]);
   assert.deepEqual(await pixel(.4, .5), [128, 128, 128, 255]);
   assert.deepEqual(await pixel(.7, .5), [0, 0, 0, 255]);
   await button('Photo').click();
+  assert.equal(await page.getByLabel('Preview HEX').inputValue(), '#00ffff');
   assert.equal(await split.inputValue(), '1');
   assert.deepEqual(await marker(), [0, 255, 0, 255]);
   assert.ok(await button('Undo').isDisabled());
