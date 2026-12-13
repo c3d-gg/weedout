@@ -44,6 +44,10 @@ try {
       assert.deepEqual(await marker(), green);
       await canvas.press('ArrowRight');
       assert.deepEqual(await marker(), red);
+      await page.getByRole('button', { name: 'Black', exact: true }).press('Enter');
+      assert.equal(await slider.inputValue(), '1');
+      assert.deepEqual(await marker(), red);
+      await page.getByRole('button', { name: 'Checkerboard' }).press('Space');
       await canvas.press('0');
       assert.deepEqual(await marker(), green);
       await canvas.press('=');
@@ -97,6 +101,8 @@ try {
     const cy = bounds.height / 2;
     await page.mouse.move(cx, cy);
     const ring = await page.getByLabel('Brush footprint').boundingBox();
+    await page.getByRole('button', { name: 'White', exact: true }).press('Enter');
+    assert.deepEqual(await page.getByLabel('Brush footprint').boundingBox(), ring);
     assert.ok(Math.abs(ring.width - radius * 2) < .1 && Math.abs(ring.x + radius - cx) < 1);
     await page.mouse.down();
     assert.equal((await sample(cx / 900))[3], 0);

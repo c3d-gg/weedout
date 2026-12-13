@@ -33,6 +33,7 @@ apps/desktop/src-tauri/tests/retention.rs
 apps/desktop/src-tauri/tests/save.rs
 apps/desktop/src/About.svelte
 apps/desktop/src/App.svelte
+apps/desktop/src/Backdrop.svelte
 apps/desktop/src/Comparison.svelte
 apps/desktop/src/Edges.svelte
 apps/desktop/src/Export.svelte
@@ -53,6 +54,7 @@ apps/desktop/src/version.d.ts
 apps/desktop/src/weedout.svg
 apps/desktop/svelte.config.js
 apps/desktop/tests/access.mjs
+apps/desktop/tests/backdrop.mjs
 apps/desktop/tests/fixtures/viewport.html
 apps/desktop/tests/header.mjs
 apps/desktop/tests/home.mjs
