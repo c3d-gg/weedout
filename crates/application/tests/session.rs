@@ -36,6 +36,37 @@ fn cutout() -> Session {
 }
 
 #[test]
+fn repeated_png_exports_match_the_saved_rgba_including_hidden_rgb() {
+    let mut session =
+        Session::open(RgbImage::from_raw(3, 1, vec![1, 2, 3, 4, 5, 6, 7, 8, 9]).unwrap()).unwrap();
+    assert!(session.apply_mask(GrayImage::from_raw(3, 1, vec![0, 127, 255]).unwrap()));
+    let mut png = Vec::new();
+    session
+        .start_export()
+        .unwrap()
+        .encode_png(&mut png)
+        .unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("cutout.png");
+    session.export_png(&file).unwrap();
+    assert_eq!(std::fs::read(file).unwrap(), png);
+    let decoded = image::load_from_memory(&png).unwrap();
+    let pixels = decoded.as_rgba8().unwrap();
+    assert_eq!(pixels.dimensions(), (3, 1));
+    assert_eq!(pixels.as_raw(), &[1, 2, 3, 0, 4, 5, 6, 127, 7, 8, 9, 255]);
+}
+
+#[test]
+fn png_encoding_reports_a_short_write_even_on_the_last_byte() {
+    let mut session = cutout();
+    let export = session.start_export().unwrap();
+    let mut complete = Vec::new();
+    export.encode_png(&mut complete).unwrap();
+    let mut short = vec![0; complete.len() - 1];
+    assert!(export.encode_png(short.as_mut_slice()).is_err());
+}
+
+#[test]
 fn interrupted_drag_never_enters_history_or_export() {
     let mut s = cutout();
     let revision = s.revision();

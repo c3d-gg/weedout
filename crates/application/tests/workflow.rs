@@ -1,6 +1,6 @@
 //! Opt-in release measurement. See PERFORMANCE.md for fixture and timing boundaries.
 use image::{ImageFormat, RgbaImage};
-use std::{env, io::Cursor, path::PathBuf, time::Instant};
+use std::{env, path::PathBuf, time::Instant};
 use weedout_application::{Device, Mode, Processor, SegmenterId, Session};
 
 fn path(key: &str) -> PathBuf {
@@ -44,18 +44,15 @@ fn warm_cutouts_and_redone_erase_match_reference() {
     for name in ["small.png", "large.png", "fine.png", "translucent.png"] {
         let (mut session, warm) = process(name);
         let start = Instant::now();
-        let mut png = Cursor::new(Vec::new());
+        let mut png = Vec::new();
         let export = session.start_export().unwrap();
-        export
-            .pixels()
-            .write_to(&mut png, ImageFormat::Png)
-            .unwrap();
+        export.encode_png(&mut png).unwrap();
         let elapsed = start.elapsed();
         drop(export);
         println!("{name} warm {warm:?} export {elapsed:?}");
         let mut expected = image::open(reference.join(name)).unwrap().into_rgba8();
         assert_eq!(expected.dimensions(), session.photo().dimensions());
-        check_png(png.get_ref(), &expected);
+        check_png(&png, &expected);
         if name == "large.png" {
             assert_eq!(expected.dimensions(), (4096, 3072));
             assert!(expected.get_pixel(2048, 1536)[3] > 0);

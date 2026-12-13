@@ -333,9 +333,24 @@ impl Export {
         }
     }
 
+    /// Encode the file export without committing a destination or marking the edit saved.
+    pub fn encode_png(&self, writer: impl io::Write) -> io::Result<()> {
+        let (width, height) = self.pixels.dimensions();
+        let mut encoder = png::Encoder::new(writer, width, height);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.set_depth(png::BitDepth::Eight);
+        encoder.set_compression(png::Compression::Fast);
+        encoder.set_filter(png::Filter::Paeth);
+        let mut png = encoder.write_header()?;
+        png.write_image_data(&self.pixels)?;
+        // Dropping the writer would discard errors writing the final chunk.
+        png.finish()?;
+        Ok(())
+    }
+
     fn write_png(&self, path: &Path, replace: bool) -> ImageResult<()> {
         let mut file = tempfile::NamedTempFile::new_in(path.parent().unwrap_or(Path::new(".")))?;
-        self.pixels.write_to(&mut file, image::ImageFormat::Png)?;
+        self.encode_png(&mut file)?;
         file.as_file().sync_all()?;
         if replace {
             file.persist(path).map_err(|e| e.error)?;
