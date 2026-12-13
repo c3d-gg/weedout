@@ -1,7 +1,7 @@
 //! Opt-in release measurement. See PERFORMANCE.md for fixture and timing boundaries.
 use image::{ImageFormat, RgbaImage};
 use std::{env, path::PathBuf, time::Instant};
-use weedout_application::{Device, Mode, Processor, SegmenterId, Session};
+use weedout_application::{Device, Edge, Matting, Mode, Processor, SegmenterId, Session};
 
 fn path(key: &str) -> PathBuf {
     env::var_os(key).expect(key).into()
@@ -23,6 +23,10 @@ fn warm_cutouts_and_redone_erase_match_reference() {
         _ => panic!("set WEEDOUT_DEVICE to cpu or cuda"),
     };
     let mut worker = Processor::accelerated(path("WEEDOUT_WEIGHTS"), path("WEEDOUT_CUDA_DIR"));
+    let mut matte = Matting::new(
+        path("WEEDOUT_WEIGHTS").with_file_name("vitmatte.onnx"),
+        path("WEEDOUT_CUDA_DIR"),
+    );
     let inputs = path("WEEDOUT_INPUTS");
     let reference = path("WEEDOUT_REFERENCE");
     let mut process = |name: &str| {
@@ -37,6 +41,12 @@ fn warm_cutouts_and_redone_erase_match_reference() {
         session.complete_processing(result).unwrap();
         let elapsed = start.elapsed();
         assert_eq!(session.last_device(), Some(device));
+        // Processing defaults to Clean. The reference uses the original segmentation.
+        let standard = session.start_refinement(Edge::Standard).unwrap();
+        session
+            .complete_refinement(standard.run(&mut matte, mode, |_| {}))
+            .unwrap();
+        assert_eq!(session.adjustments().1, "standard");
         (session, elapsed)
     };
     let (_, prime) = process("small.png");
@@ -49,7 +59,7 @@ fn warm_cutouts_and_redone_erase_match_reference() {
         export.encode_png(&mut png).unwrap();
         let elapsed = start.elapsed();
         drop(export);
-        println!("{name} warm {warm:?} export {elapsed:?}");
+        println!("{name} warm with cleanup {warm:?} Standard export {elapsed:?}");
         let mut expected = image::open(reference.join(name)).unwrap().into_rgba8();
         assert_eq!(expected.dimensions(), session.photo().dimensions());
         check_png(&png, &expected);

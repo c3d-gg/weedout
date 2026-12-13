@@ -1,9 +1,10 @@
 # Offline editing workflow
 
-**Pixel checks passed. Performance acceptance remains open.** The latest
-[RGBA packing comparison](#rgba-packing-comparison) missed CPU fine export
-in all four quiet pairs. Repeat on the final candidate and verify physical
-presentation. No additional exceptions were applied.
+**Pixel checks passed. Performance acceptance remains open.** The
+[Fast Paeth comparison](#fast-paeth-file-export) met both aggregate timing
+targets for Lite Standard on this host, including CPU fine export. Repeat on
+the final candidate and verify physical presentation. No additional
+exceptions were applied.
 
 Windows x64, 2026-12-13. Compared the engine from `64386f1` against the historical
 GPUI engine at `6f0e3fa`. Ryzen 7 5700X, RTX 5070 Ti, driver 621.47,
@@ -50,7 +51,9 @@ cargo test --release --offline --locked -p weedout-application --test workflow -
 ```
 
 This opt-in regression test checks a full erase, undo, redo and file export
-in addition to warm timings. It does extra verification between cases. Use
+in addition to warm timings. Its warm timer includes default cleanup.
+It then switches to Standard outside both timers, using cached segmentation.
+It does extra verification between cases. Use
 the paired drivers for the timing comparison. Each fresh process primes once
 on small, then reuses the processor on the four cases in order. Reject fallback.
 Time decoded input through mask adoption, excluding previews. Time full-size
@@ -296,3 +299,85 @@ decoded RGBA and PNG bytes. Median export fell in all six processes for
 each fixture, by 7.38–9.73% for small, 4.80–7.92% for large, 1.08–4.93%
 for fine and 4.41–6.54% for translucent. These repeated exports share
 process state and omit inference. They do not clear the single-export miss.
+
+## Fast Paeth file export
+
+At `fa7bec2` (including `3374712`), the file encoder uses PNG Fast with
+fixed Paeth instead of choosing a filter for every row. It finishes the PNG
+explicitly before file sync and persistence. A destination one byte short
+reproduced a silent final-chunk failure with the image wrapper. The direct
+writer reports it. Clipboard, previews and Library storage are unchanged.
+
+Repeat the [packing comparison](#rgba-packing-comparison) in the same order
+against `6f0e3fa`, including the prime and brush. In the direct Standard
+driver replace the candidate's pixel `write_to` call with
+`job.encode_png(&mut bytes)` on the same memory cursor. Use the same
+`Export::encode_png` as file saving and the standalone workflow test.
+Time one export after each inference. Disk, sync and verification remain
+outside the timer. Exclude the exploratory CUDA block with the image
+wrapper, which predates explicit finalization and overlapped compilation.
+
+Keep all input, device, dimensions, RGB and alpha checks. Also compare
+decoded RGBA bytes across builds and compressed bytes across repetitions
+of each build on the same device. Historical PNG file digests apply only
+to the builds measured. The parity matrix compares decoded pixels.
+
+All 12 pairs qualified (4.33–12.60% outside CPU, no sampled compiler).
+All 96 exports matched the device-specific reference pixels,
+including RGB at zero alpha, without fallback. All 48 cross-build PNG
+pairs differed in compression bytes. Every repeated export within a build
+and device was byte-identical. The table pools CUDA pairs 5–12 and uses
+CPU pairs 5–8. Times are reference → candidate medians in milliseconds.
+Changes are between medians / median within pairs. Encoding is total
+export minus render per observation, summarized independently.
+
+| Device and case | Warm ms | Change | Export ms | Change | Encoding ms | File bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| CPU small | 5550.13 → 5619.13 | +1.24 / +1.44% | 0.2975 → 0.1993 | −33.03 / −33.35% | 0.214 → 0.130 | 5695 → 6037 |
+| CPU large | 5608.60 → 5576.86 | −0.57 / −0.41% | 39.5849 → 29.0989 | −26.49 / −23.17% | 22.483 → 12.761 | 374714 → 378542 |
+| CPU fine | 5567.28 → 5613.26 | +0.83 / +0.74% | 4.2586 → 2.9405 | −30.95 / −28.17% | 2.714 → 1.705 | 110033 → 111330 |
+| CPU translucent | 5547.36 → 5587.53 | +0.72 / +1.11% | 1.6725 → 1.4664 | −12.32 / −17.70% | 0.936 → 0.755 | 26250 → 27700 |
+| CUDA small | 246.02 → 237.05 | −3.65 / −4.20% | 0.1592 → 0.1145 | −28.08 / −28.20% | 0.124 → 0.085 | 5702 → 6044 |
+| CUDA large | 271.89 → 267.86 | −1.48 / −1.85% | 27.1450 → 18.7918 | −30.77 / −29.14% | 16.626 → 9.497 | 374779 → 378588 |
+| CUDA fine | 241.17 → 245.30 | +1.71 / +0.25% | 2.2728 → 1.8482 | −18.68 / −18.44% | 1.547 → 1.134 | 110042 → 111340 |
+| CUDA translucent | 237.52 → 239.78 | +0.95 / −0.40% | 1.1699 → 0.8937 | −23.61 / −27.67% | 0.724 → 0.466 | 26283 → 27727 |
+
+Both CUDA blocks also passed separately. Two small CUDA exports exceeded
++5% (162.4 → 391.7 and 146.9 → 171.4 µs). CPU fine improved in all four
+pairs, although the reference median itself moved from 3.2504 to 4.2586 ms
+since the packing comparison. This does not explain the earlier miss or
+establish that all gains came from filtering.
+
+The separate workflow initially failed the small RGBA check on both
+devices because default Clean output was compared with Standard references.
+After explicitly switching to Standard, both release runs passed all four
+cases and the erase, undo, redo and disk checks. Those runs overlapped
+compilation and contribute no timings to the paired results.
+
+### Encoding controls
+
+In a separate release process, generate 1024 × 768 RGB with a circular
+alpha ramp from opaque at radius 294 to transparent at 345 pixels.
+Use flat color, a two-axis gradient, smooth multiscale noise resembling
+sky, finer foliage texture and independent channel grain. Repeat over
+solid RGB (17, 119, 243). Alternate Fast Adaptive and Fast Paeth on the
+same rendered pixels, two warm-up pairs then ten timed pairs per case.
+Measure encoding to memory only. Decode all 240 outputs and compare with
+the input RGB and mask or independently composited opaque RGBA. Save each
+case twice through the application and compare with the in-memory Paeth
+bytes. All checks passed, including dimensions and repeated bytes.
+
+| Synthetic input | Transparent median ms | Bytes | Solid median ms | Bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Flat | 1.869 → 1.135 | 126709 → 126925 | 2.740 → 1.830 | 134672 → 135007 |
+| Gradient | 3.148 → 1.907 | 320488 → 320488 | 2.022 → 1.458 | 213015 → 212324 |
+| Sky | 7.119 → 6.114 | 1116182 → 1150078 | 3.720 → 3.082 | 524603 → 530246 |
+| Foliage | 6.176 → 5.521 | 1702529 → 1745224 | 3.504 → 2.880 | 769229 → 785308 |
+| Grain | 6.065 → 5.402 | 2242204 → 2335372 | 3.610 → 2.811 | 1001364 → 1043434 |
+
+Keep Paeth for file export. The controls saved 10.6–39.4% encoding time
+for −0.32% to +4.20% file size change. The largest relative increase in
+the paired corpus was 6.01% (342 bytes). These synthetic results do not
+bound file sizes on real photographs. They do not measure dialog or disk
+latency, other models or edges, startup, memory or physical presentation.
+No new exception was applied.
