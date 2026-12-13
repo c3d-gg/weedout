@@ -39,10 +39,36 @@ export async function inspectMask(page, url) {
     await page.mouse.down();
     await page.mouse.move(cx + 20, cy, { steps: 4 });
     assert.ok(await button('Photo').isDisabled());
+    assert.deepEqual(await page.evaluate(() => window.edits), []);
     assert.deepEqual(await pixel(x, .5), [live, live, live, 255]);
     await page.evaluate(() => window.dispatchEvent(new Event('blur')));
     await page.mouse.up();
     assert.deepEqual(await pixel(x, .5), [original, original, original, 255]);
     assert.deepEqual(await page.evaluate(() => window.edits), []);
   }
+
+  // At 125% zoom with a 32px pan, commit at two known source positions.
+  const box = await canvas.boundingBox();
+  for (const [action, x, live] of [['Erase', 375, 0], ['Restore', 625, 128]]) {
+    await button(action).click();
+    const dx = (x - 500) * 1.25 * height / 1000 + 32;
+    const cx = box.x + box.width / 2 + dx;
+    const cy = box.y + height * .65625;
+    await page.mouse.move(cx, cy);
+    const ring = await page.getByLabel('Brush footprint').boundingBox();
+    assert.ok(Math.abs(ring.x + ring.width / 2 - cx) < 1);
+    assert.ok(Math.abs(ring.y + ring.height / 2 - cy) < 1);
+    await page.mouse.down();
+    await page.mouse.move(cx + height * .0625, cy, { steps: 4 });
+    assert.deepEqual(await pixel(.5 + dx / height, .65625), [live, live, live, 255]);
+    await page.mouse.up();
+    await button('Photo').click({ trial: true });
+    const edit = await page.evaluate(() => window.edits.at(-1));
+    assert.equal(edit.action, action.toLowerCase());
+    const [sx, sy] = edit.points[0];
+    assert.ok(Math.abs(sx - x) < 2 && Math.abs(sy - 625) < 2);
+    const [ex, ey] = edit.points.at(-1);
+    assert.ok(Math.abs(ex - (x + 50)) < 2 && Math.abs(ey - 625) < 2);
+  }
+  assert.equal(await page.evaluate(() => window.edits.length), 2);
 }
