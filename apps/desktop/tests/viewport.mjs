@@ -1,4 +1,4 @@
-import { inspectMask } from './mask.mjs';
+import { inspectMask } from './fixtures/mask.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
