@@ -118,6 +118,7 @@ crates/processing/tests/offline.rs
 crates/setup/Cargo.toml
 crates/setup/src/lib.rs
 crates/setup/tests/models.rs
+crates/setup/tests/portrait.rs
 LICENSE
 package.json
 PACKAGING.md

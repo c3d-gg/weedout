@@ -88,3 +88,19 @@ fn general_has_its_own_verified_release_and_install_path() {
     assert_eq!(Lite.filename(), "birefnet-general-lite.onnx");
     assert_eq!(Lite.release().0.size, 224_005_088);
 }
+
+#[test]
+fn portrait_uses_the_epoch_150_release() {
+    use weedout_setup::SegmenterId::Portrait;
+    let (model, source) = Portrait.release();
+    assert_eq!(model.size, 972_666_916);
+    assert_eq!(
+        model.sha256,
+        "1ba1c8ff5a7bbfadc8d8d13fb11d7be793f91f23d9d466549e37a854f6668f99"
+    );
+    assert_eq!(
+        source,
+        "https://github.com/danielgatis/rembg/releases/download/v0.0.0/BiRefNet-portrait-epoch_150.onnx"
+    );
+    assert_eq!(Portrait.filename(), "birefnet-portrait.onnx");
+}

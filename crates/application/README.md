@@ -50,9 +50,9 @@ Keep these operations off the window thread.
 
 ## Background removal
 
-Keep one `Processor::catalog(lite_path, general_path, cuda_dir)` on a worker.
+Keep one `Processor::catalog(lite_path, general_path, portrait_path, cuda_dir)` on a worker.
 Use `preload_model(id, mode)` or let the first request load the weights.
-Pass `SegmenterId::Lite` or `SegmenterId::General` to the processing job with
+Pass `SegmenterId::Lite`, `SegmenterId::General` or `SegmenterId::Portrait` to the processing job with
 `job.with_model(id)` after `Session::start_processing(mode)`. Lite is the default.
 A switch evicts both device sessions. File size or timestamp changes trigger
 fresh verification. A removed file can still serve its warm session.

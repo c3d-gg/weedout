@@ -21,7 +21,7 @@ impl fmt::Display for ProcessingError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::ModelUnavailable => {
-                "Install BiRefNet General Lite or General and check the ONNX Runtime setup."
+                "Install BiRefNet General Lite, General or Portrait and check the ONNX Runtime setup."
             }
             Self::Obsolete => "Processing request is no longer current.",
             Self::Inference => "Processing failed. Retry the cutout.",
@@ -176,21 +176,27 @@ impl Processor {
     }
 
     pub fn accelerated(path: PathBuf, dir: PathBuf) -> Self {
-        Self::catalog(path.clone(), path, dir)
+        Self::catalog(path.clone(), path.clone(), path, dir)
     }
 
     pub fn new(path: PathBuf) -> Self {
-        Self::from_paths(path.clone(), path, None)
+        Self::from_paths(path.clone(), path.clone(), path, None)
     }
 
-    pub fn catalog(lite: PathBuf, general: PathBuf, dir: PathBuf) -> Self {
-        Self::from_paths(lite, general, Some(dir))
+    pub fn catalog(lite: PathBuf, general: PathBuf, portrait: PathBuf, dir: PathBuf) -> Self {
+        Self::from_paths(lite, general, portrait, Some(dir))
     }
 
-    fn from_paths(lite: PathBuf, general: PathBuf, dir: Option<PathBuf>) -> Self {
+    fn from_paths(
+        lite: PathBuf,
+        general: PathBuf,
+        portrait: PathBuf,
+        dir: Option<PathBuf>,
+    ) -> Self {
         let path = move |id| match id {
             SegmenterId::Lite => lite.clone(),
             SegmenterId::General => general.clone(),
+            SegmenterId::Portrait => portrait.clone(),
         };
         let cpu_path = path.clone();
         let mut worker = Self::with_model_loader(move |id| {

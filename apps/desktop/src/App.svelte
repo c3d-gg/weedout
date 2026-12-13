@@ -13,7 +13,8 @@
   import Library, { type Entry } from './Library.svelte';
   import Comparison from './Comparison.svelte';
 
-  let model = $state(localStorage.getItem('processing.model') === 'general' ? 'general' : 'lite');
+  const savedModel = localStorage.getItem('processing.model');
+  let model = $state<string>(savedModel === 'general' || savedModel === 'portrait' ? savedModel : 'lite');
   $effect(() => localStorage.setItem('processing.model', model));
   let device = $state(localStorage.getItem('processing.device') === 'cpu' ? 'cpu' : 'auto');
   let preloadStatus = $state('');

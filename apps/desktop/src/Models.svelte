@@ -63,13 +63,14 @@
       onchange={event => { matte = event.currentTarget.value === 'matte'; if (!matte) model = event.currentTarget.value; void check(); }}>
       <option selected={!matte && model === 'lite'} value="lite">BiRefNet General Lite</option>
       <option selected={!matte && model === 'general'} value="general">BiRefNet General</option>
+      <option selected={!matte && model === 'portrait'} value="portrait">BiRefNet Portrait</option>
       <option selected={matte} value="matte">ViTMatte · Optional</option>
     </select>
-    <p>Next background removal · {model === 'general' ? 'General' : 'Lite'}</p>
+    <p>Next background removal · <span class="capitalize">{model}</span></p>
     {#if source}
       <p class="break-all text-xs text-muted">{source}</p>
       <p class="break-all text-xs text-muted">SHA-256 · {digest}</p>
-      <p>{size.toLocaleString('en-US')} bytes · {matte ? 'Fine edge refinement' : 'Local background removal'}</p>
+      <p>{size.toLocaleString('en-US')} bytes · {matte ? 'Fine edge refinement' : model === 'portrait' ? 'People and headshots' : 'Local background removal'}</p>
       {#if matte}
         <p>rembg’s <Reference name="ViTMatte export" /> uses a fixed 1024 × 1024 input.
           The <Reference name="checkpoint card" /> lists Apache-2.0.
@@ -93,7 +94,7 @@
       {#if external}
         <p>Using WEEDOUT_WEIGHTS. Clear it and restart to download here.</p>
       {:else if status && !status.startsWith('Verified')}
-        <Button bind:ref={action} onclick={download}>{error ? 'Retry' : 'Download'}</Button>
+        <Button bind:ref={action} onclick={download}>{error ? 'Retry' : status.startsWith('Invalid') ? 'Repair' : 'Download'}</Button>
       {/if}
     {/if}
     {#if error}<p role="alert" class="text-error">{error}</p>{/if}

@@ -341,11 +341,11 @@ fn failed_general_switch_preserves_edited_lite_pixels_and_device() {
     use weedout_application::SegmenterId::{General, Lite};
     let mut worker = Processor::with_model_loader(|id| match id {
         Lite => Ok(Solid),
-        General => Err(ProcessingError::ModelUnavailable),
+        _ => Err(ProcessingError::ModelUnavailable),
     })
     .with_cuda_model_loader(|id| match id {
         Lite => Ok(Solid),
-        General => Err("CUDA unavailable"),
+        _ => Err("CUDA unavailable"),
     });
     let mut doc = Session::open(RgbImage::new(16, 16)).unwrap();
     let first = doc.start_processing(Mode::Auto).unwrap().with_model(Lite);

@@ -48,7 +48,7 @@ try {
             case 'model_status':
               window.checked = args.model;
               if (!checks++) throw 'Unavailable';
-              return ['https://example.invalid/' + 'x'.repeat(80), 12345, 'Missing', false, '0'.repeat(64)];
+              return ['https://example.invalid/' + 'x'.repeat(80), 12345, args.model === 'portrait' ? 'Invalid size or SHA-256' : 'Not installed', false, '0'.repeat(64)];
             case 'open_reference': window.reference = args.url; return;
             case 'download_model':
               window.acquired = args.model;
@@ -174,7 +174,12 @@ try {
         await modal.getByText(/ONNX.*rights/).waitFor();
         await model.selectOption('general');
         await page.waitForFunction(() => window.checked === 'general');
+        await model.selectOption('portrait');
+        await page.waitForFunction(() => window.checked === 'portrait');
+        await modal.getByText(/people and headshots/i).waitFor();
+        await button('Repair').waitFor();
         await model.selectOption('matte');
+        await modal.getByText('Next background removal · Portrait').waitFor();
         await modal.getByRole('link', { name: 'ViTMatte export' }).press('Enter');
         assert.equal(await page.evaluate(() => window.reference), 'https://github.com/danielgatis/rembg/pull/846');
         await modal.getByText(/noncommercial/).waitFor();
