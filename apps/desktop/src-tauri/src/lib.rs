@@ -3,6 +3,8 @@ use std::{io::Cursor, sync::Arc};
 use weedout_application::{Mode, ProcessingCompletion, ProcessingError, ProcessingJob, Session};
 use weedout_preview::preview_size;
 
+pub mod window_frame;
+
 #[derive(Default)]
 pub struct Workspace {
     active: Option<Session>,
