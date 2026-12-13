@@ -15,6 +15,7 @@
   const cutout = $derived(result ? loaded : undefined);
   let view = $state<View>();
   let split = $state(.5);
+  let mask = $state(false);
   let width = $state(0);
   let height = $state(0);
   let ratio = $state(window.devicePixelRatio);
@@ -47,7 +48,7 @@
     if (canvas.height !== h) canvas.height = h;
     ctx.setTransform(w / width, 0, 0, h / height, 0, 0);
     ctx.clearRect(0, 0, width, height);
-    const edge = cutout ? brush ? 0 : split * width : width;
+    const edge = cutout ? brush || mask ? 0 : split * width : width;
     function draw(image: HTMLImageElement | HTMLCanvasElement, left: number, right: number) {
       ctx.save();
       ctx.beginPath();
@@ -58,6 +59,17 @@
     }
     if (edge) draw(source, 0, edge);
     if (cutout) draw(stroke?.layer ?? cutout, edge, width);
+    if (cutout && mask) {
+      // Keep the preview's alpha, then composite white over black within the photo.
+      ctx.save();
+      ctx.globalCompositeOperation = 'source-in';
+      ctx.fillStyle = 'white';
+      ctx.fillRect(0, 0, width, height);
+      ctx.globalCompositeOperation = 'destination-over';
+      ctx.fillStyle = 'black';
+      ctx.fillRect(x, y, photo.width * scale, photo.height * scale);
+      ctx.restore();
+    }
   });
 
   const magnification = $derived(view ? view.scale / fitScale(view.photo, view.viewport) : 1);
@@ -233,13 +245,13 @@
         style:width={2 * radius * brush.scale + 'px'} style:height={2 * radius * brush.scaleY + 'px'}></div>
     {/if}
     <canvas class:revealed={!!cutout} onpointerleave={() => cursor = undefined} class="absolute inset-0 size-full" tabindex="0"
-      aria-label="Photo viewport. Arrows to pan, plus and minus to zoom, 0 to fit."
+      aria-label="{cutout && mask ? 'Mask' : 'Photo'} viewport. Arrows to pan, plus and minus to zoom, 0 to fit."
       onpointerdown={event => start(event, false)} style:cursor={brush ? locked && !drag ? 'wait' : 'none' : drag ? 'grabbing' : 'grab'}
       onkeydown={keyboard} onwheel={event => {
         event.preventDefault();
         if (!drag) zoom(2 ** (-event.deltaY / 400), { x: event.offsetX, y: event.offsetY });
       }} bind:this={canvas} bind:clientWidth={width} bind:clientHeight={height}></canvas>
-    {#if cutout && !brush}
+    {#if cutout && !brush && !mask}
       {#if split * width > 80}
         <span class="pointer-events-none absolute top-1 left-1 rounded bg-stage/80 px-2 py-1 text-xs">Original</span>
       {/if}
@@ -260,10 +272,20 @@
     <span class="w-14 text-center tabular-nums">{Math.round(magnification * 100)}%</span>
     <Button variant="ghost" aria-label="Zoom in" onclick={() => zoom(1.25)}>+</Button>
     <Button variant="ghost" onclick={reset}>Fit</Button>
+    {#if cutout}
+      <div role="group" aria-label="View" class="flex">
+        <Button variant={!mask ? 'default' : 'ghost'} aria-pressed={!mask}
+          disabled={locked || !!drag} onclick={() => mask = false}>Photo</Button>
+        <Button variant={mask ? 'default' : 'ghost'} aria-pressed={mask}
+          disabled={locked || !!drag} onclick={() => mask = true}>Mask</Button>
+      </div>
+    {/if}
     {#if editState}
       {#each ['compare', 'erase', 'restore'] as mode}
         <Button variant={tool === mode ? 'default' : 'ghost'} aria-pressed={tool === mode}
-          disabled={locked || !!drag} onclick={() => tool = mode as Tool}>{mode[0].toUpperCase() + mode.slice(1)}</Button>
+          class={mode === 'compare' ? 'w-24' : undefined} disabled={locked || !!drag} onclick={() => tool = mode as Tool}>
+          {mask && mode === 'compare' ? 'Pan' : mode[0].toUpperCase() + mode.slice(1)}
+        </Button>
       {/each}
       {#if brush}
         <label class="flex items-center gap-1">Radius

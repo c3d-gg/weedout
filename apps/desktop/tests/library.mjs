@@ -66,6 +66,7 @@ await launch(2, async (page, button) => {
   await page.getByLabel('Filter by tag').selectOption({ label: 'Sky' });
   assert.equal(await button('moon.png').count(), 0);
   await button('sun.png').click();
+  await button('Mask').click();
   await button('Erase').click();
   await rename(library, resolve(root, 'offline'));
   await page.locator('canvas').click();
@@ -78,10 +79,29 @@ await launch(2, async (page, button) => {
   await rename(resolve(root, 'offline'), library);
   await button('Retry save').click();
   await page.getByText('Saved to Library', {exact:true}).waitFor();
+  await maskCenter(page, 0);
+  await button('Undo').click();
+  await maskCenter(page, 255);
+  await button('Photo').click();
+  await button('Mask').click();
+  await button('Redo').click();
+  await maskCenter(page, 0);
+  await page.getByText('Saved to Library', {exact:true}).waitFor();
 });
+
+async function maskCenter(page, value) {
+  await page.waitForFunction(value => {
+    const el = document.querySelector('canvas');
+    const [r, g, b, a] = el.getContext('2d').getImageData(el.width / 2, el.height / 2, 1, 1).data;
+    return r === value && g === value && b === value && a === 255;
+  }, value);
+}
 
 await launch(3, async (page, button) => {
   await button('sun.png').click();
+  await button('Mask').click();
+  await maskCenter(page, 0);
+  await button('Photo').click();
   await button('Erase').click();
   await page.waitForFunction(() => {
     const el = document.querySelector('canvas');
