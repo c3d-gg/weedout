@@ -54,6 +54,7 @@ try {
   await page.getByLabel('Processing device').selectOption('cpu');
   await page.getByLabel('Preload model at startup').check();
   await page.addInitScript(() => {
+    localStorage.setItem('processing.model', 'matte');
     window.downloads = 0;
     window.__TAURI_INTERNALS__ = {
       transformCallback: callback => { window.progress = callback; return 1; },
@@ -61,7 +62,14 @@ try {
         if (command === 'library_entries') return [];
         if (command === 'plugin:event|listen') return 1;
         if (command === 'download_model') { window.downloads++; throw 'Unexpected model request'; }
-        if (command === 'preload_model' && args.cpu) return 'CPU only';
+        if (command === 'model_catalog') return [
+          { id: 'lite', label: 'BiRefNet General Lite', refinement: false, purpose: 'Removal' },
+          { id: 'matte', label: 'ViTMatte', refinement: true, purpose: 'Edges' },
+        ];
+        if (command === 'preload_model' && args.cpu) {
+          window.preloaded = args.model;
+          return 'CPU only';
+        }
         if (command === 'nvidia_status') { window.checked = true; return [window.repair ? 'Repair' : 'Install', 2000000000]; }
         if (command === 'install_nvidia') {
           window.downloads++;
@@ -81,6 +89,7 @@ try {
   });
   await page.reload();
   await page.getByText(/Preloaded.*CPU only/).waitFor();
+  assert.equal(await page.evaluate(() => window.preloaded), 'lite');
   assert.equal(await page.evaluate(() => !!window.checked), false);
   await settings.click();
   assert.equal(await page.getByLabel('Processing device').inputValue(), 'cpu');
@@ -112,6 +121,10 @@ try {
   await accept.waitFor();
   assert.equal(await page.evaluate(() => window.downloads), 1);
   await accept.click();
+  await page.getByText(/500 of 2000 MB/).waitFor();
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  await page.keyboard.press('Control+m');
   await page.getByText(/500 of 2000 MB/).waitFor();
   await page.getByRole('button', { name: 'Cancel download' }).click();
   await page.getByText('NVIDIA setup cancelled.').waitFor();

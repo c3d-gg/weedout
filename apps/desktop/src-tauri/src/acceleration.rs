@@ -15,7 +15,7 @@ pub fn cancel_nvidia() {
     CANCELLED.store(true, Ordering::Relaxed);
 }
 
-fn supported() -> bool {
+pub(super) fn supported() -> bool {
     #[cfg(all(windows, target_arch = "x86_64"))]
     if let Some(root) = std::env::var_os("SystemRoot") {
         use std::os::windows::process::CommandExt;

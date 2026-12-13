@@ -7,7 +7,7 @@
   import About from './About.svelte';
   import logo from './weedout.svg?no-inline';
 
-  let { model = $bindable(), home, disabled, goHome }: { model: string; home: boolean; disabled: boolean; goHome: () => void } = $props();
+  let { model = $bindable(), device, home, disabled, goHome }: { model: string; device: string; home: boolean; disabled: boolean; goHome: () => void } = $props();
   let caption = $state<ReturnType<typeof getCurrentWindow>>();
   let maximized = $state(false);
   let label = $derived(maximized ? 'Restore' : 'Maximize');
@@ -52,7 +52,7 @@
       {#snippet trigger()}<Icon name="info" /><span class="max-sm:sr-only">About<span class="sr-only"> Weedout</span></span>{/snippet}
       <About />
     </Dialog>
-    <Models bind:model />
+    <Models bind:model {device} />
   </div>
   {#if caption}
     <div class="caption">

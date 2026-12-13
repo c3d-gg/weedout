@@ -45,15 +45,26 @@ try {
             case 'preload_model':
               window.preload = args;
               return 'BiRefNet General · CPU only';
+            case 'model_catalog': return [
+              { id: 'lite', label: 'BiRefNet General Lite', purpose: 'Small', refinement: false },
+              { id: 'general', label: 'BiRefNet General', purpose: 'Full', refinement: false },
+              { id: 'extra', label: 'Extra model', purpose: 'Another segmenter', refinement: false },
+              { id: 'matte', label: 'ViTMatte', purpose: 'Needs a mask', refinement: true },
+            ];
+            case 'model_recommendation': return ['lite', 4, null, false];
             case 'model_status':
-              window.checked = args.model;
               if (!checks++) throw 'Unavailable';
-              return ['https://example.invalid/' + 'x'.repeat(80), 12345, 'Missing', false, '0'.repeat(64)];
+              return ['https://example.invalid/' + 'x'.repeat(80), 12345, args.model === 'extra' ? 'Invalid size or SHA-256' : args.model === 'matte' ? 'Verified · SHA-256' : 'Not installed', false, '0'.repeat(64)];
             case 'open_reference': window.reference = args.url; return;
             case 'download_model':
               window.acquired = args.model;
               if (!downloads++) throw 'Download interrupted.';
+              if (args.model === 'extra') {
+                progress({ index: 0, message: 6200 });
+                await new Promise((_, reject) => window.cancelModel = () => reject('Download cancelled.'));
+              }
               return;
+            case 'cancel_model': return window.cancelModel();
             case 'reopen_project': {
               if (!window.resumeOpen) await new Promise(done => window.resumeOpen = done);
               const blob = await new Promise(done => document.createElement('canvas').toBlob(done));
@@ -149,7 +160,8 @@ try {
       [...document.querySelectorAll('[role=dialog], dialog[open]')].every(el =>
         el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().bottom <= innerHeight)));
     for (const title of ['Processing settings', 'Library storage', 'Models']) {
-      await press(title);
+      if (title === 'Models') await page.keyboard.press('Control+m');
+      else await press(title);
       await modal.waitFor();
       await page.keyboard.press('Tab');
       assert.ok(await modal.evaluate(el => el.contains(document.activeElement)));
@@ -165,7 +177,7 @@ try {
         await focused(button('Retry NVIDIA setup'));
       }
       if (title === 'Models') {
-        await modal.getByRole('alert').waitFor();
+        await modal.getByText('Could not check the model.').waitFor();
         assert.equal(await modal.getByText('Checking local model…').count(), 0);
         await press('Retry');
         const model = page.getByLabel('Model', { exact: true });
@@ -173,7 +185,11 @@ try {
         assert.equal(await page.evaluate(() => window.reference), 'https://github.com/ZhengPeng7/BiRefNet/releases/tag/v1');
         await modal.getByText(/ONNX.*rights/).waitFor();
         await model.selectOption('general');
-        await page.waitForFunction(() => window.checked === 'general');
+        await modal.getByText(/Recommended · BiRefNet General Lite/).waitFor();
+        await model.selectOption('extra');
+        await modal.getByText('Another segmenter').waitFor();
+        await button('Repair').waitFor();
+        assert.equal(await page.evaluate(() => localStorage.getItem('processing.model')), 'lite');
         await model.selectOption('matte');
         await modal.getByRole('link', { name: 'ViTMatte export' }).press('Enter');
         assert.equal(await page.evaluate(() => window.reference), 'https://github.com/danielgatis/rembg/pull/846');
@@ -181,6 +197,7 @@ try {
         assert.equal(await page.evaluate(() => !!window.acquired), false);
         await fits();
         await model.selectOption('general');
+        await press('Use for new photos');
         await press('Download');
         await button('Retry').waitFor();
         assert.equal(await page.evaluate(() => window.acquired), 'general');
@@ -224,6 +241,24 @@ try {
     await focused(button('Retry'));
     await press('Retry');
     await button('Erase').waitFor();
+    await page.keyboard.press('Control+m');
+    await page.getByLabel('Model', { exact: true }).selectOption('extra');
+    await press('Repair');
+    await modal.getByText('Downloading · 50%').waitFor();
+    await page.keyboard.press('Escape');
+    await modal.waitFor({ state: 'hidden' });
+    await page.keyboard.press('Control+m');
+    await modal.getByText('Downloading · 50%').waitFor();
+    await press('Cancel');
+    await modal.getByText('Download cancelled.').waitFor();
+    assert.equal(await page.evaluate(() => localStorage.getItem('processing.model')), 'general');
+    await page.getByLabel('Model', { exact: true }).selectOption('lite');
+    await press('Use for new photos');
+    await page.keyboard.press('Escape');
+    await modal.waitFor({ state: 'hidden' });
+    await button('Erase').waitFor();
+    assert.equal(await page.evaluate(() => localStorage.getItem('processing.model')), 'lite');
+    await page.getByText('Next · General', { exact: true }).waitFor();
     await page.getByText('CPU fallback · CUDA unavailable').waitFor();
     await page.getByText('Edges', { exact: true }).press('Enter');
     const device = animated ? 'CUDA' : 'CPU fallback · CUDA unavailable';
@@ -307,6 +342,7 @@ try {
     await press('Retry preview');
     await button('Erase').waitFor();
     await page.evaluate(() => {
+      localStorage.setItem('processing.model', 'general');
       localStorage.setItem('processing.preload', 'true');
       localStorage.setItem('processing.device', 'cpu');
     });

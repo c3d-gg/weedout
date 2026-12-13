@@ -4,13 +4,13 @@
   import Button from './Button.svelte';
   import Icon from './Icon.svelte';
 
-  let { title, trigger, children }: { title: string; trigger: Snippet; children: Snippet } = $props();
+  let { title, trigger, children, shortcut }: { title: string; shortcut?: string; trigger: Snippet; children: Snippet } = $props();
 </script>
 
 <Dialog.Root>
   <Dialog.Trigger>
     {#snippet child({ props })}
-      <Button variant="ghost" {...props}>{@render trigger()}</Button>
+      <Button variant="ghost" aria-keyshortcuts={shortcut} title={shortcut ? title + " (" + shortcut.replace("Control", "Ctrl") + ")" : undefined} {...props}>{@render trigger()}</Button>
     {/snippet}
   </Dialog.Trigger>
   <Dialog.Portal>

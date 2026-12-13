@@ -13,12 +13,23 @@
   import Library, { type Entry } from './Library.svelte';
   import Comparison from './Comparison.svelte';
 
-  let model = $state(localStorage.getItem('processing.model') === 'general' ? 'general' : 'lite');
+  let model = $state(localStorage.getItem('processing.model') || 'lite');
   $effect(() => localStorage.setItem('processing.model', model));
   let device = $state(localStorage.getItem('processing.device') === 'cpu' ? 'cpu' : 'auto');
   let preloadStatus = $state('');
   $effect(() => localStorage.setItem('processing.device', device));
-  onMount(() => {
+  async function validateDefault() {
+    const stored = model;
+    if (stored === 'lite') return;
+    const catalog = await invoke<{ id: string; refinement: boolean }[]>('model_catalog').catch(() => undefined);
+    if (catalog && model === stored && !catalog.some(item => !item.refinement && item.id === stored)) {
+      model = 'lite';
+    }
+  }
+  const validated = validateDefault();
+
+  onMount(async () => {
+    await validated;
     if (localStorage.getItem('processing.preload') !== 'true') return;
     preloadStatus = 'Preloading model…';
     invoke<string>('preload_model', { model, cpu: device === 'cpu' })
@@ -27,7 +38,7 @@
   });
 
   let picker: HTMLInputElement;
-  let photo = $state<{ id: number; url: string; result?: string; displayed?: string; name: string; saved: boolean; editing: boolean; running: boolean }>();
+  let photo = $state<{ id: number; model: string; url: string; result?: string; displayed?: string; name: string; saved: boolean; editing: boolean; running: boolean }>();
   let home = $state(true);
   let dragging = $state(false);
   let adjusting = $state(false);
@@ -185,9 +196,13 @@
     if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey ||
         event.metaKey || notice.open || document.querySelector('[role="dialog"]')) return;
     const key = event.key.toUpperCase();
-    if (event.ctrlKey && (home ? key === 'O' : ['S', 'Z', 'Y'].includes(key))) {
+    if (event.ctrlKey && (key === 'M' || (home ? key === 'O' : ['S', 'Z', 'Y'].includes(key)))) {
       event.preventDefault();
-      if (!event.repeat) document.querySelector<HTMLButtonElement>(`button[aria-keyshortcuts="Control+${key}"]`)?.click();
+      if (!event.repeat) {
+        const trigger = document.querySelector<HTMLButtonElement>(`button[aria-keyshortcuts="Control+${key}"]`);
+        if (key === 'M') trigger?.focus();
+        trigger?.click();
+      }
     } else if (!home && event.key === 'Escape' && !event.ctrlKey && !event.repeat &&
                !(event.target instanceof HTMLSelectElement)) {
       document.getElementById('home')?.click();
@@ -276,6 +291,7 @@
       const discard = await permission();
       if (discard === undefined) return;
       const id = (photo?.id ?? 0) + 1;
+      await validated;
       const saved = 'id' in file || retain;
       const headers: Record<string, string> = { 'x-photo-id': String(id) };
       if (discard) headers['x-discard'] = 'yes';
@@ -288,7 +304,7 @@
       ++check;
       status = saved ? ['checking', 'Checking save…'] : ['empty', ''];
       if (photo?.result) URL.revokeObjectURL(photo.result);
-      photo = { id, url: replacePreview(photo?.url, png), name: file.name,
+      photo = { id, model, url: replacePreview(photo?.url, png), name: file.name,
         saved, editing: false, running: false };
       previewFailed = loadingPreview = false;
       void checkSave();
@@ -327,7 +343,7 @@
   {:else}<span class="shrink-0 text-muted">Private · in memory only</span>{/if}
 {/snippet}
 
-<Header bind:model {home} disabled={exporting || adjusting || !!photo?.editing} goHome={() => navigate(true)} />
+<Header bind:model {device} {home} disabled={exporting || adjusting || !!photo?.editing} goHome={() => navigate(true)} />
 {#if closeBlocked && !busy}
   <p role="alert" class="text-center">Weedout stayed open while opening a photo. Try closing again.</p>
 {/if}
@@ -390,7 +406,7 @@
               <Button disabled={loadingPreview} onclick={() => photo && loadResult(photo.id)}>Retry preview</Button>
             </div>
           {:else}
-            <Processing {model} bind:cpu={device} photoId={photo.id} bind:result={photo.result} bind:running={photo.running} disabled={photo.editing || exporting || adjusting} />
+            <Processing model={photo.model} bind:cpu={device} photoId={photo.id} bind:result={photo.result} bind:running={photo.running} disabled={photo.editing || exporting || adjusting} />
           {/if}
           {#if photo.result}
             <fieldset disabled={photo.running || photo.editing || adjusting || photo.displayed !== photo.result} class="min-w-0">
