@@ -83,8 +83,10 @@ Keep the folder together, including the marker and per-project label files.
 
 For the offline Windows journey, build the frontend and run
 `cargo test --locked -p weedout --features custom-protocol --test retention desktop_library_journey -- --ignored`.
-It launches WebView2 five times with synthetic projects, missing weights
-and isolated profiles, and checks saved pixels after a disconnect and retry.
+It launches WebView2 with synthetic projects, missing weights and isolated
+profiles. It checks a failed startup preload, retrying a saved Portrait cutout
+under a General preference, unknown model information, and saved pixels after
+a disconnect and retry.
 
 ## Photo inspection
 
@@ -183,7 +185,16 @@ preview URL and Rust session. The illustrated comparison is an example.
 **Next model** runs the selected segmenter immediately and remembers it for
 new photos and startup preload. The Models dialog changes the default for
 new photos independently. **Showing** identifies the current cutout and device.
-A reopened project without model information shows **Model unknown**.
+A reopened project starts **Next model** at the saved segmenter and shows
+the saved edge treatment. Reopening leaves the new-photo preference alone.
+Projects without model information show **Model unknown**. In that case the
+new-photo preference supplies only the next request. Editing and PNG export
+use the saved masks without loading weights. A new segmentation starts with
+Decontaminate. ViTMatte loads only when selected in Edges.
+
+If a preference no longer identifies a segmenter, Home names the replacement.
+If the selected weights are missing, open **Models** for setup or select
+another model. A failed preload does not prevent opening a saved project.
 
 Changing models, Run again and Retry ask before replacing corrections or an
 edge treatment. Cancel keeps the selection and history. Undo restores the old

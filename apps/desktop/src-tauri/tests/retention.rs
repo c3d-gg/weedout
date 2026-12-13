@@ -11,10 +11,14 @@ fn photo() -> Vec<u8> {
     bytes.into_inner()
 }
 
-struct Synthetic;
+struct Synthetic(u8);
 impl CpuModel for Synthetic {
     fn segment(&mut self, photo: &RgbImage) -> Result<image::GrayImage, ProcessingError> {
-        Ok(image::GrayImage::new(photo.width(), photo.height()))
+        Ok(image::GrayImage::from_pixel(
+            photo.width(),
+            photo.height(),
+            image::Luma([self.0]),
+        ))
     }
 }
 
@@ -24,7 +28,7 @@ fn private_work_never_enters_library_and_discard_cannot_interrupt_export() {
     let lib = Library::new(dir.path());
     let mut w = Workspace::default();
     w.open(1, &photo()).unwrap();
-    let mut worker = Processor::with_loader(|| Ok(Synthetic));
+    let mut worker = Processor::with_loader(|| Ok(Synthetic(0)));
     let done = w.start(1, Mode::Cpu).unwrap().run(&mut worker, |_| {});
     w.finish(done).unwrap();
     assert!(w.next_save().is_none());
@@ -67,7 +71,7 @@ fn failed_save_blocks_replacement_until_retry_or_explicit_discard() {
     w.retry();
     let done = w.next_save().unwrap().write();
     w.saved(done);
-    let mut worker = Processor::with_loader(|| Ok(Synthetic));
+    let mut worker = Processor::with_loader(|| Ok(Synthetic(0)));
     let done = w.start(1, Mode::Cpu).unwrap().run(&mut worker, |_| {});
     w.finish(done).unwrap();
     let done = w.next_save().unwrap().write();
@@ -124,7 +128,16 @@ fn desktop_library_journey() {
         };
         let source = image::RgbaImage::from_pixel(192, 96, image::Rgba([0, 0, 0, opacity]));
         let mut s = lib.import(name, source).unwrap();
-        assert!(s.apply_mask(image::GrayImage::from_pixel(192, 96, image::Luma([mask]))));
+        if name == "moon.png" {
+            let mut worker = Processor::with_loader(move || Ok(Synthetic(mask)));
+            let job = s
+                .start_processing(Mode::Cpu)
+                .unwrap()
+                .with_model(weedout_application::SegmenterId::Portrait);
+            s.complete_processing(job.run(&mut worker, |_| {})).unwrap();
+        } else {
+            assert!(s.apply_mask(image::GrayImage::from_pixel(192, 96, image::Luma([mask]))));
+        }
         let done = s.start_save().unwrap().write();
         s.complete_save(done);
         assert!(s.save_error().is_none());
@@ -176,7 +189,7 @@ fn discard_permission_does_not_cover_a_later_processing_result() {
         .unwrap()
         .import(2, &photo(), None)
         .unwrap();
-    let mut worker = Processor::with_loader(|| Ok(Synthetic));
+    let mut worker = Processor::with_loader(|| Ok(Synthetic(0)));
     let done = w.start(1, Mode::Cpu).unwrap().run(&mut worker, |_| {});
     w.finish(done).unwrap();
     assert!(w.install(pending).is_err());
@@ -206,7 +219,7 @@ fn reopen_rechecks_export_before_installing_the_prepared_project() {
     s.complete_save(done);
     let mut w = Workspace::default();
     w.open(1, &photo()).unwrap();
-    let mut worker = Processor::with_loader(|| Ok(Synthetic));
+    let mut worker = Processor::with_loader(|| Ok(Synthetic(0)));
     let done = w.start(1, Mode::Cpu).unwrap().run(&mut worker, |_| {});
     w.finish(done).unwrap();
     let project = w

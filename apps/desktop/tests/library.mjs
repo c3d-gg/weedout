@@ -46,6 +46,23 @@ async function launch(run, journey) {
 }
 
 await launch(1, async (page, button) => {
+  await page.evaluate(() => {
+    localStorage.setItem('processing.model', 'general');
+    localStorage.setItem('processing.preload', 'true');
+  });
+  await page.reload();
+  await page.getByText(/Preload failed.*Models/).waitFor();
+  await button('moon.png').click();
+  const showing = page.getByText('Showing · BiRefNet Portrait · CPU only', { exact: true });
+  await showing.waitFor();
+  assert.equal(await page.getByLabel('Next model').inputValue(), 'portrait');
+  await page.getByText(/Saved cutout · Decontaminate/).waitFor();
+  await button('Run again').click();
+  await page.getByRole('alert').filter({ hasText: /install or repair BiRefNet Portrait/ }).waitFor();
+  await showing.waitFor();
+  assert.ok(await button('Save PNG').isEnabled());
+  assert.equal(await page.evaluate(() => localStorage.getItem('processing.model')), 'general');
+  await button('← Home').click();
   await button('sun.png').waitFor();
   await button('Library (2)').click();
   await page.getByLabel('Search filenames').fill('SUN');
@@ -116,6 +133,7 @@ function centerAlpha(page, alpha) {
 
 await launch(3, async (page, button) => {
   await button('sun.png').click();
+  await page.getByText('Showing · Model unknown', { exact: true }).waitFor();
   await button('Mask').click();
   await maskCenter(page, 0);
   await button('Photo').click();

@@ -1,4 +1,4 @@
-use super::Session;
+use super::{Device, SegmenterId, Session};
 use image::{DynamicImage, GrayImage, RgbImage};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -50,6 +50,45 @@ struct Header {
     edits: Option<Edits>,
     has_matte: bool,
     source_alpha: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    origin: Option<Origin>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct Origin {
+    model: SegmenterId,
+    device: SavedDevice,
+}
+
+// Only completed inference belongs in a project. Never persist runtime diagnostics.
+#[derive(Serialize, Deserialize)]
+enum SavedDevice {
+    Cpu,
+    Cuda,
+    CpuFallback,
+}
+
+impl Origin {
+    fn capture(session: &Session) -> Option<Self> {
+        Some(Self {
+            model: session.last_model()?,
+            device: match session.last_device()? {
+                Device::Cpu => SavedDevice::Cpu,
+                Device::Cuda => SavedDevice::Cuda,
+                Device::CpuFallback(_) => SavedDevice::CpuFallback,
+                Device::TryingCuda => return None,
+            },
+        })
+    }
+
+    fn restore(self) -> (SegmenterId, Device) {
+        let device = match self.device {
+            SavedDevice::Cpu => Device::Cpu,
+            SavedDevice::Cuda => Device::Cuda,
+            SavedDevice::CpuFallback => Device::CpuFallback("Reason unavailable for saved cutout."),
+        };
+        (self.model, device)
+    }
 }
 
 pub(super) struct Storage {
@@ -312,6 +351,7 @@ impl Library {
             edits,
             has_matte,
             source_alpha,
+            origin,
         } = read_header(&mut file, id)?;
         let n = u64::from(width) * u64::from(height);
         let mut rgb = vec![0; n as usize * 3];
@@ -342,6 +382,7 @@ impl Library {
                     .with_source_alpha(session.alpha.clone())
                     .ok_or_else(invalid)?,
             );
+            session.origins.push(origin.map(Origin::restore));
         }
         session.revision = entry.revision;
         session.storage = Some(Storage {
@@ -454,6 +495,7 @@ impl Session {
     }
 
     pub fn start_save(&mut self) -> Option<Save> {
+        let origin = Origin::capture(self);
         let storage = self.storage.as_mut()?;
         if storage.failure.is_some()
             || storage.writing.upgrade().is_some()
@@ -480,6 +522,7 @@ impl Session {
                 edits,
                 has_matte: matte.is_some(),
                 source_alpha: self.alpha.is_some(),
+                origin,
             },
             matte,
             photo: self.photo.clone(),

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -174,6 +174,7 @@ try {
   if (switching) {
     await copyFile(process.env.WEEDOUT_WEIGHTS, resolve(root, 'birefnet-general-lite.onnx'));
     await launch(true);
+    assert.deepEqual(await readdir(resolve(root, 'library')), [], 'Private switching and refinement wrote to Library');
   } else await launch(false);
   if (general) await copyFile(process.env.WEEDOUT_GENERAL, resolve(root, 'birefnet-general.onnx'));
   if (portrait) await copyFile(process.env.WEEDOUT_PORTRAIT, resolve(root, 'birefnet-portrait.onnx'));

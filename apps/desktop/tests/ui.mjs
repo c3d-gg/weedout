@@ -91,6 +91,7 @@ try {
   });
   await page.reload();
   await page.getByText(/Preloaded.*CPU only/).waitFor();
+  await page.getByText(/Preferred model unavailable.*BiRefNet General Lite.*Models/).waitFor();
   assert.equal(await page.evaluate(() => window.preloaded), 'lite');
   assert.equal(await page.evaluate(() => !!window.checked), false);
   await settings.click();

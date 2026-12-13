@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { replacePreview } from './preview';
+  import { modes } from './Edges.svelte';
   import type { Entry } from './Models.svelte';
   import type { Cutout } from './stroke';
   import { Button } from '@weedout/ui';
@@ -9,7 +10,9 @@
   let { catalog, recovery = $bindable(), model = $bindable(), metadata, cpu = $bindable(), photoId, result = $bindable(), running = $bindable(false), disabled = false }:
     { catalog: Entry[]; recovery?: string; model: string; metadata?: Cutout; cpu: string; photoId: number; result?: string; running?: boolean; disabled?: boolean } = $props();
   // The manager sets a default for new photos. This editor owns its next request.
-  let next = $state(untrack(() => catalog.length ? model : 'lite'));
+  const initial = untrack(() => catalog.length ? model : 'lite');
+  let requested = $state<string>();
+  const next = $derived(requested ?? metadata?.segmenter ?? initial);
   const segmenters = $derived(catalog.filter(item => !item.refinement));
   const label = (id: string) => segmenters.find(item => item.id === id)?.label ?? id;
   let stages = $state<string[]>([]);
@@ -36,7 +39,7 @@
   async function process(value: string, confirmed: boolean) {
     if (disabled || committing) return;
     if (value !== next) model = value;
-    next = value;
+    requested = value;
     const id = ++request;
     const current = () => !disposed && id === request;
     recovery = undefined;
@@ -104,7 +107,7 @@
   <div role="status" class="text-center text-xs text-muted">
     {#if visible}
       <p>Showing · {visible.model ?? 'Model unknown'}{visible.device ? ' · ' + visible.device : ''}</p>
-      <p>{visible.width} × {visible.height} px{visible.run ? ' · ' + visible.run : ' · Saved cutout'}</p>
+      <p>{visible.width} × {visible.height} px · {visible.run ?? 'Saved cutout · ' + modes.find(([id]) => id === visible.edge)?.[1]}</p>
     {/if}
     {#if running || error || !visible}
       {#each stages as stage}<p>{stage}</p>{/each}

@@ -1,3 +1,12 @@
+<script module lang="ts">
+  export const modes = [
+    ['standard', 'Standard', 'Fastest. Keeps source colors and the original mask. No extra model.'],
+    ['clean', 'Decontaminate', 'Default. CPU cleanup removes color fringes without changing opacity. No extra model.'],
+    ['alpha', 'Alpha Matting', 'Slower CPU refinement for soft edges, followed by color cleanup. No extra model.'],
+    ['matte', 'ViTMatte', 'Runs the optional ViTMatte model on GPU or CPU, then cleans colors on CPU. Speed depends on your device.'],
+  ];
+</script>
+
 <script lang="ts">
   import { replacePreview } from './preview';
   import { Channel, invoke } from '@tauri-apps/api/core';
@@ -13,12 +22,6 @@
     { label: 'Sensitivity', min: -100, max: 100 },
     { label: 'Expansion', min: -20, max: 20 },
     { label: 'Feather', min: 0, max: 30 },
-  ];
-  const modes = [
-    ['standard', 'Standard', 'Fastest. Keeps source colors and the original mask. No extra model.'],
-    ['clean', 'Decontaminate', 'Default. CPU cleanup removes color fringes without changing opacity. No extra model.'],
-    ['alpha', 'Alpha Matting', 'Slower CPU refinement for soft edges, followed by color cleanup. No extra model.'],
-    ['matte', 'ViTMatte', 'Runs the optional ViTMatte model on GPU or CPU, then cleans colors on CPU. Speed depends on your device.'],
   ];
 
   let completed = $state<string>();

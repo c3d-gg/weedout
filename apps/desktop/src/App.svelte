@@ -21,13 +21,15 @@
   let preloadStatus = $state('');
   $effect(() => localStorage.setItem('processing.device', device));
   let catalog = $state<ModelEntry[]>([]);
+  let fallback = $state<ModelEntry>();
   async function loadCatalog() {
     const entries = await invoke<ModelEntry[]>('model_catalog');
     if (!entries.some(item => !item.refinement)) throw new Error('Missing segmenters');
     catalog = entries;
     if (!entries.some(item => !item.refinement && item.id === model)) {
-      model = entries.find(item => !item.refinement && item.id === 'lite')?.id
-        ?? entries.find(item => !item.refinement)!.id;
+      fallback = entries.find(item => !item.refinement && item.id === 'lite')
+        ?? entries.find(item => !item.refinement)!;
+      model = fallback.id;
     }
     return entries;
   }
@@ -43,7 +45,7 @@
     preloadStatus = 'Preloading model…';
     invoke<string>('preload_model', { model, cpu: device === 'cpu' })
       .then(label => preloadStatus = 'Preloaded · ' + label)
-      .catch(() => preloadStatus = 'Preload failed. Check the model and runtime, then retry processing.');
+      .catch(() => preloadStatus = 'Preload failed. Open Models to install or repair the selected model, then retry processing.');
   });
 
   let picker: HTMLInputElement;
@@ -390,6 +392,9 @@
         <Preferences bind:device />
         <Storage refresh={refreshLibrary} />
       </div>
+      {#if fallback?.id === model}
+        <p role="status" class="text-xs text-muted">Preferred model unavailable. New photos use {fallback.label}. Choose another in Models.</p>
+      {/if}
       {#if preloadStatus}<p role="status" class="text-xs text-muted">{preloadStatus}</p>{/if}
       {#if error}<p role="alert" class="text-sm text-error">{error}</p>{/if}
     </section>

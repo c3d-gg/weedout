@@ -31,8 +31,8 @@ Use `Library::new(directory)` with an existing Weedout directory. Pass the
 display filename and oriented image to `import` for an autosaved
 session. Use `entries` for project IDs, names and revisions and `reopen(id)`
 to load a saved session. The versioned project contains the RGB pixels,
-source transparency, automatic alpha, optional matte, adjustment settings
-and finished brush paths.
+source transparency, automatic alpha, optional matte, adjustment settings,
+finished brush paths and the segmentation model and device when known.
 It replays edits as a new undo baseline without invoking processing.
 
 After import and each commit, call `start_save`. Move the job out of the
@@ -56,7 +56,10 @@ Pass `SegmenterId::Lite`, `SegmenterId::General` or `SegmenterId::Portrait` to t
 `job.with_model(id)` after `Session::start_processing(mode)`. Lite is the default.
 A switch evicts both device sessions. File size or timestamp changes trigger
 fresh verification. A removed file can still serve its warm session.
-`last_model()` records the last successful run, independently of undo history.
+`last_model()` and `last_device()` follow the displayed segmentation through
+undo, redo and reopen. A save captures both with the committed mask. Projects
+without provenance and externally supplied masks return `None` for both.
+Saved CPU fallbacks retain the device category. Diagnostic text stays in memory.
 `job.run(&mut processor, report)` reports model preparation and segmentation.
 CPU only reports `Device::Cpu`. Automatic attempts `Device::Cuda` and retries
 on `Device::CpuFallback(reason)` if needed. Show the reason during
