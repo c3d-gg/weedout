@@ -12,6 +12,8 @@ apps/desktop/src-tauri/Cargo.toml
 apps/desktop/src-tauri/icons/icon.ico
 apps/desktop/src-tauri/icons/icon.png
 apps/desktop/src-tauri/src/acceleration.rs
+apps/desktop/src-tauri/src/clipboard_png.rs
+apps/desktop/src-tauri/src/destination.rs
 apps/desktop/src-tauri/src/edges.rs
 apps/desktop/src-tauri/src/edit.rs
 apps/desktop/src-tauri/src/export_command.rs
@@ -26,7 +28,9 @@ apps/desktop/src-tauri/src/placement.rs
 apps/desktop/src-tauri/src/window_frame.rs
 apps/desktop/src-tauri/tauri.conf.json
 apps/desktop/src-tauri/tauri.windows.conf.json
+apps/desktop/src-tauri/tests/clipboard_png.rs
 apps/desktop/src-tauri/tests/clipboard.rs
+apps/desktop/src-tauri/tests/destination.rs
 apps/desktop/src-tauri/tests/import.rs
 apps/desktop/src-tauri/tests/installed.rs
 apps/desktop/src-tauri/tests/process.rs

@@ -196,18 +196,21 @@ with a missing model, copies the weights into its isolated test profile,
 retries, switches photos mid-run and checks the new transparent preview.
 Without the flag it stops after checking missing-model feedback and retry.
 
-## Windows export
+## Windows and Linux export
 
 After processing, choose Transparent or Solid color and select **Save PNG**
 or **Copy image**. Both use the committed source-size cutout, independent of
-the viewport and comparison divider. Copy replaces the Windows clipboard.
+the viewport and comparison divider. Copy replaces the system clipboard.
+On Linux, Weedout offers `image/png` through GTK. Paste before closing the app.
 Clipboard copies are temporary. Copy leaves the private discard prompt in place. Only a successful PNG write covers
 the exported revision. Neither operation saves a project.
 
 Save uses a native picker. Existing PNGs require a separate confirmation
-with No selected by default. Cancel or retry without losing edits. During
+with No or Cancel selected by default. Cancel or retry without losing edits. During
 export, wait for the result before closing or returning Home.
 
+On Linux, run `cargo test --locked -p weedout --test destination --test clipboard_png`
+to check Zenity decisions and clipboard PNGs with simulated desktop services.
 Run native dialog automation in an interactive Windows session with
 `cargo test --locked -p weedout --test save -- --ignored`. It selects
 a temporary PNG and exercises cancellation and both overwrite decisions.
