@@ -22,8 +22,34 @@ try {
     assert.deepEqual(await sample(.4), red);
     assert.deepEqual(await sample(.6), blue);
     const slider = page.getByRole('slider');
+    const hex = page.getByLabel('Preview HEX');
     await slider.press('Home');
     assert.deepEqual(await sample(.4), blue);
+    if (scale === 1) {
+      // Place the divider in the empty margin, over a backdrop matching the focus accent.
+      await hex.fill('#d5fb82');
+      await slider.press('PageUp');
+      await slider.press('Shift+Tab');
+      assert.ok(await canvas.evaluate(el => el.matches(':focus-visible')));
+      const png = await page.getByRole('group', { name: 'Inspect photo' }).screenshot();
+      const markers = await page.evaluate(async data => {
+        const image = new Image();
+        image.src = 'data:image/png;base64,' + data;
+        await image.decode();
+        const ctx = document.createElement('canvas').getContext('2d');
+        ctx.drawImage(image, 0, 0);
+        const hasDarkEdge = (x, y, width) => {
+          const pixels = ctx.getImageData(x, y, width, 1).data;
+          return pixels.some((channel, i) => i % 4 === 1 && channel < 80);
+        };
+        return {
+          focus: hasDarkEdge(0, 40, 6),
+          divider: hasDarkEdge(29, 40, 7),
+          handle: hasDarkEdge(45, image.height / 2, 7),
+        };
+      }, png.toString('base64'));
+      assert.deepEqual(markers, { focus: true, divider: true, handle: true });
+    }
     await slider.press('End');
     assert.deepEqual(await sample(.6), red);
     const green = [0, 255, 0, 255];
@@ -45,6 +71,9 @@ try {
       await canvas.press('ArrowRight');
       assert.deepEqual(await marker(), red);
       await page.getByRole('button', { name: 'Black', exact: true }).press('Enter');
+      await hex.fill('ab12ef');
+      await hex.fill('bad');
+      assert.equal((await canvas.boundingBox()).height, box.height);
       assert.equal(await slider.inputValue(), '1');
       assert.deepEqual(await marker(), red);
       await page.getByRole('button', { name: 'Checkerboard' }).press('Space');
@@ -102,6 +131,8 @@ try {
     await page.mouse.move(cx, cy);
     const ring = await page.getByLabel('Brush footprint').boundingBox();
     await page.getByRole('button', { name: 'White', exact: true }).press('Enter');
+    await hex.fill('#ffffff');
+    await hex.fill('#ff');
     assert.deepEqual(await page.getByLabel('Brush footprint').boundingBox(), ring);
     assert.ok(Math.abs(ring.width - radius * 2) < .1 && Math.abs(ring.x + radius - cx) < 1);
     await page.mouse.down();

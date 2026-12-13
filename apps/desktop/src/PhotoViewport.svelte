@@ -249,7 +249,7 @@
       {#if (1 - split) * width > 80}
         <span class="pointer-events-none absolute top-1 right-1 rounded bg-stage/80 px-2 py-1 text-xs">Cutout</span>
       {/if}
-      <div class="absolute inset-y-0 w-px bg-ink" style:left={split * 100 + '%'}></div>
+      <div class="pointer-events-none absolute inset-y-0 w-px bg-ink outline outline-1 outline-black" style:left={split * 100 + '%'}></div>
       <div class="handle" style:left={'clamp(16px, ' + split * 100 + '%, 100% - 16px)'}>
         ‹ ›
         <input class="absolute inset-0 size-full cursor-ew-resize opacity-0"
@@ -292,7 +292,15 @@
     --checker: conic-gradient(var(--color-panel) 25%, var(--color-line) 0 50%, var(--color-panel) 0 75%, var(--color-line) 0);
   }
   .stage { background: var(--checker) 0 0 / 24px 24px; }
-  canvas:focus-visible { outline-offset: -3px; }
+  canvas:focus-visible { outline-offset: -4px; }
+  /* Keep the accent visible over matching pixels without resizing the canvas. */
+  .stage:has(canvas:focus-visible)::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border: 2px solid black;
+  }
   .handle {
     position: absolute;
     top: 50%;
@@ -304,7 +312,9 @@
     border-radius: 50%;
     color: var(--color-stage);
     background: var(--color-ink);
+    box-shadow: 0 0 0 1px black;
     font-weight: bold;
   }
   .handle:focus-within, .handle:hover { background: var(--color-accent); }
+  .handle:focus-within { box-shadow: 0 0 0 2px black, 0 0 0 4px white; }
 </style>

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { checkBackdrop } from './backdrop.mjs';
+import { checkBackdrop } from './fixtures/backdrop.mjs';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 
@@ -303,6 +303,11 @@ try {
   await save.click();
   await page.getByText('PNG saved.').waitFor();
   assert.deepEqual(await page.evaluate(() => window.lastExport), { photoId: 1, copy: false, background: null });
+  await page.getByLabel('Preview HEX').fill('#abcdef');
+  await save.click();
+  assert.deepEqual(await page.evaluate(() => window.lastExport), { photoId: 1, copy: false, background: null });
+  await page.getByRole('button', { name: 'Copy image' }).click();
+  assert.deepEqual(await page.evaluate(() => window.lastExport), { photoId: 1, copy: true, background: null });
   await page.getByLabel('Export background').selectOption('solid');
   await page.getByLabel('Background color').fill('#123456');
   await save.click();
