@@ -189,8 +189,16 @@ impl Document {
         true
     }
 
+    // Reset clears corrections. Only reprocessing invalidates the refined result.
+    fn refinements(&self) -> impl Iterator<Item = &Edit> {
+        self.history[..self.cursor]
+            .iter()
+            .rev()
+            .take_while(|edit| !matches!(edit, Edit::Reprocess(_)))
+    }
+
     fn edge(&self) -> Option<&Arc<Edge>> {
-        for edit in self.history[self.start()..self.cursor].iter().rev() {
+        for edit in self.refinements() {
             if let Edit::Refine(edge) = edit {
                 return edge.as_ref();
             }
@@ -240,8 +248,7 @@ impl Document {
         self.finish();
         // Switching modes repeatedly must not retain a full RGB copy per click.
         let edge = clean.then(|| {
-            self.history[self.start()..self.cursor]
-                .iter()
+            self.refinements()
                 .find_map(|edit| match edit {
                     Edit::Refine(Some(edge))
                         if edge.closed_form == closed_form && edge.matte == matte =>
@@ -454,12 +461,17 @@ impl Document {
         }
     }
 
+    pub fn can_reset(&self) -> bool {
+        self.pending.is_none()
+            && self.stroke.is_none()
+            && (self.settings() != (0, 0, 0)
+                || self.history[self.start()..self.cursor]
+                    .iter()
+                    .any(|e| matches!(e, Edit::Brush(_))))
+    }
+
     pub fn reset(&mut self) {
-        self.finish();
-        let has_strokes = self.history[self.start()..self.cursor]
-            .iter()
-            .any(|e| matches!(e, Edit::Brush(_)));
-        if self.settings() != (0, 0, 0) || has_strokes || self.edge().is_some() {
+        if self.can_reset() {
             self.commit(Edit::Reset);
             self.replay();
         }

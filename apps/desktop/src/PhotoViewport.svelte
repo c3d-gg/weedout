@@ -166,7 +166,7 @@
     }
   }
 
-  async function commit(action: Tool | 'undo' | 'redo') {
+  async function commit(action: Tool | 'undo' | 'redo' | 'reset') {
     editing = true;
     error = '';
     try {
@@ -303,6 +303,8 @@
         disabled={locked || !!drag || !editState.undo} onclick={() => commit('undo')}>Undo</Button>
       <Button variant="ghost" aria-keyshortcuts="Control+Y" title="Redo (Ctrl+Y)"
         disabled={locked || !!drag || !editState.redo} onclick={() => commit('redo')}>Redo</Button>
+      <Button variant="ghost" title="Clear brush corrections and reset sliders"
+        disabled={locked || !!drag || !editState.reset} onclick={() => commit('reset')}>Reset Mask</Button>
     {/if}
     {#if error}<p role="alert" class="text-error">{error}</p>{/if}
   </div>

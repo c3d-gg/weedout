@@ -15,7 +15,8 @@ await writeFile(other, 'untouched');
 async function launch(run, journey) {
   const profile = resolve(root, 'web-' + run);
   const app = spawn(exe, [], { env: {
-    ...process.env, WEEDOUT_MODEL_DIR: root, WEEDOUT_LIBRARY_DIR: library,
+    ...process.env, WEEDOUT_MODEL_DIR: resolve(root, 'models'), WEEDOUT_LIBRARY_DIR: library,
+    WEEDOUT_WINDOW_DIR: resolve(root, 'window'),
     WEEDOUT_CUDA_DIR: resolve(root, 'cuda'), WEEDOUT_WEIGHTS: resolve(root, 'missing.onnx'),
     WEBVIEW2_USER_DATA_FOLDER: profile,
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=0 --disable-background-networking --host-resolver-rules="MAP * ~NOTFOUND"',
@@ -90,8 +91,10 @@ await launch(2, async (page, button) => {
 });
 
 async function waitForSave(page) {
+  // The label may still describe the previous revision until save-changed arrives.
   await page.waitForFunction(async () => {
-    const [state] = await window.__TAURI_INTERNALS__.invoke('save_status');
+    const [state, message] = await window.__TAURI_INTERNALS__.invoke('save_status');
+    if (state === 'failed') throw new Error(message);
     return state === 'safe';
   });
 }
@@ -104,16 +107,50 @@ async function maskCenter(page, value) {
   }, value);
 }
 
+function centerAlpha(page, alpha) {
+  return page.waitForFunction(expected => {
+    const el = document.querySelector('canvas');
+    return el.getContext('2d').getImageData(el.width/2, el.height/2, 1, 1).data[3] === expected;
+  }, alpha);
+}
+
 await launch(3, async (page, button) => {
   await button('sun.png').click();
   await button('Mask').click();
   await maskCenter(page, 0);
   await button('Photo').click();
   await button('Erase').click();
-  await page.waitForFunction(() => {
-    const el = document.querySelector('canvas');
-    return el.getContext('2d').getImageData(el.width/2, el.height/2, 1, 1).data[3] === 0;
-  });
+  await centerAlpha(page, 0);
+  await page.getByLabel('Export background').selectOption('solid');
+  await page.locator('canvas').press('=');
+  await button('Reset Mask').press('Enter');
+  await centerAlpha(page, 255);
+  await page.getByText('125%', { exact: true }).waitFor();
+  assert.equal(await page.getByLabel('Export background').inputValue(), 'solid');
+  await button('Undo').click();
+  await centerAlpha(page, 0);
+  await button('Redo').click();
+  await centerAlpha(page, 255);
+  await waitForSave(page);
+  await page.getByText('Saved to Library', { exact: true }).waitFor();
+});
+
+await launch('reset', async (page, button) => {
+  await button('sun.png').click();
+  await button('Erase').click();
+  assert.ok(await button('Reset Mask').isDisabled());
+  assert.ok(await button('Undo').isDisabled());
+  await centerAlpha(page, 255);
+  await button('Mask').click();
+  await page.locator('canvas').click();
+  await maskCenter(page, 0);
+  await waitForSave(page);
+});
+
+await launch('restore', async (page, button) => {
+  await button('sun.png').click();
+  await button('Erase').click();
+  await centerAlpha(page, 0);
   await button('Mask').click();
   await button('Restore').click();
   await page.locator('canvas').click();
