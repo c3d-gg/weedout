@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { copyFile, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright-core';
 
 const online = process.argv.includes('--download');
+const general = process.argv.includes('--offline-general');
+assert.ok(!(general && online));
 const root = await mkdtemp(resolve(tmpdir(), 'weedout-model-'));
 async function launch(offline) {
   const profile = resolve(root, offline ? 'offline' : 'fresh');
@@ -32,6 +34,10 @@ async function launch(offline) {
     await button('Models').click();
     await page.getByText(/github.com\/danielgatis\/rembg/).waitFor();
     await page.getByText(/224,005,088 bytes/).waitFor();
+    if (offline && general) {
+      await page.getByText('Not installed').waitFor();
+      await page.getByLabel('Model', { exact: true }).selectOption('general');
+    }
     if (!offline) {
       await page.getByText('Not installed').waitFor();
       if (!online) {
@@ -64,7 +70,8 @@ async function launch(offline) {
     await (await chooser).setFiles({ name: 'shape.png', mimeType: 'image/png', buffer: Buffer.from(bytes) });
     await page.getByLabel('Processing device').selectOption('cpu');
     await button('Remove background').click();
-    await page.getByText('Cutout ready').waitFor({ timeout: 120000 });
+    await page.getByText('Cutout ready').waitFor({ timeout: 180000 });
+    if (general) await page.getByText('Removing background · BiRefNet General · CPU only').waitFor();
   } catch (error) {
     console.error(await browser?.contexts()[0]?.pages()[0]?.locator('body').innerText());
     throw error;
@@ -75,7 +82,8 @@ async function launch(offline) {
 }
 try {
   await launch(false);
-  if (online) await launch(true);
+  if (general) await copyFile(process.env.WEEDOUT_GENERAL, resolve(root, 'birefnet-general.onnx'));
+  if (online || general) await launch(true);
 } finally {
   await rm(root, { recursive: true, force: true, maxRetries: 10 });
 }

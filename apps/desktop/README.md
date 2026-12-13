@@ -175,7 +175,9 @@ after changing environment variables. Weedout never searches other installs.
 
 After building the embedded app, run
 `pnpm --filter @weedout/desktop exec node tests/models.mjs` for a fresh
-offline status check. Append `--download` to exercise cancellation, retry,
+offline status check. With `WEEDOUT_GENERAL` pointing at the pinned ONNX
+and `ORT_DYLIB_PATH` set, append `--offline-general` to run CPU inference
+with an isolated copy of General as the only model. Append `--download` to exercise cancellation, retry,
 verification and CPU inference after restart with WebView DNS blocked and
 an unreachable HTTPS proxy. The test removes its temporary model directory.
 
