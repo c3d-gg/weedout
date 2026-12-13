@@ -4,6 +4,34 @@ Run `cargo test --locked -p weedout-processing` from the workspace root.
 After the crates are cached, add `--offline`. The default checks need no
 runtime library, model, GPU or private image.
 
+## General and Lite on Windows x64
+
+Use the two files from the [catalog](../setup/src/lib.rs). Set
+`WEEDOUT_WEIGHTS` to Lite, `WEEDOUT_GENERAL` to General and `WEEDOUT_INPUT` to
+a synthetic RGB PNG. For CPU, set `ORT_DYLIB_PATH` as below and supply independent
+full-resolution Standard PNGs in `WEEDOUT_EXPECTED` (Lite) and
+`WEEDOUT_GENERAL_EXPECTED` (General). For CUDA, set `WEEDOUT_CUDA_DIR` to the
+verified acceleration directory. Run these tests in separate processes.
+
+```powershell
+cargo test --locked --offline -p weedout-application --test segmenters standard_switches -- --ignored
+cargo test --locked --offline -p weedout-application --test segmenters automatic_runs -- --ignored
+```
+
+### Windows verification for #26
+
+On a Ryzen 7 5700X with ONNX Runtime 1.26, CPU only and Automatic with
+an empty acceleration directory matched every Standard RGBA byte from
+the previous Rust engine (6f0e3fa) through Lite → General → Lite. The
+fallback reported missing NVIDIA acceleration. A corrupt replacement of
+the temporary Lite file failed verification. On a GeForce RTX 5070 Ti,
+Automatic ran General → Lite with CUDA graph assignments and full-size
+masks. The exact pixel comparison covered CPU only.
+
+The synthetic RGB image was 1281 × 769. At integer coordinates inside
+a circle of radius 280 centered at (640, 384), excluding the boundary,
+use (215, 55, floor(x / 9)). Elsewhere use (floor(x / 8), 180, floor(y / 4)).
+
 ## Real-model check
 
 Obtain these separately and keep both outside the checkout.

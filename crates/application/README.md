@@ -50,12 +50,13 @@ Keep these operations off the window thread.
 
 ## Background removal
 
-Keep one `Processor::accelerated(weights_path, cuda_dir)` on a worker thread.
-It verifies weights on preload or first use and caches sessions by device across
-photos. Create a new processor when changing the model. A failed load or
-inference leaves the worker ready to load again on retry.
-
-Call `Session::start_processing(mode)` and send the job to that worker.
+Keep one `Processor::catalog(lite_path, general_path, cuda_dir)` on a worker.
+Use `preload_model(id, mode)` or let the first request load the weights.
+Pass `SegmenterId::Lite` or `SegmenterId::General` to the processing job with
+`job.with_model(id)` after `Session::start_processing(mode)`. Lite is the default.
+A switch evicts both device sessions. File size or timestamp changes trigger
+fresh verification. A removed file can still serve its warm session.
+`last_model()` records the last successful run, independently of undo history.
 `job.run(&mut processor, report)` reports model preparation and segmentation.
 CPU only reports `Device::Cpu`. Automatic attempts `Device::Cuda` and retries
 on `Device::CpuFallback(reason)` if needed. Show the reason during

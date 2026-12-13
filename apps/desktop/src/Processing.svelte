@@ -3,8 +3,8 @@
   import { Button } from '@weedout/ui';
   import { Channel, invoke } from '@tauri-apps/api/core';
 
-  let { cpu = $bindable(), photoId, result = $bindable(), running = $bindable(false), disabled = false }:
-    { cpu: string; photoId: number; result?: string; running?: boolean; disabled?: boolean } = $props();
+  let { model, cpu = $bindable(), photoId, result = $bindable(), running = $bindable(false), disabled = false }:
+    { model: string; cpu: string; photoId: number; result?: string; running?: boolean; disabled?: boolean } = $props();
   let stages = $state<string[]>([]);
   let error = $state('');
 
@@ -16,7 +16,7 @@
     const progress = new Channel<string>();
     progress.onmessage = stage => stages.push(stage);
     try {
-      const png = await invoke<ArrayBuffer>('process_photo', { photoId, cpu: cpu === 'cpu', progress });
+      const png = await invoke<ArrayBuffer>('process_photo', { photoId, model, cpu: cpu === 'cpu', progress });
       if (disposed) return;
       if (png.byteLength === 0) {
         stages = [];
@@ -40,6 +40,7 @@
       <option value="auto">Automatic</option>
       <option value="cpu">CPU only</option>
     </select>
+    <span class="text-xs text-muted">Next · {model === 'general' ? 'General' : 'Lite'}</span>
     <Button aria-disabled={running || disabled} aria-busy={running} onclick={process}>
       {running ? 'Processing…' : error ? 'Retry' : result ? 'Run again' : 'Remove background'}
     </Button>

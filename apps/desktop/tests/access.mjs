@@ -43,11 +43,12 @@ try {
               return;
             case 'nvidia_status': return ['Install', 2000000000];
             case 'model_status':
+              window.checked = args.model;
               if (!checks++) throw 'Unavailable';
-              return ['https://example.invalid/' + 'x'.repeat(80), 12345, 'Missing', false];
+              return ['https://example.invalid/' + 'x'.repeat(80), 12345, 'Missing', false, '0'.repeat(64)];
             case 'open_reference': window.reference = args.url; return;
             case 'download_model':
-              window.acquired = true;
+              window.acquired = args.model;
               if (!downloads++) throw 'Download interrupted.';
               return;
             case 'reopen_project': {
@@ -64,6 +65,7 @@ try {
               if (window.failPreview) throw 'Preview unavailable.';
               return window.recovered ? window.png : new ArrayBuffer(0);
             case 'process_photo':
+              window.segmenter = args.model;
               progress({ index: 0, message: 'CPU fallback · CUDA unavailable' });
               if (!runs++) await new Promise((_, reject) => window.fail = () => reject('Retry the cutout.'));
               return window.png;
@@ -167,14 +169,18 @@ try {
         await modal.getByRole('link', { name: 'BiRefNet v1' }).press('Enter');
         assert.equal(await page.evaluate(() => window.reference), 'https://github.com/ZhengPeng7/BiRefNet/releases/tag/v1');
         await modal.getByText(/ONNX.*rights/).waitFor();
+        await model.selectOption('general');
+        await page.waitForFunction(() => window.checked === 'general');
         await model.selectOption('matte');
         await modal.getByRole('link', { name: 'ViTMatte export' }).press('Enter');
         assert.equal(await page.evaluate(() => window.reference), 'https://github.com/danielgatis/rembg/pull/846');
         await modal.getByText(/noncommercial/).waitFor();
         assert.equal(await page.evaluate(() => !!window.acquired), false);
         await fits();
+        await model.selectOption('general');
         await press('Download');
         await button('Retry').waitFor();
+        assert.equal(await page.evaluate(() => window.acquired), 'general');
         await focused(button('Retry'));
         await press('Retry');
         await page.getByText(/Verified · SHA/).waitFor();
@@ -209,6 +215,7 @@ try {
     await press('Remove background');
     await page.getByText('CPU fallback · CUDA unavailable').waitFor();
     await fits();
+    assert.equal(await page.evaluate(() => window.segmenter), 'general');
     await page.evaluate(() => window.fail());
     await button('Retry').waitFor();
     await focused(button('Retry'));

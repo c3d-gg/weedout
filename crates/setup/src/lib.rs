@@ -91,6 +91,42 @@ impl Download<'_> {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SegmenterId {
+    Lite,
+    General,
+}
+
+impl SegmenterId {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Lite => "BiRefNet General Lite",
+            Self::General => "BiRefNet General",
+        }
+    }
+
+    pub fn filename(self) -> &'static str {
+        match self {
+            Self::Lite => "birefnet-general-lite.onnx",
+            Self::General => "birefnet-general.onnx",
+        }
+    }
+
+    pub fn release(self) -> (Model, &'static str) {
+        match self {
+            Self::Lite => (LITE, SOURCE),
+            Self::General => (
+                Model {
+                    size: 972_666_916,
+                    sha256: "58f621f00f5d756097615970a88a791584600dcf7c45b18a0a6267535a1ebd3c",
+                },
+                "https://github.com/danielgatis/rembg/releases/download/v0.0.0/BiRefNet-general-epoch_244.onnx",
+            ),
+        }
+    }
+}
+
 pub const LITE: Model = Model {
     size: 224_005_088,
     sha256: "5600024376f572a557870a5eb0afb1e5961636bef4e1e22132025467d0f03333",
@@ -103,16 +139,39 @@ pub const MATTE: Model = Model {
 };
 pub const MATTE_SOURCE: &str = "https://github.com/danielgatis/rembg/releases/download/v0.0.0/vitmatte-small-distinctions-646.onnx";
 
+#[derive(Clone, Copy, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Asset {
+    Matte,
+    #[serde(untagged)]
+    Segmenter(SegmenterId),
+}
+
+impl Asset {
+    pub fn release(self) -> (Model, &'static str) {
+        match self {
+            Self::Matte => (MATTE, MATTE_SOURCE),
+            Self::Segmenter(id) => id.release(),
+        }
+    }
+}
+
 pub async fn acquire(
     path: &Path,
     cancelled: tokio::sync::mpsc::Receiver<()>,
     progress: impl FnMut(u64),
 ) -> Result<(), &'static str> {
-    download(false, path, cancelled, progress).await
+    download(
+        Asset::Segmenter(SegmenterId::Lite),
+        path,
+        cancelled,
+        progress,
+    )
+    .await
 }
 
 pub async fn download(
-    matte: bool,
+    asset: Asset,
     path: &Path,
     mut cancelled: tokio::sync::mpsc::Receiver<()>,
     mut progress: impl FnMut(u64),
@@ -120,11 +179,7 @@ pub async fn download(
     const NETWORK: &str = "Download interrupted. Check your connection and retry.";
     const STORAGE: &str = "Cannot save the model. Check free space and folder permissions.";
     const INVALID: &str = "Size or SHA-256 verification failed. Retry the download.";
-    let (model, source) = if matte {
-        (MATTE, MATTE_SOURCE)
-    } else {
-        (LITE, SOURCE)
-    };
+    let (model, source) = asset.release();
     let transfer = async {
         let mut download = model.begin(path).map_err(|_| STORAGE)?;
         let client = reqwest::Client::builder()

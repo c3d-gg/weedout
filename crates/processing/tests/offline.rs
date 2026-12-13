@@ -55,3 +55,17 @@ fn alpha_matting_rejects_over_a_million_unknowns_before_matrix_allocation() {
         "{error}"
     );
 }
+
+#[test]
+fn general_rejects_invalid_weights_before_loading_runtime() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("model.onnx");
+    std::fs::write(&path, b"damaged").unwrap();
+    let error = CpuSegmenter::load_model(weedout_processing::SegmenterId::General, &path)
+        .err()
+        .unwrap();
+    assert_eq!(
+        error.to_string(),
+        "Invalid weights. Reinstall BiRefNet General."
+    );
+}

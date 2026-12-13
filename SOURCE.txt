@@ -92,6 +92,7 @@ crates/application/tests/hardware.rs
 crates/application/tests/library.rs
 crates/application/tests/processing.rs
 crates/application/tests/refine.rs
+crates/application/tests/segmenters.rs
 crates/application/tests/session.rs
 crates/editing/Cargo.toml
 crates/editing/README.md

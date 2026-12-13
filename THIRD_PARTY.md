@@ -32,9 +32,14 @@ and dpi. This source index does not clear any binary for distribution.
 
 [Download](apps/desktop/src/Models.svelte) requests one model directly from
 rembg. The [catalog](crates/setup/src/lib.rs) checks length and SHA-256.
-Keep both weights out of source, installers and mirrors. These checks
+Keep model weights out of source, installers and mirrors. These checks
 identify files. They do not grant rights to use or redistribute weights.
 
+- **BiRefNet General**. The [rembg release](https://github.com/danielgatis/rembg/releases/tag/v0.0.0)
+  supplies `BiRefNet-general-epoch_244.onnx` (972,666,916 bytes).
+  The local reference copy matches the catalog SHA-256. Verify upstream
+  provenance, training data terms and license coverage for this specific
+  export before release.
 - **BiRefNet General Lite**. [rembg asset 188373238](https://api.github.com/repos/danielgatis/rembg/releases/assets/188373238)
   is `BiRefNet-general-bb_swin_v1_tiny-epoch_232.onnx` (224,005,088 bytes).
   GitHub reports no digest. A previous independent rembg download matched

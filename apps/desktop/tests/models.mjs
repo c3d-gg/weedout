@@ -1,20 +1,22 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { copyFile, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright-core';
 
 const online = process.argv.includes('--download');
+const general = process.argv.includes('--offline-general');
+assert.ok(!(general && online));
 const root = await mkdtemp(resolve(tmpdir(), 'weedout-model-'));
 async function launch(offline) {
   const profile = resolve(root, offline ? 'offline' : 'fresh');
-  const env = { ...process.env, WEEDOUT_LIBRARY_DIR: resolve(root, 'library'), WEEDOUT_MODEL_DIR: root, WEEDOUT_CUDA_DIR: resolve(root, 'cuda'), WEBVIEW2_USER_DATA_FOLDER: profile,
+  const env = { ...process.env, WEEDOUT_WINDOW_DIR: resolve(root, 'window'), WEEDOUT_LIBRARY_DIR: resolve(root, 'library'), WEEDOUT_MODEL_DIR: root, WEEDOUT_CUDA_DIR: resolve(root, 'cuda'), WEBVIEW2_USER_DATA_FOLDER: profile,
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=0 --disable-background-networking --host-resolver-rules="MAP * ~NOTFOUND"' };
   delete env.WEEDOUT_WEIGHTS;
   if (offline) env.HTTPS_PROXY = env.https_proxy = 'http://127.0.0.1:1';
-  const app = spawn(resolve('../../target/debug/weedout.exe'), [], { env });
+  const app = spawn(resolve(process.env.CARGO_TARGET_DIR || '../../target', 'debug/weedout.exe'), [], { env });
   let browser;
   try {
     const deadline = Date.now() + 15000;
@@ -32,9 +34,19 @@ async function launch(offline) {
     await button('Models').click();
     await page.getByText(/github.com\/danielgatis\/rembg/).waitFor();
     await page.getByText(/224,005,088 bytes/).waitFor();
+    if (offline && general) {
+      await page.getByText('Not installed').waitFor();
+      await page.getByLabel('Model', { exact: true }).selectOption('general');
+    }
     if (!offline) {
       await page.getByText('Not installed').waitFor();
-      if (!online) return;
+      if (!online) {
+        await page.getByLabel('Model', { exact: true }).selectOption('general');
+        await page.getByText(/972,666,916 bytes/).waitFor();
+        await page.getByText(/58f621f00f5d756097615970a88a791584600dcf7c45b18a0a6267535a1ebd3c/).waitFor();
+        await page.getByText('Not installed').waitFor();
+        return;
+      }
       await button('Download').click();
       await button('Cancel').click();
       await page.getByText('Download cancelled.').waitFor();
@@ -58,7 +70,8 @@ async function launch(offline) {
     await (await chooser).setFiles({ name: 'shape.png', mimeType: 'image/png', buffer: Buffer.from(bytes) });
     await page.getByLabel('Processing device').selectOption('cpu');
     await button('Remove background').click();
-    await page.getByText('Cutout ready').waitFor({ timeout: 120000 });
+    await page.getByText('Cutout ready').waitFor({ timeout: 180000 });
+    if (general) await page.getByText('Removing background · BiRefNet General · CPU only').waitFor();
   } catch (error) {
     console.error(await browser?.contexts()[0]?.pages()[0]?.locator('body').innerText());
     throw error;
@@ -69,7 +82,8 @@ async function launch(offline) {
 }
 try {
   await launch(false);
-  if (online) await launch(true);
+  if (general) await copyFile(process.env.WEEDOUT_GENERAL, resolve(root, 'birefnet-general.onnx'));
+  if (online || general) await launch(true);
 } finally {
   await rm(root, { recursive: true, force: true, maxRetries: 10 });
 }
