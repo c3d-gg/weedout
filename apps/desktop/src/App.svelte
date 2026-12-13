@@ -22,6 +22,10 @@
   $effect(() => localStorage.setItem('processing.device', device));
   let catalog = $state<ModelEntry[]>([]);
   let fallback = $state<ModelEntry>();
+  function chooseModel(id: string) {
+    model = id;
+    fallback = undefined;
+  }
   async function loadCatalog() {
     const entries = await invoke<ModelEntry[]>('model_catalog');
     if (!entries.some(item => !item.refinement)) throw new Error('Missing segmenters');
@@ -354,7 +358,7 @@
   {:else}<span class="shrink-0 text-muted">Private · in memory only</span>{/if}
 {/snippet}
 
-<Header recovery={home ? undefined : photo?.recovery} {loadCatalog} bind:model {device} {home} disabled={exporting || adjusting || !!photo?.editing} goHome={() => navigate(true)} />
+<Header recovery={home ? undefined : photo?.recovery} {loadCatalog} bind:model={() => model, chooseModel} {device} {home} disabled={exporting || adjusting || !!photo?.editing} goHome={() => navigate(true)} />
 {#if closeBlocked && !busy}
   <p role="alert" class="text-center">Weedout stayed open while opening a photo. Try closing again.</p>
 {/if}
@@ -392,7 +396,7 @@
         <Preferences bind:device />
         <Storage refresh={refreshLibrary} />
       </div>
-      {#if fallback?.id === model}
+      {#if fallback}
         <p role="status" class="text-xs text-muted">Preferred model unavailable. New photos use {fallback.label}. Choose another in Models.</p>
       {/if}
       {#if preloadStatus}<p role="status" class="text-xs text-muted">{preloadStatus}</p>{/if}
@@ -420,7 +424,7 @@
               <Button disabled={loadingPreview} onclick={() => photo && loadResult(photo.id)}>Retry preview</Button>
             </div>
           {:else}
-            <Processing {catalog} bind:recovery={photo.recovery} bind:model metadata={photo.metadata} bind:cpu={device} photoId={photo.id} bind:result={photo.result} bind:running={photo.running} disabled={photo.editing || exporting || adjusting} />
+            <Processing {catalog} bind:recovery={photo.recovery} bind:model={() => model, chooseModel} metadata={photo.metadata} bind:cpu={device} photoId={photo.id} bind:result={photo.result} bind:running={photo.running} disabled={photo.editing || exporting || adjusting} />
           {/if}
           {#if photo.result}
             <fieldset disabled={photo.running || photo.editing || adjusting || photo.displayed !== photo.result} class="min-w-0">

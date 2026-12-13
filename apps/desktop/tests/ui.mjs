@@ -91,9 +91,22 @@ try {
   });
   await page.reload();
   await page.getByText(/Preloaded.*CPU only/).waitFor();
-  await page.getByText(/Preferred model unavailable.*BiRefNet General Lite.*Models/).waitFor();
+  const fallback = page.getByText(/Preferred model unavailable.*BiRefNet General Lite.*Models/);
+  await fallback.waitFor();
   assert.equal(await page.evaluate(() => window.preloaded), 'lite');
   assert.equal(await page.evaluate(() => !!window.checked), false);
+  await page.getByRole('button', { name: 'Models' }).click();
+  for (const [id, label] of [['general', 'BiRefNet General'], ['lite', 'BiRefNet General Lite']]) {
+    await page.getByLabel('Model', { exact: true }).selectOption(id);
+    await page.getByRole('button', { name: 'Use for new photos' }).click();
+    await page.getByText('New photos · ' + label, { exact: true }).waitFor();
+  }
+  await page.keyboard.press('Escape');
+  await open.waitFor();
+  assert.equal(await fallback.count(), 0);
+  // Recreate the obsolete preference for the independent editor path.
+  await page.reload();
+  await fallback.waitFor();
   await settings.click();
   assert.equal(await page.getByLabel('Processing device').inputValue(), 'cpu');
   assert.ok(await page.getByLabel('Preload model at startup').isChecked());
@@ -236,6 +249,7 @@ try {
   await page.keyboard.press('Escape');
   const resume = page.getByRole('button', { name: /Resume edit/ });
   await resume.waitFor();
+  await fallback.waitFor();
   await resume.evaluate(el => {
     const clipboardData = new DataTransfer();
     clipboardData.items.add(new File([], 'empty.png', { type: 'image/png' }));
@@ -295,7 +309,7 @@ try {
   assert.ok(await save.isDisabled());
   await next.selectOption('general');
   await page.waitForFunction(() => window.commands.filter(c => c === 'accept_processing').length === 3);
-  await page.evaluate(() => window.late());
+  await page.evaluate(() => { window.racing = false; window.late(); });
   await save.click({ trial: true });
   assert.equal(await page.evaluate(() => window.commands.filter(c => c === 'accept_processing').length), 3);
   await page.evaluate(() => window.delay = true);
@@ -499,6 +513,12 @@ try {
   await rerun.click();
   await guard.getByRole('button', { name: 'Reprocess' }).click();
   await page.getByRole('button', { name: 'Compare', exact: true }).click();
+
+  await next.selectOption('lite');
+  await page.getByText('Showing · BiRefNet General Lite · CPU only', { exact: true }).waitFor();
+  await page.keyboard.press('Escape');
+  await resume.waitFor();
+  assert.equal(await fallback.count(), 0);
 
   for (const scale of [1, 1.25, 1.5, 2]) {
     const small = await browser.newPage({
