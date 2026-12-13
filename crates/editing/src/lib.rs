@@ -194,16 +194,22 @@ impl Document {
             return None;
         }
         let foreground = self.foreground(foreground);
-        let mut output = RgbaImage::new(mask.width(), mask.height());
-        for ((pixel, rgb), &a) in output
-            .chunks_exact_mut(4)
-            .zip(foreground.chunks_exact(3))
-            .zip(mask.iter())
-        {
-            pixel[..3].copy_from_slice(rgb);
-            pixel[3] = a;
+        // ImageBuffer can contain extra bytes beyond the last pixel.
+        let pixels = mask.pixels().len();
+        let mut output = Vec::new();
+        output.try_reserve_exact(pixels.checked_mul(4)?).ok()?;
+        let (colors, tail) = foreground.as_raw()[..pixels.checked_mul(3)?].as_chunks::<12>();
+        let (masks, rest) = mask.as_raw()[..pixels].as_chunks::<4>();
+        for (s, a) in colors.iter().zip(masks) {
+            output.extend_from_slice(&[
+                s[0], s[1], s[2], a[0], s[3], s[4], s[5], a[1], s[6], s[7], s[8], a[2], s[9],
+                s[10], s[11], a[3],
+            ]);
         }
-        Some(output)
+        for (c, &a) in tail.chunks_exact(3).zip(rest) {
+            output.extend_from_slice(&[c[0], c[1], c[2], a]);
+        }
+        RgbaImage::from_raw(mask.width(), mask.height(), output)
     }
 
     /// Zero denotes the original mask. Each replacement adds one history entry.
@@ -687,7 +693,8 @@ impl Scratch {
     ) {
         let (w, h) = (mask.width() as usize, mask.height() as usize);
         if sensitivity == 0 {
-            mask.copy_from_slice(automatic);
+            let pixels = mask.pixels().len();
+            mask.copy_from_slice(&automatic.as_raw()[..pixels]);
         } else {
             let gain = 2f64.powf(sensitivity as f64 / 25.0);
             let lut: [u8; 256] = std::array::from_fn(|i| {

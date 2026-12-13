@@ -33,3 +33,23 @@ fn matte_can_travel_separately_from_edit_metadata() {
     let restored = Document::reopen(3, 1, vec![0, 128, 255], edits.with_matte(matte)).unwrap();
     assert_eq!(restored.mask(), doc.mask());
 }
+
+#[test]
+fn render_uses_cleaned_colors_and_the_current_matte() {
+    let photo = RgbImage::from_fn(3, 3, |x, _| {
+        Rgb([[0, 0, 255], [128, 0, 127], [255, 0, 0]][x as usize])
+    });
+    let mut doc = Document::from_alpha(3, 3, [0, 128, 255].repeat(3)).unwrap();
+    for opacity in [128, 96] {
+        let alpha = [0, opacity, 255].repeat(3);
+        doc.refine(true, (opacity != 128).then(|| alpha.clone()))
+            .unwrap();
+        let colors = doc.foreground(&photo);
+        assert_ne!(colors[(1, 1)], photo[(1, 1)]);
+        let result = doc.render(&photo).unwrap();
+        for ((x, y, pixel), a) in result.enumerate_pixels().zip(alpha) {
+            let [r, g, b] = colors[(x, y)].0;
+            assert_eq!(pixel.0, [r, g, b, a]);
+        }
+    }
+}

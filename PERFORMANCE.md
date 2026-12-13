@@ -1,9 +1,9 @@
 # Offline editing workflow
 
-**Pixel checks passed. Performance acceptance remains open.** The quiet
-follow-up met the warm inference target but missed three export targets.
-Repeat on the final candidate and verify physical presentation. No additional
-exceptions were applied.
+**Pixel checks passed. Performance acceptance remains open.** The latest
+[RGBA packing comparison](#rgba-packing-comparison) missed CPU fine export
+in all four quiet pairs. Repeat on the final candidate and verify physical
+presentation. No additional exceptions were applied.
 
 Windows x64, 2026-12-13. Compared the engine from `64386f1` against the historical
 GPUI engine at `6f0e3fa`. Ryzen 7 5700X, RTX 5070 Ti, driver 621.47,
@@ -244,3 +244,55 @@ selected Lite and passed again on CPU and CUDA, including edit replay and
 full-size PNG checks. The original paired timings and desktop series predate
 that model-selection change. The quiet follow-up selected Lite explicitly.
 Repeat both engine and desktop checks on the final release candidate.
+
+## RGBA packing comparison
+
+On the same Windows host, the direct Lite Standard comparison at `ad0322e`
+passed on CPU (four quiet pairs). Across eight quiet CUDA pairs it missed
+fine warm inference (+5.59 / +2.71%), small export (+9.19 / +5.36%) and
+fine export (+22.23 / +17.80%). A separate four-pair CUDA recheck with the
+same binaries passed those three totals. Keep these series separate.
+
+For the four-pixel packing change on top of `ad0322e`, rebuild the original
+direct Standard driver offline in release mode against the changed crates.
+Use the same historical `6f0e3fa` probe and quiet criteria as above. Use
+fresh profiles, verified scratch inputs and a shared copy of the warmed
+CUDA cache. Run CUDA pairs 5–8, CPU 5–8, then CUDA 9–12, candidate first
+on odd pairs. Prime once, then run small, large, fine and translucent in
+order, retaining the brush after large. Measure segmentation through
+`Session::apply_mask` and a single `start_export` through in-memory PNG
+encoding. This bypasses default Clean processing and preview generation.
+Neither engine had profiling instrumentation.
+
+All 12 pairs qualified (outside CPU 4.62–11.28%, no sampled compiler).
+All 96 exports matched dimensions, source RGB including hidden colors and
+device-specific alpha without fallback. All 48 corresponding PNG pairs
+were byte-identical. Times are historical → packed medians in ms. Changes
+are between medians / median within pairs. Either above +5% misses.
+
+| Device and case | Warm ms | Change | Export ms | Change |
+| --- | ---: | ---: | ---: | ---: |
+| CPU small | 5577.98 → 5578.49 | +0.01 / +0.23% | 0.3465 → 0.2071 | −40.25 / −39.25% |
+| CPU large | 5600.93 → 5608.30 | +0.13 / +0.03% | 36.0615 → 35.8962 | −0.46 / −4.83% |
+| CPU fine | 5531.43 → 5528.35 | −0.06 / +0.41% | 3.2504 → 3.8369 | +18.04 / +15.78% |
+| CPU translucent | 5529.20 → 5554.35 | +0.45 / +0.46% | 2.3839 → 2.0480 | −14.09 / −14.37% |
+| CUDA small | 238.51 → 238.62 | +0.05 / −1.26% | 0.1505 → 0.1438 | −4.42 / −7.23% |
+| CUDA large | 272.04 → 266.00 | −2.22 / −2.31% | 27.1151 → 24.2581 | −10.54 / −10.83% |
+| CUDA fine | 240.99 → 241.56 | +0.24 / +0.48% | 2.4002 → 2.0878 | −13.02 / −11.50% |
+| CUDA translucent | 238.97 → 237.59 | −0.58 / −0.59% | 1.2317 → 1.0885 | −11.63 / −13.05% |
+
+CPU fine export missed in every pair. Median render/setup rose from
+1.218 to 1.274 ms and the remaining time from 2.041 to 2.586 ms. These
+independent medians need not sum to the total. Investigate encoding and
+scheduling after inference before attributing the gap to a particular
+stage. Both CUDA blocks passed in aggregate. The export change cannot
+explain variation in warm inference.
+
+To isolate packing, link both `ad0322e` and changed application and editing
+crates into one release driver. Alternate the two sessions on identical
+verified pixels, with two warm-up pairs then 40 timed pairs per fixture,
+three processes per device's pixel set. All 2,016 exports matched both
+decoded RGBA and PNG bytes. Median export fell in all six processes for
+each fixture, by 7.38–9.73% for small, 4.80–7.92% for large, 1.08–4.93%
+for fine and 4.41–6.54% for translucent. These repeated exports share
+process state and omit inference. They do not clear the single-export miss.

@@ -155,3 +155,37 @@ fn unfinished_gestures_change_preview_but_stay_out_of_saved_edits() {
     let saved = Document::reopen(1, 1, vec![128], d.edits()).unwrap();
     assert_eq!(saved.mask().as_raw(), &[85]);
 }
+
+#[test]
+fn render_ignores_unused_bytes_in_either_image_buffer() {
+    let mut doc = Document::from_alpha(3, 1, vec![0, 128, 255]).unwrap();
+    let expected = [1, 2, 3, 0, 4, 5, 6, 128, 7, 8, 9, 255];
+    let padded = RgbImage::from_raw(3, 1, (1..=12).collect()).unwrap();
+    assert_eq!(doc.render(&padded).unwrap().into_raw(), expected);
+
+    assert!(doc.reprocess(image::GrayImage::from_raw(3, 1, vec![0, 128, 255, 99]).unwrap()));
+    let rgb = RgbImage::from_raw(3, 1, (1..=9).collect()).unwrap();
+    assert_eq!(doc.render(&rgb).unwrap().into_raw(), expected);
+    assert_eq!(doc.render(&padded).unwrap().into_raw(), expected);
+}
+
+#[test]
+fn render_preserves_every_channel_across_rows_and_short_images() {
+    for (width, height) in [(1, 1), (2, 1), (3, 1), (3, 2), (3, 3), (3, 4), (3, 5)] {
+        let photo = RgbImage::from_fn(width, height, |x, y| {
+            image::Rgb([x as u8 + 1, y as u8 + 10, (x + y) as u8 + 20])
+        });
+        let alpha: Vec<_> = [0, 1, 127, 254, 255]
+            .into_iter()
+            .cycle()
+            .take(photo.pixels().len())
+            .collect();
+        let doc = Document::from_alpha(width, height, alpha.clone()).unwrap();
+        let result = doc.render(&photo).unwrap();
+        assert_eq!(result.dimensions(), (width, height));
+        for ((x, y, pixel), a) in result.enumerate_pixels().zip(alpha) {
+            let [r, g, b] = photo[(x, y)].0;
+            assert_eq!(pixel.0, [r, g, b, a]);
+        }
+    }
+}
