@@ -63,7 +63,7 @@ impl Matte {
     }
 }
 // Match rembg's 10×10 erosion. Outside the image is known background.
-fn trimap(mask: &GrayImage) -> GrayImage {
+pub(super) fn trimap(mask: &GrayImage) -> GrayImage {
     let (w, h) = mask.dimensions();
     let pass = |src: &GrayImage, horizontal: bool| {
         GrayImage::from_fn(w, h, |x, y| {

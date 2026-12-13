@@ -72,6 +72,16 @@ try {
               return window.png;
             case 'refine_photo': {
               const report = progress;
+              if (args.edge === 'alpha') {
+                report({ index: 0, message: 'Alpha Matting · CPU' });
+                await new Promise(done => window.finishAlpha = done);
+                throw 'Alpha matting did not converge. Try Decontaminate.';
+              }
+              if (args.edge === 'clean') {
+                edge = args.edge;
+                report({ index: 0, message: 'Cleanup · CPU' });
+                return window.png;
+              }
               report({ index: 0, message: 'ViTMatte · Trying CUDA…' });
               await new Promise(done => window.finishMatte = done);
               report({ index: 1, message: 'ViTMatte · ' + window.matteDevice });
@@ -208,6 +218,14 @@ try {
     await page.getByText('Edges', { exact: true }).press('Enter');
     const device = animated ? 'CUDA' : 'CPU fallback · CUDA unavailable';
     await page.evaluate(label => window.matteDevice = label, device);
+    await press('Alpha Matting');
+    await page.getByText('Alpha Matting · CPU', { exact: true }).waitFor();
+    await page.evaluate(() => window.finishAlpha());
+    await page.getByText(/did not converge/).waitFor();
+    assert.equal(await button('Standard').getAttribute('aria-pressed'), 'true');
+    await press('Decontaminate');
+    await page.getByText('Cleanup · CPU', { exact: true }).waitFor();
+    assert.equal(await button('Decontaminate').getAttribute('aria-pressed'), 'true');
     await press('ViTMatte');
     const attempt = page.getByText(/Trying CUDA/);
     await attempt.waitFor();

@@ -14,7 +14,7 @@
     { label: 'Expansion', min: -20, max: 20 },
     { label: 'Feather', min: 0, max: 30 },
   ];
-  const modes = [['standard', 'Standard'], ['clean', 'Cleanup'], ['matte', 'ViTMatte']];
+  const modes = [['standard', 'Standard'], ['clean', 'Decontaminate'], ['alpha', 'Alpha Matting'], ['matte', 'ViTMatte']];
   let refining = $state(false);
   let error = $state('');
   let stages = $state<string[]>([]);
@@ -55,7 +55,7 @@
       display(png);
     } catch (reason) {
       if (disposed || photoId !== id) return;
-      error = typeof reason === 'string' ? reason : 'Refinement failed. Retry or use Cleanup.';
+      error = typeof reason === 'string' ? reason : 'Refinement failed. Retry or use Decontaminate.';
     } finally {
       if (!disposed && photoId === id) adjusting = refining = false;
     }
