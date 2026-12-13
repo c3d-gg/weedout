@@ -1,4 +1,4 @@
-import { checkFineBrush } from './brush.mjs';
+import { checkFineBrush } from './fixtures/brush.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
@@ -132,8 +132,8 @@ try {
       assert.deepEqual(await sample(cx / 900), blue);
       assert.equal(await page.evaluate(() => window.edits.length), 1);
     }
+    await checkFineBrush(page, canvas, server.resolvedUrls.local[0], scale);
     if (scale === 1) {
-      await checkFineBrush(page, canvas, server.resolvedUrls.local[0]);
       await page.goto(server.resolvedUrls.local[0] + 'tests/fixtures/viewport.html?alpha');
       await page.getByRole('button', { name: 'Restore' }).click();
       const bounds = await canvas.boundingBox();

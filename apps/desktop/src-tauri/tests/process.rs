@@ -203,6 +203,12 @@ fn restore_respects_source_alpha_in_private_and_saved_previews_and_exports() {
         let mut worker = Processor::with_loader(|| Ok(Half));
         let done = w.start(1, Mode::Cpu).unwrap().run(&mut worker, |_| {});
         let before = w.finish(done).unwrap();
+        // One pixel from the center of a fully soft radius-2 brush, restore
+        // half the original alpha of 80. The rightmost pixel stays unchanged.
+        let soft = w.edit(1, "restore", [4, 0], &[[2.5, 0.5]]).unwrap();
+        assert_eq!(alpha(soft), [0, 40, 0, 120]);
+        assert_eq!(w.start_export(1).unwrap().pixels()[(1, 0)][3], 40);
+        w.edit(1, "undo", [0, 100], &[]).unwrap();
         let restored = w.edit(1, "restore", [10, 100], &[[2., 0.5]]).unwrap();
         assert_eq!(alpha(restored), [0, 80, 0, 120]);
         assert_eq!(alpha(before), [0, 0, 0, 120]);

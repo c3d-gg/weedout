@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 
-export async function checkFineBrush(page, canvas, root) {
+export async function checkFineBrush(page, canvas, root, scale) {
   await page.goto(root + 'tests/fixtures/viewport.html');
   await page.getByRole('button', { name: 'Erase' }).click();
   await page.addStyleTag({ content: 'canvas { width: 100px !important; height: 100px !important }' });
-  await page.waitForFunction(() => document.querySelector('canvas').width === 100);
+  await page.waitForFunction(scale => document.querySelector('canvas').width === 100 * scale, scale);
   const diameter = page.getByLabel('Diameter');
   await diameter.press('End');
   assert.equal(await diameter.inputValue(), '500');
@@ -16,14 +16,17 @@ export async function checkFineBrush(page, canvas, root) {
   await page.mouse.move(0, 0);
   await page.mouse.down();
   // Each preview pixel covers 10 × 10 source pixels. Erase only the corner.
-  const alpha = await canvas.evaluate(el => el.getContext('2d').getImageData(0, 0, 2, 1).data);
-  assert.deepEqual([alpha[3], alpha[7]], [252, 255]);
+  const alpha = await canvas.evaluate(el => el.getContext('2d').getImageData(0, 0, 4, 1).data);
+  assert.equal(alpha[3], 252);
+  // Sample beyond the interpolated edge on scaled displays.
+  assert.equal(alpha[scale === 1 ? 7 : 15], 255);
   await page.mouse.up();
   await page.waitForFunction(() => window.edits.length === 1);
   const [edit] = await page.evaluate(() => window.edits);
   assert.deepEqual(edit.brush, [1, 100]);
   assert.deepEqual(edit.points, [[.5, .5]]);
 
+  if (scale !== 1) return;
   await page.waitForFunction(() => !document.querySelector('button[aria-pressed=true]').disabled);
   await diameter.fill('310');
   await page.mouse.move(40, 40);
