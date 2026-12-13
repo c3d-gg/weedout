@@ -107,6 +107,8 @@ await launch(3, async (page, button, win) => {
 const settings = resolve(root, 'window-v1.json');
 for (const [run, data] of [[4, '{'], [5, JSON.stringify({
   monitor: 'removed', x: -90000, y: 70000, width: 90000, height: 400, maximized: false,
+})], [6, JSON.stringify({
+  monitor: 'removed', x: 1e200, y: -1e200, width: 700, height: 480, maximized: false,
 })]]) {
   await writeFile(settings, data);
   await launch(run, async (page, button) => {
