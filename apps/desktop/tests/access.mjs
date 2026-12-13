@@ -226,6 +226,8 @@ try {
     await press('Decontaminate');
     await page.getByText('Cleanup · CPU', { exact: true }).waitFor();
     assert.equal(await button('Decontaminate').getAttribute('aria-pressed'), 'true');
+    // The new preview can still be loading after the mode changes.
+    await button('ViTMatte').and(page.locator(':enabled')).waitFor();
     await press('ViTMatte');
     const attempt = page.getByText(/Trying CUDA/);
     await attempt.waitFor();
@@ -234,6 +236,7 @@ try {
     assert.equal(await attempt.count(), 0);
     await fits();
     assert.ok(await page.locator('canvas').evaluate(el => el.clientHeight >= 96));
+    await button('Undo').and(page.locator(':enabled')).waitFor();
     await page.keyboard.press('Control+z');
     await button('Redo').and(page.locator(':enabled')).waitFor();
     await page.keyboard.press('Control+y');
