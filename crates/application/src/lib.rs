@@ -171,6 +171,23 @@ impl Session {
         self.preview = None;
     }
 
+    pub fn can_reset_mask(&self) -> bool {
+        self.preview.is_none()
+            && !self.processing_current()
+            && self.document.as_ref().is_some_and(Document::can_reset)
+    }
+
+    pub fn reset_mask(&mut self) -> bool {
+        if self.can_reset_mask()
+            && let Some(doc) = &mut self.document
+        {
+            doc.reset();
+            self.revision += 1;
+            return true;
+        }
+        false
+    }
+
     pub fn can_undo(&self) -> bool {
         self.preview.is_none() && self.document.as_ref().is_some_and(Document::can_undo)
     }
@@ -208,12 +225,14 @@ impl Session {
         self.complete_export(done)
     }
 
-    pub fn start_export(&mut self) -> ImageResult<Export> {
-        if self
-            .processing
+    fn processing_current(&self) -> bool {
+        self.processing
             .upgrade()
             .is_some_and(|ticket| self.current(&ticket))
-        {
+    }
+
+    pub fn start_export(&mut self) -> ImageResult<Export> {
+        if self.processing_current() {
             return Err(io::Error::other("Wait for processing to finish.").into());
         }
         if self.exporting.upgrade().is_some() {

@@ -200,3 +200,36 @@ fn clipboard_uses_full_pixels_and_never_marks_private_work_saved() {
     assert_eq!(s.close_decision(), ConfirmDiscard);
     assert!(s.start_export().is_ok());
 }
+
+#[test]
+fn reset_requires_idle_corrections_and_keeps_private_edits_out_of_storage() {
+    use weedout_application::{Edge, Mode};
+    let mut s = cutout();
+    let revision = s.revision();
+    s.begin(1., 0., 0.5, 1., false);
+    assert!(!s.reset_mask());
+    assert_eq!(s.close_decision(), PendingGesture);
+    s.cancel();
+    s.preview_adjust(25, 0, 0);
+    assert!(!s.reset_mask());
+    s.cancel();
+    let job = s.start_processing(Mode::Cpu).unwrap();
+    assert!(!s.reset_mask());
+    drop(job);
+    let refinement = s.start_refinement(Edge::Clean).unwrap();
+    assert!(!s.reset_mask());
+    drop(refinement);
+    assert_eq!(s.revision(), revision);
+    assert!(s.reset_mask());
+    assert_eq!(s.revision(), revision + 1);
+    assert_eq!(s.mask().unwrap().as_raw(), &[128; 3]);
+    assert!(!s.reset_mask());
+    assert_eq!(s.revision(), revision + 1);
+    assert!(s.start_save().is_none());
+    assert_eq!(s.close_decision(), ConfirmDiscard);
+    assert!(s.undo());
+    assert_eq!(s.mask().unwrap().as_raw(), &[0, 128, 128]);
+    assert!(s.undo());
+    assert!(!s.reset_mask());
+    assert!(s.redo() && s.redo());
+}
