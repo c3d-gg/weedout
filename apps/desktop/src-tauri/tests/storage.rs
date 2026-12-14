@@ -12,7 +12,10 @@ fn removal_rechecks_size_and_preserves_unrelated_files_across_restart() {
     fs::write(&file, b"damaged").unwrap();
     fs::write(dir.join("private.png"), b"photo").unwrap();
     assert_eq!(storage().bytes(general).unwrap(), 7);
-    assert!(storage().remove(general, 8).is_err());
+    assert_eq!(
+        storage().remove(general, 8).unwrap_err().kind(),
+        std::io::ErrorKind::InvalidInput
+    );
     assert_eq!(fs::read(&file).unwrap(), b"damaged");
     storage().remove(general, 7).unwrap();
     assert_eq!(storage().bytes(general).unwrap(), 0);

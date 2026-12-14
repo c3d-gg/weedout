@@ -8,6 +8,7 @@
   import PhotoViewport from './PhotoViewport.svelte';
   import Models, { openModels, type Entry as ModelEntry } from './Models.svelte';
   import Header from './Header.svelte';
+  import { modes } from './Edges.svelte';
   import { offlineSetup } from './Acceleration.svelte';
   import Tour from './Tour.svelte';
   import Export from './Export.svelte';
@@ -21,7 +22,9 @@
 
   let { updates }: { updates?: UpdateService } = $props();
   let viewport = $state<ReturnType<typeof PhotoViewport>>();
-  let defaultEdge = $state('clean');
+  const savedEdge = localStorage.getItem('processing.edge');
+  let defaultEdge = $state(modes.find(([id]) => id === savedEdge)?.[0] ?? 'clean');
+  $effect(() => localStorage.setItem('processing.edge', defaultEdge));
   let preferences: ReturnType<typeof Preferences>;
   let model = $state(localStorage.getItem('processing.model') || 'lite');
   $effect(() => localStorage.setItem('processing.model', model));
@@ -29,6 +32,15 @@
   let preloadStatus = $state('');
   $effect(() => localStorage.setItem('processing.device', device));
   let catalog = $state<ModelEntry[]>([]);
+  const readiness = $derived.by(() => {
+    const selected = catalog.find(item => item.id === model);
+    if (!selected) return 'Model status unavailable';
+    const required = defaultEdge === 'matte' ? [selected, catalog.find(item => item.id === 'matte')] : [selected];
+    if (required.some(item => !item || item.info?.[2] === 'missing')) return 'Model needed';
+    if (required.some(item => item?.checkFailed && !item.info)) return 'Model status unavailable';
+    if (required.some(item => !item?.info)) return 'Checking models…';
+    return required.every(item => item?.info?.[2] === 'verified') ? 'Ready to import' : 'Check models';
+  });
   let fallback = $state<ModelEntry>();
   function chooseModel(id: string) {
     model = id;
@@ -427,7 +439,7 @@
 {#snippet tour(replay = false)}
   <Tour {replay} {retain} {device} {loadCatalog} bind:model={() => model, chooseModel} />
 {/snippet}
-<Header {tour} manageModels={() => preferences.manageModels()} {home} disabled={exporting || adjusting || !!photo?.editing} goHome={() => navigate(true)} />
+<Header {tour} {readiness} manageModels={() => preferences.manageModels()} {home} disabled={exporting || adjusting || !!photo?.editing} goHome={() => navigate(true)} />
 {#if closeBlocked && !busy}
   <p role="alert" class="text-center">Weedout stayed open while opening a photo. Try closing again.</p>
 {/if}

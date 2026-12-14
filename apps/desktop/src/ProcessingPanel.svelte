@@ -77,7 +77,7 @@
     <div role="group" aria-label="Edges" class="choices">
       {#each modes as [id, name, description]}
         <button aria-pressed={edge === id} title={description}
-          disabled={edgesLocked || running || disabled || edge === id} onclick={() => setEdge(id)}>{name}</button>
+          disabled={edgesLocked || running || disabled} onclick={() => { if (edge !== id) setEdge(id); }}>{name}</button>
       {/each}
     </div>
     <p>{modes.find(([id]) => id === edge)?.[2]}</p>

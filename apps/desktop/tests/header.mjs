@@ -75,7 +75,7 @@ try {
   await page.getByRole('heading', { name: 'Remove a background' }).waitFor();
   await page.getByText(/only in memory/).waitFor();
   await page.getByText('JPEG · PNG · WebP').waitFor();
-  await header.getByText('Ready to import').waitFor();
+  await header.getByText('Model status unavailable').waitFor();
   const processing = page.getByRole('complementary', { name: 'Processing' });
   const panel = await processing.boundingBox();
   const action = await select.boundingBox();

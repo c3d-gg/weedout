@@ -87,8 +87,8 @@ apps/desktop/tests/library.mjs
 apps/desktop/tests/linux-input.py
 apps/desktop/tests/linux-input.sh
 apps/desktop/tests/models.mjs
-apps/desktop/tests/startup.ps1
 apps/desktop/tests/processing.mjs
+apps/desktop/tests/startup.ps1
 apps/desktop/tests/ui.mjs
 apps/desktop/tests/updates.mjs
 apps/desktop/tests/viewport.mjs

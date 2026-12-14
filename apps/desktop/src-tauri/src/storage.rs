@@ -84,7 +84,7 @@ impl<'a> Storage<'a> {
 
     pub fn remove(&self, component: Component, expected: u64) -> io::Result<()> {
         if expected == 0 || self.bytes(component)? != expected {
-            return Err(io::Error::other("Files changed"));
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, "Files changed"));
         }
         // Acquire the entire set before changing anything, including damaged installs.
         let mut files = Vec::new();
@@ -116,23 +116,59 @@ impl<'a> Storage<'a> {
             total += file.metadata()?.len();
         }
         if total != expected {
-            return Err(io::Error::other("Files changed"));
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, "Files changed"));
         }
         #[cfg(windows)]
-        for (i, (_, file)) in files.iter().enumerate() {
-            if let Err(error) = mark_for_deletion(file, true) {
-                for (_, previous) in &files[..i] {
-                    mark_for_deletion(previous, false)?;
-                }
-                return Err(error);
-            }
-        }
+        mark_set(files.len(), |i, delete| {
+            mark_for_deletion(&files[i].1, delete)
+        })?;
         #[cfg(unix)]
         for (path, _) in &files {
             fs::remove_file(path)?;
         }
         Ok(())
     }
+}
+
+#[cfg(any(windows, test))]
+fn mark_set(count: usize, mut mark: impl FnMut(usize, bool) -> io::Result<()>) -> io::Result<()> {
+    for i in 0..count {
+        if let Err(error) = mark(i, true) {
+            // Keep every handle open and try every rollback even if one fails.
+            let mut incomplete = false;
+            for previous in (0..i).rev() {
+                if mark(previous, false).is_err() && mark(previous, false).is_err() {
+                    incomplete = true;
+                }
+            }
+            if incomplete {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "Incomplete rollback",
+                ));
+            }
+            return Err(error);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn rollback_retries_and_continues_after_an_unrecoverable_error() {
+    let mut pending = [false; 4];
+    let mut retries = 0;
+    let result = mark_set(4, |i, delete| {
+        if i == 2 && !delete {
+            retries += 1;
+        }
+        if i == 3 || (i == 2 && retries == 1) || (i == 1 && !delete) {
+            return Err(io::Error::other("simulated failure"));
+        }
+        pending[i] = delete;
+        Ok(())
+    });
+    assert_eq!(result.unwrap_err().kind(), io::ErrorKind::InvalidData);
+    assert_eq!(pending, [false, true, false, false]);
 }
 
 #[cfg(windows)]

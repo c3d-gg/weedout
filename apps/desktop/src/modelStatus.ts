@@ -3,7 +3,7 @@ import type references from './references.json';
 
 export type Entry = {
   id: string; label: string; purpose: string; refinement: boolean;
-  info?: Info; notice: string; references: (keyof typeof references)[];
+  info?: Info; checkFailed?: boolean; notice: string; references: (keyof typeof references)[];
 };
 
 export type Info = [source: string, bytes: number, status: 'missing' | 'invalid' | 'verified' | 'unreadable', external: boolean, digest: string];
@@ -14,7 +14,7 @@ export function checkModel(entry: Entry) {
   if (!check) {
     check = invoke<Info>('model_status', { model: entry.id })
       .then(info => { entry.info = info; return entry.info; })
-      .catch(() => undefined);
+      .catch(() => { entry.checkFailed = true; return undefined; });
     checks.set(entry, check);
   }
   return check;

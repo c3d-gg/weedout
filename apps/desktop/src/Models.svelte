@@ -61,7 +61,7 @@
       await invoke('remove_component', { component: id, expected: storage[id] });
       onremoved(id);
       failure = undefined;
-      await scan();
+      await scan(false, model === id);
       acceleration?.rescan();
       if (id === 'nvidia') notice = 'NVIDIA acceleration removed. Automatic will fall back to CPU.';
       else if (id === 'matte') notice = 'Fine detail removed. Standard replaces it for new photos.';
@@ -88,10 +88,10 @@
   const groups = ['Installed', 'Available', 'Optional refinement'];
   const group = (item: Entry) => item.refinement ? 2 : verified(item.id) ? 0 : 1;
 
-  async function scan(opening = false) {
+  async function scan(opening = false, needFallback = false) {
     const request = ++probe;
     advice = undefined;
-    void invoke<Advice>('model_recommendation', { cpu: device === 'cpu' })
+    const recommendation = invoke<Advice>('model_recommendation', { cpu: device === 'cpu' })
       .then(value => { if (probe === request) advice = value; })
       .catch(() => { if (probe === request) advice = null; });
     if (running || scanning) return;
@@ -108,6 +108,7 @@
       await Promise.all([refreshStorage(), ...entries.map(async item => {
         info[item.id] = await checkModel(item);
       })]);
+      if (needFallback) await recommendation;
     } catch {
       entries = [];
       error = 'Could not load the catalog.';

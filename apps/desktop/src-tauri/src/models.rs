@@ -71,7 +71,11 @@ pub async fn remove_component(
     let mut processor = worker.try_lock().map_err(|_| BUSY)?;
     let mut matte = matting.try_lock().map_err(|_| BUSY)?;
     models.storage(&setup).remove(component, expected)
-        .map_err(|_| "Could not remove files. Check permissions, close other windows and restart Weedout before retrying.")?;
+        .map_err(|error| match error.kind() {
+            std::io::ErrorKind::InvalidInput => "Files changed. Check the new size before confirming removal again.",
+            std::io::ErrorKind::InvalidData => "Some files may have been removed. Verify and repair the installation before using it.",
+            _ => "Could not remove files. Check permissions, close other windows and restart Weedout before retrying.",
+        })?;
     // Drop cached weights without replacing the workspace, undo stack or saved cutout.
     if !matches!(component, Component::Model(Asset::Matte)) {
         *processor =

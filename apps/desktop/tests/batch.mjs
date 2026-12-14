@@ -21,6 +21,7 @@ try {
     const options = new URLSearchParams(location.search);
     if (!options.has('manage')) localStorage.setItem('processing.model', options.get('model') || 'lite');
     let installed = options.has('extras') ? ['lite', 'matte', 'nvidia'] : ['lite', 'general'];
+    if (options.has('slowAdvice')) installed.push('portrait');
     const downloaded = new Set();
     window.attempts = 0;
     window.transfers = [];
@@ -32,7 +33,7 @@ try {
           if (command === 'component_storage') return installed.map(id => [id, id === 'nvidia' ? 3e9 : sizes[id] * 1e6]);
           if (command === 'nvidia_status') return [installed.includes('nvidia') ? 'Verify' : 'Install', 2e9];
           if (command === 'remove_component') {
-            if (++window.attempts === 1 && !options.has('extras')) throw 'Files in use';
+            if (++window.attempts === 1 && !options.has('extras') && !options.has('slowAdvice')) throw 'Files in use';
             installed = installed.filter(id => id !== args.component);
             return;
           }
@@ -44,6 +45,10 @@ try {
         if (command === 'model_catalog') return Object.keys(sizes).map(id =>
           ({ id, label: id, purpose: id, refinement: id === 'matte', references: [], notice: '' }));
         if (command === 'model_recommendation') {
+          if (options.has('slowAdvice')) {
+            if (window.attempts) await new Promise(resolve => window.releaseAdvice = resolve);
+            return ['lite', 0, 4, false];
+          }
           if (options.has('rescan')) {
             options.delete('rescan');
             throw 'Hardware unavailable';
@@ -53,7 +58,14 @@ try {
         if (command === 'model_status') return ['https://example.org/' + args.model,
           sizes[args.model] * 1e6, downloaded.has(args.model) || options.get('installed') === args.model ? 'verified' : 'missing', false, 'digest'];
         if (command === 'nvidia_status') return options.has('unsupported') ? ['Unavailable', 0] : options.has('cuda') ? ['Verify', 2e9] : ['Install', 2e9];
-        if (command === 'cancel_model') return window.cancel();
+        if (command === 'cancel_model') {
+          if (options.has('earlyCancel')) {
+            options.delete('earlyCancel');
+            window.progress({ index: 1, message: 1 });
+            return;
+          }
+          return window.cancel();
+        }
         if (command === 'download_model' || command === 'install_nvidia') {
           const id = args.model ?? 'nvidia';
           if (id === 'nvidia' && !args.acceptedTerms) throw 'Missing consent';
@@ -100,8 +112,19 @@ try {
   await button('Settings').waitFor();
   assert.equal(await page.evaluate(() => localStorage.getItem('processing.model')), 'general');
 
+  await page.goto(server.resolvedUrls.local[0] + '?manage&slowAdvice');
+  await page.keyboard.press('Control+m');
+  await button('Remove general').click();
+  await button('Confirm removal').click();
+  await page.waitForFunction(() => !!window.releaseAdvice);
+  await page.evaluate(() => window.releaseAdvice());
+  await page.getByText('New photos · lite').waitFor();
+
   await page.goto(server.resolvedUrls.local[0] + '?manage&extras');
   await button('Fine detail').click();
+  await page.reload();
+  await page.getByRole('button', { name: 'Fine detail', pressed: true }).waitFor();
+  await page.getByRole('banner').getByText('Ready to import').waitFor();
   await page.keyboard.press('Control+m');
   await page.getByText('Installed · 3.26 GB').waitFor();
   await button('Remove NVIDIA acceleration').click();
@@ -117,6 +140,7 @@ try {
   await page.getByText(/NVIDIA acceleration needs a download/).waitFor();
 
   await page.goto(server.resolvedUrls.local[0]);
+  await page.getByRole('banner').getByText('Model needed').waitFor();
   assert.ok(await button('Select image').isEnabled());
   const tour = button('Quick tour');
   await tour.press('Enter');
@@ -253,6 +277,12 @@ try {
   await button('Continue').click();
   await page.getByText('New photos · general').waitFor();
   assert.deepEqual(await page.evaluate(() => window.transfers), []);
+
+  await setup({ interrupt: true, earlyCancel: true });
+  await choice('Light').check();
+  await submit.click();
+  await button('Cancel downloads').click();
+  await page.getByText('Download cancelled.').waitFor();
 
   await setup({ interrupt: true });
   for (const name of ['Portrait', 'Light', 'Fine detail / ViTMatte']) await choice(name).check();

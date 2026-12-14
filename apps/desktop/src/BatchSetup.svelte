@@ -142,7 +142,16 @@
       current = item.id;
       received = 0;
       const progress = new Channel<number>();
-      progress.onmessage = bytes => { if (current === item.id) received = bytes; };
+      let cancelRetried = false;
+      progress.onmessage = bytes => {
+        if (current !== item.id) return;
+        received = bytes;
+        // Cancel can reach the host before the transfer registers its handler.
+        if (cancelling && !cancelRetried) {
+          cancelRetried = true;
+          void invoke(item.id === 'nvidia' ? 'cancel_nvidia' : 'cancel_model').catch(() => {});
+        }
+      };
       try {
         if (item.id === 'nvidia') await invoke('install_nvidia', { progress, acceptedTerms: true });
         else await invoke('download_model', { progress, model: item.id });

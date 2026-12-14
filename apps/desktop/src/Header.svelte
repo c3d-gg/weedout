@@ -6,7 +6,8 @@
   import About from './About.svelte';
   import logo from './weedout.svg?no-inline';
 
-  let { manageModels, home, disabled, goHome, tour }: {
+  let { manageModels, home, disabled, goHome, tour, readiness }: {
+    readiness: string;
     manageModels: () => void; home: boolean; disabled: boolean; goHome: () => void; tour: import('svelte').Snippet;
   } = $props();
   let caption = $state<ReturnType<typeof getCurrentWindow>>();
@@ -51,7 +52,7 @@
   <div class="ml-auto flex items-center gap-1">
     {#if home}
       <span class="mr-2 flex items-center gap-2 text-xs text-muted max-sm:sr-only">
-        <span class="size-1.5 rounded-full bg-accent"></span>Ready to import
+        <span class="size-1.5 rounded-full {readiness === 'Ready to import' ? 'bg-accent' : 'bg-current'}"></span>{readiness}
       </span>
     {/if}
     <Dialog title="About Weedout">
