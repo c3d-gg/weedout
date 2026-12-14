@@ -19,6 +19,7 @@
   import { Button } from '@weedout/ui';
   import Acceleration, { accelerationBusy, offlineSetup } from './Acceleration.svelte';
   import Reference from './Reference.svelte';
+  import { matteAvailability } from './modelCopy';
   import BatchSetup from './BatchSetup.svelte';
   let batch = $state(false);
   let batchVisible = $state(false);
@@ -211,7 +212,7 @@
     {:else if info[selected]}
       {@const [source, size, status, external, digest] = info[selected]!}
       <p role="status">{labels[status]}</p>
-      <p>Download · {(size / 1e6).toFixed(1)} MB · {size.toLocaleString('en-US')} bytes</p>
+      <p>{selected === 'matte' ? 'Local model' : 'Download'} · {(size / 1e6).toFixed(1)} MB · {size.toLocaleString('en-US')} bytes</p>
       <p class="break-all text-xs text-muted">{source}</p>
       <p class="break-all text-xs text-muted">SHA-256 · {digest}</p>
       {#if entry}
@@ -220,12 +221,14 @@
           {#each entry.references as name}<Reference {name} />{/each}
         </div>
       {/if}
-      <p>ONNX weight rights remain under review. Check permission for your intended use, including commercial use, before downloading.</p>
+      <p>ONNX weight rights remain under review. Check permission for your intended use, including commercial use.</p>
 
       {#if running}
         <progress aria-label="Model download" class="w-full" value={received} max={size}></progress>
         <p role="status">{received === size ? 'Verifying SHA-256…' : 'Downloading · ' + Math.floor(100 * received / size) + '%'}</p>
         <Button bind:ref={cancel} aria-disabled={received === size} onclick={() => received !== size && invoke('cancel_model').catch(() => error = 'Could not cancel. Try again.')}>Cancel</Button>
+      {:else if selected === 'matte'}
+        <p>{matteAvailability}</p>
       {:else if external}
         <p>Using WEEDOUT_WEIGHTS. Clear it and restart to download here.</p>
       {:else if !verified(selected)}
@@ -266,7 +269,7 @@
     {#if confirming === id}
       <div role="group" aria-label="Confirm removal of {name}" class="grid gap-2 rounded-lg border border-line p-3">
         <p>Remove {name}? Free up to {size(storage[id])}. Saved edits stay editable and exportable.</p>
-        <p>{id === 'nvidia' ? 'Automatic will use CPU.' : id === 'matte' ? 'Fine detail will require another download.'
+        <p>{id === 'nvidia' ? 'Automatic will use CPU.' : id === 'matte' ? 'Fine detail will stop working. Weedout cannot download a replacement.'
           : 'New cutouts will need another installed removal model or a download.'}</p>
         <Button disabled={running || accelerationBusy() || offlineSetup.running} onclick={() => remove(id)}>Confirm removal</Button>
       </div>
