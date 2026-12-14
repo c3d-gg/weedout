@@ -1,7 +1,9 @@
 # Install Weedout
 
 Weedout runs from an extracted folder. Each download includes the CPU
-runtime. Models and optional Windows NVIDIA acceleration install separately.
+runtime. Download background removal models separately. Windows can use
+existing verified NVIDIA libraries. Automatic installation and repair
+are disabled pending license review. See `THIRD_PARTY.md` in the archive.
 
 ## Choose a download
 

@@ -97,19 +97,8 @@ try {
           window.preloaded = args.model;
           return 'CPU only';
         }
-        if (command === 'nvidia_status') { window.checked = true; return [window.repair ? 'Repair' : 'Install', 2000000000]; }
-        if (command === 'install_nvidia') {
-          window.downloads++;
-          if (args.acceptedTerms !== true) throw 'Missing acceptance';
-          if (window.downloads === 1) throw 'Check connection and retry.';
-          window.progress({ index: 0, message: 500000000 });
-          await new Promise((resolve, reject) => {
-            window.finish = resolve;
-            window.cancel = () => reject('NVIDIA setup cancelled.');
-          });
-          return;
-        }
-        if (command === 'cancel_nvidia') return window.cancel();
+        if (command === 'nvidia_status') { window.checked = true; return [window.verified ? 'Verify' : 'Unavailable', 0]; }
+        if (command === 'install_nvidia') window.downloads++;
         throw new Error(command);
       },
     };
@@ -143,45 +132,12 @@ try {
   await page.getByLabel('Processing device').selectOption('auto');
   await page.getByLabel('Preload model at startup').uncheck();
   assert.equal(await page.evaluate(() => window.downloads), 0);
-  await page.getByRole('button', { name: 'Install NVIDIA acceleration' }).click();
-  const accept = page.getByRole('button', { name: 'Accept both and download' });
-  await accept.waitFor();
-  for (const name of ['CUDA agreement', 'cuDNN agreement']) {
-    assert.match(await page.getByRole('link', { name, exact: true }).getAttribute('href'), /^https:\/\/docs\.nvidia\.com\/.+eula/);
-  }
-  await page.getByRole('button', { name: 'Cancel' }).click();
-  await accept.waitFor({ state: 'hidden' });
-  await page.evaluate(() => window.repair = true);
-  await page.keyboard.press('Escape');
-  await settings.click();
-  const repair = page.getByRole('button', { name: 'Repair NVIDIA acceleration' });
-  await repair.click();
-  await accept.waitFor();
-  await page.keyboard.press('Escape');
-  await settings.click();
-  await repair.click();
+  await page.getByText(/Automatic NVIDIA installation and repair are unavailable/).waitFor();
+  assert.equal(await page.getByRole('button', { name: /NVIDIA|Accept both/ }).count(), 0);
+  await page.evaluate(() => window.verified = true);
+  await page.getByRole('tab', { name: 'Models' }).click();
+  await page.getByText(/NVIDIA libraries verified/).waitFor();
   assert.equal(await page.evaluate(() => window.downloads), 0);
-  await accept.click();
-  await page.getByText('Check connection and retry.').waitFor();
-  await page.getByRole('button', { name: 'Retry NVIDIA setup' }).click();
-  await accept.waitFor();
-  assert.equal(await page.evaluate(() => window.downloads), 1);
-  await accept.click();
-  await page.getByText(/500 of 2000 MB/).waitFor();
-  await page.keyboard.press('Escape');
-  await page.getByRole('dialog').waitFor({ state: 'hidden' });
-  await page.keyboard.press('Control+m');
-  await page.getByText(/500 of 2000 MB/).waitFor();
-  await page.getByRole('button', { name: 'Cancel download' }).press('Enter');
-  await page.getByText('NVIDIA setup cancelled.').waitFor();
-  assert.ok(await page.getByRole('button', { name: 'Retry NVIDIA setup' }).evaluate(el => el === document.activeElement));
-  await page.getByRole('button', { name: 'Retry NVIDIA setup' }).click();
-  await accept.waitFor();
-  assert.equal(await page.evaluate(() => window.downloads), 2);
-  await accept.click();
-  await page.getByText(/500 of 2000 MB/).waitFor();
-  await page.evaluate(() => window.finish());
-  await page.getByText(/Restart Weedout/).waitFor();
   await page.keyboard.press('Escape');
   await retention.check();
   await page.getByText(/Saving to Library/).waitFor();

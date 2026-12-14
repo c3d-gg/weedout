@@ -83,9 +83,10 @@ for storage locations and help with interrupted saves.
 - Switch to **Mask** to inspect fine details. Try different
   [preview backgrounds](apps/desktop/README.md#photo-inspection) to spot
   halos around hair or fur.
-- The portable app includes the CPU runtime. On Windows you can also
-  [set up NVIDIA acceleration](crates/acceleration/README.md).
-- Model downloads, optional acceleration setup and update checks use the
+- The portable app includes the CPU runtime. On Windows, Automatic can
+  use [existing verified NVIDIA libraries](crates/acceleration/README.md).
+  Installation and repair are disabled pending license review.
+- Model downloads and update checks use the
   network. Processing runs locally. You can opt into startup update checks
   in **Settings → Updates**.
 

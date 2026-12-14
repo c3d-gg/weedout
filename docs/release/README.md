@@ -59,7 +59,7 @@ launches Home with isolated storage, then runs a separate Rust integration
 test beside those same libraries. It verifies the CPU fallback reason,
 processes generated pixels, restores and erases, writes a full-size PNG,
 reopens from the Library and checks identical pixels. The test executable,
-model and NVIDIA downloads stay outside the archive. Uninstall removes
+model and NVIDIA files stay outside the archive. Uninstall removes
 only the new program directory and checks a neighboring sentinel file.
 
 ## Required acceptance on each platform

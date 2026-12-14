@@ -198,12 +198,13 @@ See [verification](verification.md) for outstanding checks.
   Verified local copies still work. Keep weights and optional acceleration
   out of portable archives.
 - [Acceleration](../../apps/desktop/src/Acceleration.svelte) and
-  [batch setup](../../apps/desktop/src/BatchSetup.svelte) present both agreements.
-  Rust rejects declined install and repair before acquisition. The installer
-  verifies wheels and selected entries including nine notice files and
-  repairs missing or damaged entries. Decline and interruption tests passed.
-  Full wheel extraction was skipped. Resolve [NVIDIA terms](../../THIRD_PARTY.md#optional-windows-x64-acceleration),
-  including app-managed extraction, DLL scope and the changing cuDNN link.
+  [batch setup](../../apps/desktop/src/BatchSetup.svelte) no longer offer
+  NVIDIA installation or repair. Automatic can use verified local files
+  and falls back to CPU. Resolve [NVIDIA terms](../../THIRD_PARTY.md#optional-windows-x64-acceleration)
+  before restoring acquisition, including extraction, DLL scope and the changing cuDNN link.
+  The earlier installer checked agreements, wheels and selected entries
+  including nine notice files. Decline and interruption tests passed for
+  that implementation. Full wheel extraction was skipped.
 - GitHub's private-vulnerability-reporting endpoint returned disabled.
   Maintainers need to enable and verify private reporting or publish a
   monitored private address. Follow [SECURITY.md](../../SECURITY.md) meanwhile.

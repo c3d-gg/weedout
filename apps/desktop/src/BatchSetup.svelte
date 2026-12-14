@@ -22,7 +22,7 @@
   import { onMount, tick, untrack } from 'svelte';
   import { Channel, invoke } from '@tauri-apps/api/core';
   import { Button } from '@weedout/ui';
-  import { accelerationBusy, offlineSetup } from './Acceleration.svelte';
+  import { offlineSetup, unavailable } from './Acceleration.svelte';
   import Reference from './Reference.svelte';
 
   let { model = $bindable(), device, loadCatalog, oncontinue, tour = false }: {
@@ -34,9 +34,8 @@
   let continueButton = $state<HTMLButtonElement>();
   let active = $derived(items.find(item => item.entry && !item.entry.refinement && item.id === model && item.verified));
   let selected = $derived(items.filter(item => item.selected && !item.verified && !item.blocked));
-  const nvidiaPending = $derived(selected.some(item => item.id === 'nvidia'));
   const retry = $derived(selected.some(item => item.unfinished));
-  const submitLabel = $derived(nvidiaPending ? 'Accept both and download' : retry ? 'Retry unfinished' : 'Download selected');
+  const submitLabel = $derived(retry ? 'Retry unfinished' : 'Download selected');
   let cancelButton = $state<HTMLButtonElement>();
   let total = $derived(selected.reduce((sum, item) => sum + item.size, 0));
   let storage = $derived(items.reduce((sum, item) => sum + (item.entry && item.verified ? item.size : 0), 0));
@@ -44,11 +43,10 @@
   async function inspect(id: string, entry?: Entry): Promise<Item> {
     try {
       if (id === 'nvidia') {
-        const [action, size] = await invoke<[string, number]>('nvidia_status');
+        const [action] = await invoke<[string, number]>('nvidia_status');
         const verified = action === 'Verify';
-        return { id, size, source: 'NVIDIA and ONNX Runtime · PyPI', verified,
-          blocked: action === 'Unavailable', status: verified ? 'Verified' : action === 'Unavailable'
-            ? 'Requires a supported NVIDIA GPU and driver on Windows x64.' : action };
+        return { id, size: 0, source: '', verified, blocked: true,
+          status: verified ? 'Verified' : unavailable };
       }
       if (entry) {
         const info = await checkModel(entry);
@@ -73,7 +71,6 @@
 
   let scanId = 0;
   async function scan(rescan = false) {
-    if (accelerationBusy()) return;
     const request = ++scanId;
     const original = model;
     scanning = true;
@@ -108,7 +105,7 @@
   // A single download can finish while the tour is open.
   let waiting = false;
   $effect(() => {
-    if (offlineSetup.single || accelerationBusy()) waiting = true;
+    if (offlineSetup.single) waiting = true;
     else if (waiting) {
       waiting = false;
       untrack(() => void scan(true));
@@ -119,14 +116,14 @@
     if (!current || cancelling) return;
     cancelling = true;
     try {
-      await invoke(current === 'nvidia' ? 'cancel_nvidia' : 'cancel_model');
+      await invoke('cancel_model');
     } catch {
       cancelError = 'Could not stop the current transfer. Remaining downloads cancelled.';
     }
   }
 
   async function download() {
-    if (offlineSetup.running || offlineSetup.single || accelerationBusy() || scanning || !selected.length) return;
+    if (offlineSetup.running || offlineSetup.single || scanning || !selected.length) return;
     offlineSetup.running = true;
     cancelError = '';
     const queue = selected;
@@ -150,12 +147,11 @@
         // Cancel can reach the host before the transfer registers its handler.
         if (cancelling && !cancelRetried) {
           cancelRetried = true;
-          void invoke(item.id === 'nvidia' ? 'cancel_nvidia' : 'cancel_model').catch(() => {});
+          void invoke('cancel_model').catch(() => {});
         }
       };
       try {
-        if (item.id === 'nvidia') await invoke('install_nvidia', { progress, acceptedTerms: true });
-        else await invoke('download_model', { progress, model: item.id });
+        await invoke('download_model', { progress, model: item.id });
         if (item.entry?.info) item.entry.info[2] = 'verified';
         item.verified = true;
         item.installedHere = true;
@@ -177,9 +173,7 @@
 </script>
 
 <section aria-label="Offline setup" class="mt-4 grid min-w-0 gap-3 text-sm">
-  {#if accelerationBusy()}
-    <p role="status">NVIDIA setup is running in Settings. Choices will refresh when it finishes.</p>
-  {:else if scanning}
+  {#if scanning}
     <p role="status">Checking this PC…</p>
   {:else}
     <Recommendation {advice} {device} label={advice ? names[advice[0]] : ''} />
@@ -217,21 +211,15 @@
       </fieldset>
     {/each}
     {#if !items.some(item => item.entry && !item.entry.refinement && (item.selected || item.verified))}
-      <p>Extras alone cannot remove backgrounds. Fine detail refines a cutout and NVIDIA accelerates processing. Choose a removal model to start.</p>
+      <p>Extras alone cannot remove backgrounds. Fine detail refines a cutout. Choose a removal model to start.</p>
     {/if}
     <p aria-live="polite">Download total · up to {size(total)}</p>
     <p>Installed model storage · {size(storage)}</p>
     <p aria-live="polite">Active model · {active ? names[active.id] : 'None verified'}</p>
-    {#if nvidiaPending}
-      {#if retry}<p>Retry unfinished downloads by accepting both agreements again.</p>{/if}
-      <p>Allow 5 GB free. Review the CUDA 12.9 and cuDNN 9.29 agreements and supplements.
-        By choosing {submitLabel} with NVIDIA acceleration checked, you accept both agreements.</p>
-      <div class="flex flex-wrap gap-2"><Reference name="CUDA agreement" /><Reference name="cuDNN agreement" /></div>
-    {/if}
     {#if cancelError}<p role="alert">{cancelError}</p>{/if}
     {#if offlineSetup.single}<p role="status">Model download in progress in Settings.</p>{/if}
     {#if selected.length || current}
-      <Button disabled={!!current || offlineSetup.single || accelerationBusy()} onclick={download}>{submitLabel}</Button>
+      <Button disabled={!!current || offlineSetup.single} onclick={download}>{submitLabel}</Button>
     {/if}
     {#if current}
       <Button bind:ref={cancelButton} disabled={cancelling} onclick={cancel}>{cancelling ? 'Cancelling…' : 'Cancel downloads'}</Button>

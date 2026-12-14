@@ -17,7 +17,7 @@
   import { Channel, invoke } from '@tauri-apps/api/core';
   import type { Snippet } from 'svelte';
   import { Button } from '@weedout/ui';
-  import Acceleration, { accelerationBusy, offlineSetup } from './Acceleration.svelte';
+  import Acceleration, { offlineSetup } from './Acceleration.svelte';
   import Reference from './Reference.svelte';
   import { matteAvailability } from './modelCopy';
   import BatchSetup from './BatchSetup.svelte';
@@ -47,7 +47,7 @@
   let acceleration = $state<ReturnType<typeof Acceleration>>();
   let scanning = $state(false);
   const running = $derived(offlineSetup.single);
-  const backgroundSetup = $derived(offlineSetup.running || accelerationBusy());
+  const backgroundSetup = $derived(offlineSetup.running);
   let received = $state(0);
   let error = $state('');
   let storage = $state<Record<string, number | null>>();
@@ -61,7 +61,7 @@
     storage = await invoke<[string, number | null][]>('component_storage').then(Object.fromEntries).catch(() => undefined);
   }
   async function remove(id: string) {
-    if (removing || running || offlineSetup.running || accelerationBusy() || !storage || confirming !== id) return;
+    if (removing || running || offlineSetup.running || !storage || confirming !== id) return;
     removing = true;
     confirming = notice = error = '';
     try {
@@ -185,7 +185,7 @@
     {#if !scanning && entries.length && entries.every(item => item.refinement || (info[item.id] && !verified(item.id)))}
       <p>Install a removal model to process new photos. Saved edits still work offline.</p>
     {/if}
-    <Button disabled={running || scanning || removing || accelerationBusy()} onclick={() => batch = true}>{offlineSetup.running ? 'View setup progress' : 'Set up offline use'}</Button>
+    <Button disabled={running || scanning || removing} onclick={() => batch = true}>{offlineSetup.running ? 'View setup progress' : 'Set up offline use'}</Button>
     <h3 class="font-semibold">{entry?.refinement ? 'Fine detail / ViTMatte' : 'Background removal'}</h3>
     <p>New photos · {label(model)}</p>
     <select bind:this={selector} aria-label="Model" class="w-full rounded border border-line bg-panel p-2"
@@ -261,16 +261,16 @@
 
 {#snippet removal(id: string, name: string)}
   {#if storage?.[id] && !scanning}
-    <Button variant="ghost" disabled={running || removing || accelerationBusy() || offlineSetup.running}
+    <Button variant="ghost" disabled={running || removing || offlineSetup.running}
       aria-expanded={confirming === id} onclick={() => confirming = confirming === id ? '' : id}>
       {confirming === id ? 'Keep files' : 'Remove ' + name}
     </Button>
     {#if confirming === id}
       <div role="group" aria-label="Confirm removal of {name}" class="grid gap-2 rounded-lg border border-line p-3">
         <p>Remove {name}? Free up to {size(storage[id])}. Saved edits stay editable and exportable.</p>
-        <p>{id === 'nvidia' ? 'Automatic will use CPU.' : id === 'matte' ? 'Fine detail will stop working. Weedout cannot download a replacement.'
+        <p>{id === 'nvidia' ? 'Automatic will use CPU. Weedout cannot reinstall these files.' : id === 'matte' ? 'Fine detail will stop working. Weedout cannot download a replacement.'
           : 'New cutouts will need another installed removal model or a download.'}</p>
-        <Button disabled={running || accelerationBusy() || offlineSetup.running} onclick={() => remove(id)}>Confirm removal</Button>
+        <Button disabled={running || offlineSetup.running} onclick={() => remove(id)}>Confirm removal</Button>
       </div>
     {/if}
   {/if}

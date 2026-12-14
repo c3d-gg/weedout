@@ -1,6 +1,4 @@
 {
-  "CUDA agreement": "https://docs.nvidia.com/cuda/archive/12.9.1/eula/index.html",
-  "cuDNN agreement": "https://docs.nvidia.com/deeplearning/cudnn/backend/latest/reference/eula.html",
   "BiRefNet v1": "https://github.com/ZhengPeng7/BiRefNet/releases/tag/v1",
   "MIT for weights": "https://github.com/ZhengPeng7/BiRefNet/issues/316#issuecomment-5120372022",
   "MIT notice": "https://github.com/ZhengPeng7/BiRefNet/blob/main/LICENSE",
