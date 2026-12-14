@@ -58,6 +58,9 @@ try {
   await tab('Updates').waitFor();
   await preferences.getByText(/^Weedout \d+\.\d+\.\d+/).waitFor();
   await preferences.getByText(/Update checks are unavailable/).waitFor();
+  assert.ok(await preferences.getByRole('button', { name: 'Check now' }).isDisabled());
+  assert.ok(await preferences.getByLabel('Install updates automatically').isDisabled());
+  await preferences.getByText('Last check: Never').waitFor();
   await page.keyboard.press('Escape');
   await preferences.waitFor({ state: 'hidden' });
   assert.ok(await settings.evaluate(el => el === document.activeElement));

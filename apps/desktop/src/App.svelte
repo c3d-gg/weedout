@@ -5,16 +5,17 @@
   import { invoke, isTauri } from '@tauri-apps/api/core';
   import { onMount, tick } from 'svelte';
   import { Button } from '@weedout/ui';
-  import { PhotoViewport } from '../index';
+  import PhotoViewport from './PhotoViewport.svelte';
   import Models, { openModels, type Entry as ModelEntry } from './Models.svelte';
   import Header from './Header.svelte';
   import Export from './Export.svelte';
   import Storage from './Storage.svelte';
-  import Preferences from './Preferences.svelte';
+  import Preferences, { type UpdateService } from './Preferences.svelte';
   import Processing from './Processing.svelte';
   import Library, { type Entry } from './Library.svelte';
   import Comparison from './Comparison.svelte';
 
+  let { updates }: { updates?: UpdateService } = $props();
   let preferences: ReturnType<typeof Preferences>;
   let model = $state(localStorage.getItem('processing.model') || 'lite');
   $effect(() => localStorage.setItem('processing.model', model));
@@ -444,7 +445,7 @@
 <footer class="sticky bottom-0 z-20 flex h-12 items-center bg-stage px-3">
   <Models recovery={home ? undefined : photo?.recovery} {loadCatalog} bind:model={() => model, chooseModel} {device}>
     {#snippet children(models)}
-      <Preferences bind:this={preferences} bind:retain {busy} bind:device {models} />
+      <Preferences bind:this={preferences} bind:retain {busy} bind:device {models} {updates} />
     {/snippet}
   </Models>
 </footer>
