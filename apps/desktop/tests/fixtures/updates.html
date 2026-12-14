@@ -1,0 +1,48 @@
+<!doctype html>
+<link rel="stylesheet" href="../../src/style.css">
+<div id="app"></div>
+<script type="module">
+  import { mount } from 'svelte';
+  import { App } from '../../index.ts';
+  window.requests = [];
+  const png = await new Promise(done => document.createElement('canvas').toBlob(done));
+  let edited = true;
+  window.isTauri = true;
+  window.__TAURI_INTERNALS__ = {
+    transformCallback: () => 1,
+    async invoke(command, args) {
+      switch (command) {
+        case 'plugin:event|listen': return 1;
+        case 'model_catalog': return [{ id: 'lite', label: 'Light', refinement: false }];
+        case 'library_entries': return [{ id: 'test', name: 'test.png', tags: [], favorite: false, imported_us: 0 }];
+        case 'save_status': return ['safe', ''];
+        case 'reopen_project':
+        case 'result_preview': return png.arrayBuffer();
+        case 'edit_photo':
+          edited = args.action === 'redo';
+          return png.arrayBuffer();
+        case 'edit_state': return { model: 'Light', device: 'CPU', corrected: edited, width: 300,
+          height: 150, undo: edited, redo: !edited, reset: edited, settings: [0, 0, 0], edge: 'standard' };
+        default: throw new Error(command);
+      }
+    },
+  };
+  const updates = {
+    automatic: sessionStorage.supportsAuto && {
+      enabled: localStorage.auto === 'true',
+      async setEnabled(enabled) {
+        localStorage.auto = String(enabled);
+      },
+      async prepareForNextLaunch(version) {
+        window.requests.push('prepare ' + version);
+        return sessionStorage.preparation;
+      },
+    },
+    async check() {
+      window.requests.push('check');
+      if (sessionStorage.delay) await new Promise(done => window.finishCheck = done);
+      return { status: sessionStorage.outcome || 'current', version: '2.0.0' };
+    },
+  };
+  mount(App, { target: document.getElementById('app'), props: { updates } });
+</script>

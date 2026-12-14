@@ -69,6 +69,7 @@ apps/desktop/tests/fixtures/backdrop.mjs
 apps/desktop/tests/fixtures/brush.mjs
 apps/desktop/tests/fixtures/edges.mjs
 apps/desktop/tests/fixtures/mask.mjs
+apps/desktop/tests/fixtures/updates.html
 apps/desktop/tests/fixtures/viewport.html
 apps/desktop/tests/gallery.mjs
 apps/desktop/tests/header.mjs
@@ -79,6 +80,7 @@ apps/desktop/tests/linux-input.sh
 apps/desktop/tests/models.mjs
 apps/desktop/tests/startup.ps1
 apps/desktop/tests/ui.mjs
+apps/desktop/tests/updates.mjs
 apps/desktop/tests/viewport.mjs
 apps/desktop/tests/window.mjs
 apps/desktop/tsconfig.json

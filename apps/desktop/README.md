@@ -279,7 +279,12 @@ an unreachable HTTPS proxy. The test removes its temporary model directory.
 Open the lower-left **Settings** gear from Home or the editor. In **General**,
 choose Automatic or CPU only and optionally preload the model at startup.
 Preloading uses extra memory to speed up the first cutout. **Updates** shows
-the installed version and whether update checks are available. Escape returns
+the installed version and the last check result for that version. This source
+build has no update service, so its update controls are disabled and it sends
+no update requests. On supported builds, use **Check now** or opt into checks
+at startup. Automatic installation is a separate opt-in that requires platform
+support for verifying updates and applying them before a subsequent launch.
+The editor never installs an update or restarts itself. Escape returns
 to the previous screen with the active edit intact. The WebView saves preferences
 locally. The device selector beside Remove background updates the same choice.
 Automatic tries CUDA on Windows x64 and explains any CPU fallback. CPU only
