@@ -12,7 +12,8 @@ try {
   const choice = name => page.getByRole('checkbox', { name, exact: true });
   async function setup(options = {}) {
     await page.goto(server.resolvedUrls.local[0] + '?' + new URLSearchParams(options));
-    await button('Models').click();
+    await button('Settings').waitFor();
+    await page.keyboard.press('Control+m');
     await button('Set up offline use').click();
     await choice('General').waitFor();
   }
@@ -120,10 +121,11 @@ try {
   await submit.click();
   await page.getByText(/Downloading · 50%/).waitFor();
   await page.keyboard.press('Escape');
-  await button('Processing settings').click();
+  await button('Settings').click();
   await page.getByText(/Offline setup in progress/).waitFor();
   await page.keyboard.press('Escape');
-  await button('Models').click();
+  await button('Settings').waitFor();
+    await page.keyboard.press('Control+m');
   await page.getByText(/Downloading · 50%/).waitFor();
   await page.evaluate(() => window.finish());
   await page.getByText(/Download total.*0 MB/).waitFor();

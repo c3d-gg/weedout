@@ -17,10 +17,10 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
   import { Channel, invoke } from '@tauri-apps/api/core';
-  import { Button, Dialog } from '@weedout/ui';
+  import type { Snippet } from 'svelte';
+  import { Button } from '@weedout/ui';
   import Acceleration, { accelerationBusy, offlineSetup } from './Acceleration.svelte';
   import Reference from './Reference.svelte';
-
   import BatchSetup from './BatchSetup.svelte';
   let batch = $state(false);
 
@@ -30,7 +30,7 @@
   };
   type Info = [source: string, bytes: number, status: keyof typeof labels, external: boolean, digest: string];
   type Advice = [id: string, threads: number, memory: number | null, eligible: boolean];
-  let { model = $bindable(), device, loadCatalog, recovery }: { recovery?: string; loadCatalog: LoadCatalog; model: string; device: string } = $props();
+  let { model = $bindable(), device, loadCatalog, recovery, children }: { children: Snippet<[Snippet]>; recovery?: string; loadCatalog: LoadCatalog; model: string; device: string } = $props();
   let selector = $state<HTMLSelectElement>();
   let cancel = $state<HTMLButtonElement>();
   let action = $state<HTMLButtonElement>();
@@ -111,8 +111,9 @@
   }
 </script>
 
-<Dialog title="Models" shortcut="Control+M">
-  {#snippet trigger()}Models{/snippet}
+<!-- Keep transfer state alive when Settings closes or switches tabs. -->
+{@render children(content)}
+{#snippet content()}
   {#if batch}
     <BatchSetup bind:model {device} {loadCatalog} oncontinue={() => batch = false} />
   {:else}
@@ -184,4 +185,4 @@
     <Acceleration bind:this={acceleration} />
   </section>
   {/if}
-</Dialog>
+{/snippet}

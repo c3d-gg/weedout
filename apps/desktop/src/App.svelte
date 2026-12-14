@@ -6,7 +6,7 @@
   import { onMount, tick } from 'svelte';
   import { Button } from '@weedout/ui';
   import { PhotoViewport } from '../index';
-  import { openModels, type Entry as ModelEntry } from './Models.svelte';
+  import Models, { openModels, type Entry as ModelEntry } from './Models.svelte';
   import Header from './Header.svelte';
   import Export from './Export.svelte';
   import Storage from './Storage.svelte';
@@ -15,6 +15,7 @@
   import Library, { type Entry } from './Library.svelte';
   import Comparison from './Comparison.svelte';
 
+  let preferences: ReturnType<typeof Preferences>;
   let model = $state(localStorage.getItem('processing.model') || 'lite');
   $effect(() => localStorage.setItem('processing.model', model));
   let device = $state(localStorage.getItem('processing.device') === 'cpu' ? 'cpu' : 'auto');
@@ -62,7 +63,8 @@
   let error = $state('');
 
   type Status = [string, string];
-  let retain = $state(false);
+  let retain = $state(localStorage.getItem('library.retain') === 'true');
+  $effect(() => localStorage.setItem('library.retain', String(retain)));
   let entries = $state<Entry[]>([]);
   let libraryError = $state('');
   let status = $state<Status>(['empty', '']);
@@ -358,14 +360,14 @@
   {:else}<span class="shrink-0 text-muted">Private · in memory only</span>{/if}
 {/snippet}
 
-<Header recovery={home ? undefined : photo?.recovery} {loadCatalog} bind:model={() => model, chooseModel} {device} {home} disabled={exporting || adjusting || !!photo?.editing} goHome={() => navigate(true)} />
+<Header manageModels={() => preferences.manageModels()} {home} disabled={exporting || adjusting || !!photo?.editing} goHome={() => navigate(true)} />
 {#if closeBlocked && !busy}
   <p role="alert" class="text-center">Weedout stayed open while opening a photo. Try closing again.</p>
 {/if}
 <input hidden type="file" accept="image/jpeg,image/png,image/webp" bind:this={picker}
   onchange={() => { open(picker.files); picker.value = ''; }} />
 {#if home}
-  <main class="mx-auto grid min-h-[calc(100dvh-40px)] max-w-6xl content-center items-center gap-8 px-5 py-8 md:grid-cols-2 md:gap-12 md:px-12">
+  <main class="mx-auto grid min-h-[calc(100dvh-88px)] max-w-6xl content-center items-center gap-8 px-5 py-8 md:grid-cols-2 md:gap-12 md:px-12">
     <section class="mx-auto grid min-w-0 w-full max-w-md gap-5">
       <div>
         <p class="mb-2 font-mono text-xs tracking-widest text-accent">Local background removal</p>
@@ -393,7 +395,6 @@
         <p class="mt-4 text-xs text-muted">JPEG · PNG · WebP</p>
       </div>
       <div class="flex flex-wrap justify-center gap-1">
-        <Preferences bind:device />
         <Storage refresh={refreshLibrary} />
       </div>
       {#if fallback}
@@ -414,7 +415,7 @@
 {#if photo}
   {#key photo.url}
     <div hidden={home}>
-      <main class="grid min-h-[calc(100dvh-40px)] grid-cols-1 grid-rows-[1fr_auto_auto] gap-1 p-2 sm:gap-4 sm:p-5">
+      <main class="grid min-h-[calc(100dvh-88px)] grid-cols-1 grid-rows-[1fr_auto_auto] gap-1 p-2 sm:gap-4 sm:p-5">
         <PhotoViewport bind:reconciling={photo.reconciling} bind:recovery={photo.recovery} bind:metadata={photo.metadata} photoId={photo.id} original={photo.url} bind:displayed={photo.displayed} bind:result={photo.result} name={photo.name}
           bind:adjusting cpu={device} bind:editing={photo.editing} disabled={home || photo.running || exporting} />
         <div class="grid gap-2">
@@ -439,3 +440,11 @@
     </div>
   {/key}
 {/if}
+
+<footer class="sticky bottom-0 z-20 flex h-12 items-center bg-stage px-3">
+  <Models recovery={home ? undefined : photo?.recovery} {loadCatalog} bind:model={() => model, chooseModel} {device}>
+    {#snippet children(models)}
+      <Preferences bind:this={preferences} bind:retain {busy} bind:device {models} />
+    {/snippet}
+  </Models>
+</footer>
