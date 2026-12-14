@@ -198,7 +198,11 @@ scripts/update-fixture.rs
 SECURITY.md
 site/cutout.webp
 site/index.html
+site/llms.txt
 site/panda.webp
+site/robots.txt
+site/share.jpg
+site/sitemap.xml
 site/weedout.svg
 SOURCE.txt
 THIRD_PARTY.md

@@ -168,7 +168,8 @@ Third-party adaptations retain their own [notices](../../THIRD_PARTY.md).
   The screenshot shows Weedout's Compare view after running BiRefNet General
   Lite on CPU with an AI-generated red panda photo. The site includes
   WebP copies of that photo and its cutout made with BiRefNet General Lite
-  via ONNX Runtime on CPU. The [inventory check](../../scripts/source.mjs)
+  via ONNX Runtime on CPU. Its social preview JPEG is a browser capture
+  of the landing page adapted for link previews. The [inventory check](../../scripts/source.mjs)
   pins the asset hashes. Review changes visually and
   verify authorship before accepting new art. System font stacks use
   Segoe UI, Cascadia Mono and fallbacks. No font files are distributed.

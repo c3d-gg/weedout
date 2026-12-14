@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://weedout.c3d.gg/sitemap.xml
