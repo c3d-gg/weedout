@@ -176,6 +176,7 @@ docs/release/audit.md
 docs/release/notes.md
 docs/release/README.md
 docs/release/verification.md
+docs/release/windows.md
 docs/testing.md
 LICENSE
 package.json
@@ -214,6 +215,9 @@ scripts/runtime.test.mjs
 scripts/source.mjs
 scripts/source.test.mjs
 scripts/startup.py
+scripts/windows.mjs
+scripts/windows.nsi
+scripts/windows.test.mjs
 SECURITY.md
 site/cutout.webp
 site/index.html
