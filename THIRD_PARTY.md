@@ -281,6 +281,23 @@ Verify `lib/libonnxruntime.so.1.26.0` staged as `libonnxruntime.so`,
 and the archive's LICENSE and ThirdPartyNotices.txt staged as `ORT-LICENSE`
 and `ORT-ThirdPartyNotices.txt` in the final package.
 
+## Eigen source for ONNX Runtime 1.26.0
+
+The [ONNX Runtime notices](https://github.com/microsoft/onnxruntime/blob/v1.26.0/ThirdPartyNotices.txt)
+list Eigen under the Mozilla Public License 2.0. To obtain the source used by
+the [default build recipe](https://github.com/microsoft/onnxruntime/blob/v1.26.0/cmake/external/eigen.cmake),
+download the [Eigen source ZIP](https://github.com/eigen-mirror/eigen/archive/1d8b82b0740839c0de7f1242a3585e3390ff5f33/eigen-1d8b82b0740839c0de7f1242a3585e3390ff5f33.zip)
+pinned in the [dependency manifest](https://github.com/microsoft/onnxruntime/blob/v1.26.0/cmake/deps.txt)
+(SHA-1 `05b19b49e6fbb91246be711d801160528c135e34`). Extract it and apply
+[s390x-build.patch](https://raw.githubusercontent.com/microsoft/onnxruntime/v1.26.0/cmake/patches/eigen/s390x-build.patch)
+then [s390x-build-werror.patch](https://raw.githubusercontent.com/microsoft/onnxruntime/v1.26.0/cmake/patches/eigen/s390x-build-werror.patch)
+from the Eigen source root using `patch --binary --ignore-whitespace -p1` for each.
+
+The [vcpkg build](https://github.com/microsoft/onnxruntime/blob/v1.26.0/cmake/external/onnxruntime_external_deps.cmake)
+can use an external Eigen package. The default recipe does not establish
+which Eigen sources Microsoft used or which code the Windows and Linux CPU
+binaries or optional Windows GPU wheel contain.
+
 ## Optional Windows x64 acceleration
 
 [Acceleration](apps/desktop/src/Acceleration.svelte) starts installation or
