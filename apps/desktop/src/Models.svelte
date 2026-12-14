@@ -18,8 +18,11 @@
   import { tick, untrack } from 'svelte';
   import { Channel, invoke } from '@tauri-apps/api/core';
   import { Button, Dialog } from '@weedout/ui';
-  import Acceleration from './Acceleration.svelte';
+  import Acceleration, { accelerationBusy, offlineSetup } from './Acceleration.svelte';
   import Reference from './Reference.svelte';
+
+  import BatchSetup from './BatchSetup.svelte';
+  let batch = $state(false);
 
   const labels = {
     missing: 'Not installed', invalid: 'Invalid size or SHA-256',
@@ -82,7 +85,7 @@
   }
 
   async function download() {
-    if (running || scanning) return;
+    if (offlineSetup.running || running || scanning) return;
     const id = selected;
     const details = info[id];
     if (!details || details[3] || verified(id)) return;
@@ -110,7 +113,11 @@
 
 <Dialog title="Models" shortcut="Control+M">
   {#snippet trigger()}Models{/snippet}
+  {#if batch}
+    <BatchSetup bind:model {device} {loadCatalog} oncontinue={() => batch = false} />
+  {:else}
   <section {@attach () => { void untrack(() => scan(true)); }} class="mt-4 grid grid-cols-1 gap-3 text-sm">
+    <Button disabled={running || scanning || accelerationBusy()} onclick={() => batch = true}>Set up offline use</Button>
     <h3 class="font-semibold">Background removal</h3>
     {#if advice}
       <p>Recommended · {label(advice[0])}</p>
@@ -176,4 +183,5 @@
     <Button variant="ghost" disabled={running || scanning} onclick={recheck}>Rescan</Button>
     <Acceleration bind:this={acceleration} />
   </section>
+  {/if}
 </Dialog>
