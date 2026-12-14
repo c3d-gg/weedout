@@ -54,7 +54,7 @@
     storage = await invoke<[string, number | null][]>('component_storage').then(Object.fromEntries).catch(() => undefined);
   }
   async function remove(id: string) {
-    if (removing || !storage || confirming !== id) return;
+    if (removing || running || offlineSetup.running || accelerationBusy() || !storage || confirming !== id) return;
     removing = true;
     confirming = notice = error = '';
     try {
@@ -64,7 +64,7 @@
       await scan();
       acceleration?.rescan();
       if (id === 'nvidia') notice = 'NVIDIA acceleration removed. Automatic will fall back to CPU.';
-      else if (id === 'matte') notice = 'Fine detail removed. New photos set to Fine detail will use Standard.';
+      else if (id === 'matte') notice = 'Fine detail removed. Standard replaces it for new photos.';
       else {
         const remaining = entries.filter(item => !item.refinement && verified(item.id));
         const next = remaining.find(item => item.id === advice?.[0]) ?? remaining[0];
@@ -124,11 +124,12 @@
   }
 
   async function download() {
-    if (offlineSetup.running || running || scanning) return;
+    if (offlineSetup.running || running || scanning || removing) return;
     const id = selected;
     const details = info[id];
     if (!details || details[3] || verified(id)) return;
     failure = undefined;
+    confirming = '';
     error = '';
     received = 0;
     running = true;
@@ -221,7 +222,7 @@
       {:else if external}
         <p>Using WEEDOUT_WEIGHTS. Clear it and restart to download here.</p>
       {:else if !verified(selected)}
-        <Button bind:ref={action} disabled={scanning} onclick={download}>{failure?.id === selected ? 'Retry' : status === 'missing' ? 'Download' : 'Repair'}</Button>
+        <Button bind:ref={action} disabled={scanning || removing || offlineSetup.running} onclick={download}>{failure?.id === selected ? 'Retry' : status === 'missing' ? 'Download' : 'Repair'}</Button>
       {/if}
     {:else if scanning}
       <p role="status">Checking local models…</p>
@@ -251,16 +252,17 @@
 
 {#snippet removal(id: string, name: string)}
   {#if storage?.[id] && !scanning}
+    <Button variant="ghost" disabled={running || removing || accelerationBusy() || offlineSetup.running}
+      aria-expanded={confirming === id} onclick={() => confirming = confirming === id ? '' : id}>
+      {confirming === id ? 'Keep files' : 'Remove ' + name}
+    </Button>
     {#if confirming === id}
-      <div class="grid gap-2 rounded-lg border border-line p-3">
+      <div role="group" aria-label="Confirm removal of {name}" class="grid gap-2 rounded-lg border border-line p-3">
         <p>Remove {name}? Free up to {size(storage[id])}. Saved edits stay editable and exportable.</p>
         <p>{id === 'nvidia' ? 'Automatic will use CPU.' : id === 'matte' ? 'Fine detail will require another download.'
           : 'New cutouts will need another installed removal model or a download.'}</p>
-        <Button variant="ghost" onclick={() => confirming = ''}>Keep files</Button>
-        <Button disabled={running || accelerationBusy()} onclick={() => remove(id)}>Confirm removal</Button>
+        <Button disabled={running || accelerationBusy() || offlineSetup.running} onclick={() => remove(id)}>Confirm removal</Button>
       </div>
-    {:else}
-      <Button variant="ghost" disabled={running || removing || accelerationBusy()} onclick={() => confirming = id}>Remove {name}</Button>
     {/if}
   {/if}
 {/snippet}

@@ -249,7 +249,15 @@ eligibility. With less or unknown memory, or neither compute option, we
 suggest Lite (224,005,088 bytes). These are advisory thresholds. Eligibility
 doesn't establish CUDA execution. Check the device reported during processing.
 
-**Rescan** checks local files offline. **Repair** replaces damaged weights
+Open **Manage models** from Processing. **Verify** and **Rescan** check files
+offline. Installed storage counts managed weights and extracted NVIDIA files,
+including damaged files. Downloads use archive or model sizes. Shared and
+external files are excluded. Confirm removal after reviewing the space estimate.
+If files are busy, finish processing or restart with preloading off and retry.
+Removing the default model switches new photos to another verified model when
+available. Saved edits still open, edit and export without any weights.
+
+**Repair** replaces damaged weights
 only after verification. Reopen Models to see progress or a transfer failure.
 Rescan clears the previous transfer error and checks the current installation.
 If the catalog fails to load at startup, preload is skipped and the saved
@@ -268,7 +276,7 @@ after changing environment variables. Weedout never searches other installs.
 
 After building the embedded app, run
 `pnpm --filter @weedout/desktop exec node tests/models.mjs` for a fresh
-offline status check and failed repair. The test sends Ctrl+M to the isolated
+offline status check, failed repair and confirmed removal. The test sends Ctrl+M to the isolated
 WebView before any click. It waits for the first render because WebView2
 occasionally reported focus but delivered no keydown immediately after the
 Models button appeared. This checks WebView input. Physical keyboard routing

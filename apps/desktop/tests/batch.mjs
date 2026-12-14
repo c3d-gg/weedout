@@ -78,7 +78,9 @@ try {
   await button('Verify').click();
   await button('Remove lite').click();
   await page.getByText(/Free up to 220 MB/).waitFor();
-  await button('Keep files').click();
+  assert.ok(await button('Keep files').evaluate(el => el === document.activeElement));
+  await button('Keep files').press('Enter');
+  assert.ok(await button('Remove lite').evaluate(el => el === document.activeElement));
   assert.equal(await page.evaluate(() => window.attempts), 0);
   await button('Remove lite').click();
   await button('Confirm removal').click();
@@ -112,7 +114,6 @@ try {
   await page.getByRole('button', { name: 'Standard', pressed: true }).waitFor();
   await page.getByText(/NVIDIA acceleration needs a download/).waitFor();
 
-  await setup();
   await page.goto(server.resolvedUrls.local[0]);
   assert.ok(await button('Select image').isEnabled());
   const tour = button('Quick tour');
