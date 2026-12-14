@@ -214,3 +214,114 @@ default storage in a disconnected disposable VM. Repeat Ubuntu with in-app
 acquisition before disconnecting and explicitly select CPU only. The
 portable workflow supports hosted verification. Candidate CI, updater
 verification and publication remain separate.
+
+## Release reconciliation · #24
+
+### Provenance follow-up
+
+At `87f10a51fceb11287e5346ff15f1f3d4cf3eed10`, 314 distinct registry
+versions across both notice lists matched locked crate hashes and the
+selected license files (261 Windows and 289 native Linux). Filename
+matching missed source headers. The new [generator](scripts/notices.mjs)
+pins futures-channel queue, image JPEG transform, tao keyboard and Linux
+memoffset raw-field notices. Review the final archives independently.
+These counts describe that earlier build only.
+
+The x64 static loader in webview2-com-sys 0.39.1 matches
+[Microsoft.Web.WebView2 1.0.3800.47](https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.3800.47/microsoft.web.webview2.1.0.3800.47.nupkg)
+byte for byte. Package SHA-256
+`56c9f26bdd07916a2d1949fb58a5c7e434dfa1173577dca879206050c4e718db`.
+.NET 10.0.404 `dotnet nuget verify --all` passed Microsoft author and
+NuGet.org countersignature verification. Static library SHA-256
+`89c6b872783b8f6c3cedbff618adb42082d455c615453ae10cfc753f1e8f25d8`.
+Review SDK LICENSE.txt and NOTICE.txt (including ANTLR) separately.
+Matching bytes do not establish original acquisition, runtime version,
+which components survived linking or redistribution rights.
+
+Scope checks also found a host proc-macro use of schemars_derive's
+regex helper, a wasm-only uuid RNG credit and keyboard-types diagrams
+referenced by documentation. The image 0.25.10 doc-comment adaptation
+credits Guillaume Gomez. It expands even outside rustdoc, attaching
+README documentation to an empty extern block. No callable code was
+identified there. Review attribution scope and the dated moxcms and
+pxfm BSD headers before clearance. These findings cannot exclude other
+generated or embedded material.
+
+### Private candidate · 14 December 2026
+
+Both release archives used **`6bfc8927b9014f3bd4727f603b110ae31ef8464f`**
+including performance evidence at `6db7373c983965054a4e3216943edbe9276b3009`.
+The later Linux test driver and this record are outside the packages.
+
+| Portable v0.1.1 archive | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Weedout-0.1.1-windows-x64.zip | 10359468 | `571deee94f971f1e98e916abe4ef0edfbc957efe921d5f1defb75018e0a40a4f` |
+| Weedout-0.1.1-ubuntu-amd64.tar.gz | 13677033 | `adb38fa89f2d27aa6bd43914d7b18c4953f83b78245af795bdc4b28fc499e0f2` |
+
+**Passed locally.** Fresh LF Git exports on Windows x64 build 26300,
+Node 24.19.0, pnpm 11.20.0 and Rust 1.100.1. Checked 190 paths with
+`node scripts/source.mjs` before dependencies, frozen offline install,
+workspace formatting and separate rustfmt on the fixture, `pnpm check`
+(131 Rust passes, 18 ignored, four viewport tests, clean Svelte checks)
+and all eight desktop UI suites. Used cached Cargo builds, verified Lite
+and pinned CPU archives. Ran runtime tests and locked release packaging
+on Windows and in Ubuntu 26.04.1 WSL2, WebKitGTK 2.52.6, GTK 3.24.52,
+private Xvfb, isolated networking and dependency overlays. Used Windows
+frontend output and Tailwind license in WSL. Both passed stage comparison,
+installed Home, CPU fallback, processing, edits, PNG export, reopen,
+removal, sentinel and notice checks. Sidecars matched independently.
+Each archive has 12 files, including 261 Windows or 289 Linux Rust
+entries in DEPENDENCIES.txt. Neither bundles models or NVIDIA packages.
+
+The Windows executable matched its build output and CodeView identifier
+in the PDB. Public symbols included the JPEG encoder, IJG transform and
+WebView2 creation function. The staged static loader matched the hash
+above. Linux ELF symbols also included the JPEG encoder and transform.
+This establishes inclusion without demonstrating user-triggered JPEG
+encoding. Linux required libdbus-1.so.3 with 37 undefined D-Bus functions.
+The libdbus-sys fingerprint selected pkg-config without vendoring.
+No D-Bus library was packaged. These checks leave the rights review open.
+
+**Updater passed at source level.** On both targets used the
+[controlled rehearsal](RELEASE.md#update-rehearsal) with the tagged
+v0.1.0 Rust code, unchanged in this candidate. Three tests passed per OS.
+Each selected its own v0.1.1 archive, saved identical bytes, rejected
+one-bit damage, short and extra bytes without residue, reused a valid
+file and refused existing same-size and shorter conflicts without fetching.
+The same metadata gave no update for 0.1.1. A negative Windows trial
+with a wrong digest on the earlier archive failed verification as expected.
+The extended UI journey passed on both tagged and candidate frontend
+source. A simulated bridge exercised defaults, offline startup, opt-in
+and delayed success or digest rejection across private undo and redo
+without a Library save. It cannot demonstrate persistence or native transfer.
+Exact released executable against controlled HTTPS remains **blocked**
+without an isolated fixture guest. Live detection, downloaded bytes and
+hosted CI remain pending authorized release work.
+
+**Installed journeys.** Reused the synthetic #22 procedure with cached
+Lite. Windows isolated restart, controls and guarded close passed.
+CPU-only and Automatic fallback both produced 300×150 PNGs. All five
+exports including reopened current and previous projects were byte
+identical (SHA-256 `24bcde56c4203ed1e02ea4e46201197cce336ddcb247566088ed44b07bded104`).
+Removal preserved 21 checked files including the old program, sentinel,
+weights, two projects and exports. Windows used browser DNS blocking
+and an unreachable HTTPS proxy. This does not prove full disconnection.
+
+Ubuntu reopened both generations and all four 384×256 exports matched
+the earlier RGBA digest. GTK picker assertions recurred. **Shutdown failed.**
+The last reopen logged `corrupted double-linked list`. In a separate
+model-free five-run series all exports matched and all foreground and
+network exits were zero. The web process aborted on run four and
+segfaulted on run five. Keep #22 open. Neither platform repeated online
+acquisition, clean-VM checks or file-access tracing on these archives.
+
+Ubuntu removal also preserved all 21 checked files, including both
+synthetic projects, old installation, model, inputs, exports and sentinel.
+The tracked private Linux input journey passed once, then failed during
+picker teardown when AT-SPI advertised Text but dropped the interface
+before the read. Driver-only `e8ea10528e34e9c36ae4e6ffa2bfe804fdb5a3b2`
+extends the existing bounded retry to that error. The full rerun passed
+drop, private X11 paste, replacement and close guards, focused search
+and tags, picker and retention. Both completed journeys logged clean
+Weedout and WebKit exits and two bwrap SIGKILLs at the second close.
+This result does not resolve the separate model-free shutdown failures.
