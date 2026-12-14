@@ -11,7 +11,13 @@ empty directories. Compared v0.1.0 (`457b91f`) and the #22 build
 (`87f10a5`) with GPUI `6f0e3fa` on one Windows 11 x64 host, Ryzen 7 5700X,
 RTX 5070 Ti, driver 621.47. Scope is Lite, Standard edges, transparent PNG.
 See [reproduction](#repeating-the-comparison) for the exact runtime and model
-hashes. Verified both bundled CPU DLLs, Lite and all 33 CUDA files. Used
+hashes. Rechecked Lite and all 33 CUDA files. Both extracted copies of
+`onnxruntime.dll` matched the CPU digest in the reproduction table. Both copies of
+`onnxruntime_providers_shared.dll` had SHA-256
+`679ca9a81354d15e150f885a3ce1b52e08e05d2f7e8d8cb5fab32be1f1f9eecb`
+(cross-package agreement only). Both CPU probes used the absolute path to
+the candidate's main DLL via `ORT_DYLIB_PATH`, without a per-process hash
+check. CUDA runs cleared that override with `MATCH_VERIFY=1`. Used
 fresh app profiles, disabled preload and retention, blocked external WebView
 DNS and background networking and set a closed loopback HTTPS proxy.
 No downloads or clipboard input. This tests cached offline use without a
@@ -33,34 +39,56 @@ GPUI desktop comparison for those measures.
   check the adopted edge and device, and use `Export::encode_png`. Run
   `paired/run.py 1 6 cuda cpu` with `MATCH_VERIFY=1`, a shared scratch CUDA
   cache and candidate first on odd rounds. Check five device reports per
-  process. Exclude prime, decode, previews and disk. Keep the post-large
-  brush exercise. Report change between medians and median within-pair
-  change. Either over +5% is a miss.
+  process. Time GPUI `Sessions::process` against `start_processing` through
+  `run_with_edge(Standard)` and `complete_processing`. Time GPUI render
+  through `export_png` against `start_export` through PNG encoding to an
+  empty memory cursor. Exclude prime, decode, previews and disk. Keep the
+  post-large brush exercise. Report change between medians and median
+  within-pair change. Either over +5% is a miss.
+* **Engine peaks.** In `paired/run.py` open a fresh Windows PDH query before
+  each spawn. Until exit, sum psutil RSS over the root and recursive children.
+  Separately sum `GPU Process Memory(*)\Dedicated Usage` large integer values
+  whose instance PID (second underscore-separated field) belongs to that
+  tree. Skip vanished processes and sleep 100 ms between collections. Keep
+  independent maxima per process run, divide bytes by 2²⁰ and take medians
+  by device and build. Dedicated usage measures residency.
 * **Desktop.** Use the [desktop procedure](#desktop-procedure), selecting
-  Standard before Remove background. Wait for the displayed Lite CUDA result.
-  Time Save through the visible confirmation, including the process-owned
-  dialog and disk. Count PNGs and brush patches separately. Measure response
+  Standard before Remove background. Start immediately before Playwright's
+  Remove background click and stop when Cutout ready is visible. Verify
+  Showing … CUDA separately afterward. Time the Save PNG click the same
+  way through visible `PNG saved.`, including the process-owned dialog and
+  disk. Count PNGs and brush patches separately. Measure response
   body reads after headers and blob URL creation to image load. Neither
   captures the full command. Sample tree working sets and dedicated GPU
   residency by PID about every 100 ms plus collection overhead. Shared pages
   may count repeatedly and short peaks may be missed.
-* **Historical Home.** In a disposable GPUI source copy apply the GPUI part
-  of the kit's idle instrumentation. Redirect settings, Library, models and
-  CUDA to scratch, seed tour-seen and preload off, close onboarding after
-  hardware discovery and signal readiness after two frame callbacks with
-  import enabled. Use the same Lite and CUDA files. GPUI has no WebView
-  transfer. The packaged timer includes debugging attachment and two browser
-  callbacks after Select image appears. This compares usable Home proxies,
-  with different instrumentation and uncontrolled OS file caches. It cannot
-  establish time to first presented frame.
+* **Home proxies.** Start both clocks immediately before spawn. In a
+  disposable GPUI copy apply the kit's idle instrumentation. Redirect
+  settings, Library, models and CUDA to scratch, seed tour-seen and preload
+  off and use the same Lite and CUDA files. After hardware discovery,
+  require a nonmodal render with empty, enabled import. Signal via file
+  after two nested frame callbacks. Stop on marker detection (1 ms polling).
+  The packages include CDP attachment, Playwright waiting for visible
+  Select image and two animation callbacks. Stop before querying scale and
+  viewport. The driver does not check discovery or enabled import at this
+  endpoint. Neither proxy measures first presentation.
+* **Idle.** Anchor GPUI to marker detection, sampling working sets at 28,
+  29 and 30 s. Report the last sample and read dedicated GPU once afterward.
+  For packages write a ready file after the viewport queries and wait 31 s.
+  Use the first monitor sample ≥30 s after that file's modification time
+  and query private working sets then. Both anchors follow readiness.
 
 ### Shared engine results
 
-**Passed the aggregate 5% checks.** Six fresh pairs per device. All 96
-full-size outputs matched the expected dimensions, source RGB including
-hidden colors and device-specific alpha. No fallback. Repeated PNGs within
-each build and device were byte-identical. Values are GPUI → Weedout in ms,
-followed by the two percentage changes defined above.
+**Warm inference and export remain open.** The original six pairs per device
+include compiler activity and uneven load. Neither pooled statistic exceeded
++5%, but only 0/6 CPU and 1/6 CUDA pairs qualified as quiet. The separate
+follow-up below found a quiet CUDA miss.
+
+All 96 original full-size outputs matched expected dimensions, source RGB
+including hidden colors and device-specific alpha. No fallback. Repeated
+PNGs within each build and device were byte-identical. The table includes
+all original pairs, GPUI → Weedout in ms followed by the two changes above.
 
 | Device and case | Warm ms | Change % | Export ms | Change % |
 | --- | ---: | ---: | ---: | ---: |
@@ -78,29 +106,97 @@ took 17.25 → 23.57 s while the shared cache was still growing. Median peak
 tree RSS was 6104 → 6203 MiB CPU and 1382 → 1383 MiB CUDA. Median dedicated
 GPU peaks were zero CPU and 6564 → 6132 MiB CUDA.
 
-Before each process require a half-second CPU sample ≤20%, no observed
-compiler, GPU utilization ≤20% and usage below 6000 MiB. The runner then
-checks for compilers and linkers about every 100 ms during each process.
-Zero hits cannot rule out activity between samples. Load still varied.
-Estimated outside CPU ranged from 16.30–39.92% on CPU and 7.70–29.11% on
-CUDA. Pairs with no compiler hits (CPU 1, 5, 6 and CUDA 1, 2, 4–6) also
-passed both aggregate measures. Only CUDA 6 met the stricter quiet criteria
-(zero hits, both outside CPU estimates ≤15% and within 5 percentage points) and
-passed each check. No quiet CPU conclusion. Of 48 warm comparisons nine
-exceeded +5%. CPU large was 6528 → 7447 ms in pair 1 but 5938 → 5730 ms
+#### Load and pair selection
+
+Before each spawn require host CPU ≤20% over 0.5 s, no observed compiler,
+GPU utilization ≤20% and GPU usage <6000 MiB. During each process check
+for rustc, link, cl, lld-link, clang and rust-lld at each peak sample.
+Hits count samples with any such process, without locating it within a
+timed operation. Zero hits cannot exclude activity between samples.
+
+| Original probes | Pre-spawn CPU | Host CPU over process | Estimated outside CPU | Compiler hits by pair (GPUI / Weedout) |
+| --- | --- | --- | --- | --- |
+| CPU | 6.1–18.9% | 53.4–73.9% | 16.30–39.92% | 2 (4 / 6), 3 (7 / 4), 4 (6 / 0) |
+| CUDA | 12.1–19.7% | 14.4–35.4% | 7.70–29.11% | 3 (3 / 0) |
+
+Estimate outside CPU from spawn through exit detection by subtracting
+100 × last sampled root user and system seconds / elapsed seconds / logical
+CPU count from host CPU percent. Sampling overhead and uncaptured final
+ticks affect the estimate. Quiet requires zero compiler hits, both outside
+estimates ≤15% and a difference ≤5 percentage points. Only CUDA 6 qualified
+(12.59 → 7.70%). Its small warm time was 237.26 → 236.36 ms (−0.38%).
+All eight checks were within target in this pair.
+
+Restricting the original series to complete pairs without compiler hits
+leaves CPU 1, 5, 6 and CUDA 1, 2, 4–6. These are still load-sensitive.
+Changes below are between medians / median within pairs, in percent.
+
+| Case | CPU warm | CPU export | CUDA warm | CUDA export |
+| --- | ---: | ---: | ---: | ---: |
+| Small | +1.50 / +4.37 | −8.63 / −4.44 | −0.75 / −0.38 | −25.72 / −16.18 |
+| Large | −2.74 / −2.72 | −15.50 / −15.50 | −6.64 / −1.24 | −31.43 / −24.80 |
+| Fine | −5.00 / −0.15 | −25.74 / −32.80 | −0.68 / −1.40 | −27.34 / −34.84 |
+| Translucent | +0.25 / −0.13 | −33.14 / −29.00 | −4.23 / −0.21 | −28.41 / −30.99 |
+
+Across all original pairs, nine of 48 warm comparisons exceeded +5%.
+CPU large was 6528 → 7447 ms in pair 1 but 5938 → 5730 ms
 in pair 6 under lower load. Only two single exports missed, both small
 (CPU 6, 256 → 286.4 µs and CUDA 5, 162 → 182.3 µs).
 
-To investigate, run `paired/controls.py 1` against each device's verified
-pixels. Alternate both exporters in one process, two warm-ups and 40 timed
-pairs per case, six processes per pixel set. Decode after timing and require
-each RGBA8 image to match the source dimensions and pixels. All 1,920 timed
-pairs passed. Median process p50 for small improved 26.54% on CPU pixels
-and 24.70% on CUDA pixels. No process showed a median slowdown over 5% on
-any case. This isolates repeated exports, leaving the single-run outliers
-unexplained. The separate [release workflow](#repeating-the-comparison)
+#### Repeated export controls
+
+Run the kit's `paired/controls.py 1`. It verifies each device's round 1
+reference pixels and stages each set as relative `target/ref-cuda1` in a
+separate working directory. Both exporters run on CPU in one process.
+Device labels identify pixel origin. In both `candidate.rs` and `exports.rs`
+replace the candidate pixel `write_to` with `job.encode_png(&mut bytes).unwrap()`.
+In `exports.rs` replace compressed-byte equality with decoding both outputs
+after timing and comparing each RGBA8 buffer, including dimensions, to
+the original. Alternate which exporter starts. Use two warm-up pairs and
+40 timed pairs per case per process, averaging the middle two times for p50.
+
+All 1,920 timed pairs matched pixels. No compiler hits in 12 processes.
+The outside CPU difference is zero within a process. Three of six processes
+per set qualified. Small p50 changes compare medians across processes.
+
+| Pixels | Outside CPU, all | Quiet process IDs (outside CPU %) | Small, all | Small, quiet |
+| --- | --- | --- | ---: | ---: |
+| CPU | 6.08–20.22% | 1, 3, 4 (6.08, 8.89, 14.80) | −26.54% | −26.14% |
+| CUDA | 6.46–16.56% | 1, 2, 3 (6.46, 7.10, 8.38) | −24.70% | −25.12% |
+
+No process showed a median slowdown over 5% on any case. Repeated exports
+share process state and leave the single-export misses unexplained.
+The separate [release workflow](#repeating-the-comparison)
 also passed on both devices, including undo, redo and edited disk pixels.
 Exclude its default cleanup from the Standard timing comparison.
+
+#### Independent follow-up on the same probes
+
+Keep these observations separate from rounds 1–6. Copy the warmed CUDA
+cache, inputs and Lite to fresh scratch. Reuse the verified runtimes and
+release probes. Retain the original admission checks with a tighter 0.5 s
+CPU limit of 15% and require >10 GiB available RAM. Allow two failed
+admissions per device. Plan CUDA then CPU, candidate first in pair 7 and
+reference first in 8. Stop a device after a pair with compiler hits or
+outside CPU >15% on either side. Apply the full quiet rule afterward.
+
+All six processes entered on the first attempt with zero compiler hits
+and five expected device reports each. **24 additional full-size exports**
+matched dimensions, source RGB and device-specific alpha. Each matched
+its original round 1 PNG bytes for the same device and build. All 12
+single-export comparisons were faster on Weedout. Prime remains excluded.
+
+| Pair | Outside CPU, GPUI → Weedout | Quiet | Warm misses, GPUI → Weedout ms |
+| --- | --- | --- | --- |
+| CUDA 7 | 8.60 → 12.37% | Yes | Small 238.8036 → 251.8783 (**+5.48%**) |
+| CUDA 8 | 14.03 → 8.10% | No, 5.93 points apart | Translucent 243.2604 → 262.6214 (+7.96%) |
+| CPU 7 | 14.56 → 15.94% | No, stopped before 8 | Small 5720.15 → 6022.56 (+5.29%), large 5669.74 → 5967.97 (+5.26%) |
+
+Only 1/2 CUDA and 0/1 CPU pairs qualified. In quiet CUDA 7 the other warm
+changes were −3.89% large, −3.96% fine and −3.06% translucent. Export
+changes were −18.02%, −28.64%, −5.57% and −31.22% in fixture order.
+The small warm miss conflicts with the original quiet observation.
+Neither series establishes repeatability or a sustained regression.
 
 ### Packaged desktop results
 
@@ -113,7 +209,13 @@ spawn, at readiness and once per idle second. The package monitor checked
 rustc and link about every 100 ms after spawn. Neither saw a hit. Neither
 continuously monitored launch or enforced the earlier quiet-pair rules.
 
-| Build | Home ms | Idle RSS at 30 s | Idle private working set | Idle dedicated GPU |
+GPUI host CPU was 24.8 / 22.0 / 27.4% from spawn to marker only. Arithmetic
+means of host CPU samples over the whole package monitor window were
+12.6 / 11.6 / 11.5% published and 13.1 / 13.7 / 10.1% candidate. Both
+include the app. The windows differ, so these figures cannot compare
+launch load or substitute for engine outside CPU estimates.
+
+| Build | Home ms | Idle RSS 30 s after marker | Idle private working set | Idle dedicated GPU |
 | --- | --- | --- | --- | --- |
 | GPUI | 598 / 512 / 445 | 67.1 / 67.2 / 67.2 | 17.7 / 17.8 / 17.9 | 26 / 26 / 26 |
 | v0.1.0 | 780 / 652 / 673 | 370.8 / 370.7 / 373.8 | 86.1 / 86.7 / 89.0 | 42 / 42 / 42 |
@@ -138,7 +240,7 @@ readiness test and summary statistic. They cannot resolve the earlier miss.
 
 Added median RSS was 303.6 MiB published and 305.3 MiB candidate.
 Both exceeded the <200 MiB limit in every round. The candidate
-host itself used about 30 MiB. Six WebView children accounted for the rest,
+host itself used about 30 MiB. Six WebView children at idle accounted for the rest,
 including approximately 111 MiB browser, 81 MiB GPU process and 73 MiB
 renderer in round 2. The private working set difference was only 68.9 MiB.
 The gate uses summed RSS.
@@ -180,6 +282,7 @@ from deferring page work. Preserve sandboxing and GPU rendering.
 | v0.1.0 | 6949 / 6964 / 6950 | 1376 / 1369 / 1377 | 1802 / 1792 / 1798 | 6796 / 7034 / 7034 |
 | v0.1.1 | 6963 / 7503 / 6940 | 1379 / 1374 / 1363 | 1785 / 1794 / 1783 | 5126 / 4998 / 5254 |
 
+Maximum child counts were 6 / 7 / 8 published and 8 / 8 / 6 candidate.
 These GPU peaks measure sampled residency. They cannot establish an
 allocation reduction. The first cutout includes session creation through
 visible Cutout ready with a warmed CUDA cache. CUDA was checked afterward.
@@ -239,10 +342,11 @@ recheck rebuilt archives after notice changes.
   the earlier miss or obtain an explicit v0.1.1 startup exception.
 * Reduce summed idle RSS and retest on a quiet host or seek a separate
   Windows idle exception. Continue reporting private working set alongside it.
-* Repeat quiet CPU warm inference and single exports. Retain the nine
-  warm misses, both small export misses and the 7503 ms desktop cutout
-  for investigation. Check recurrence on each affected device and record
-  the cause or an explicit maintainer decision before closing them.
+* Repeat quiet CPU and CUDA warm inference and single exports on the final
+  build. Investigate CUDA 7 small (+5.48%) and the other follow-up misses
+  alongside the original nine warm and two small export misses. Recheck
+  the 7503 ms desktop cutout separately. Record causes or explicit
+  maintainer decisions before closing these findings.
 * Verify real input and presented frames for 60 Hz or record a separate
   maintainer decision. Measure missing GPUI desktop cases before claiming
   relative performance for those paths.
