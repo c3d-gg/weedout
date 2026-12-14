@@ -6,7 +6,57 @@ Never rewrite history to satisfy the original [#24](https://github.com/c3d-gg/we
 
 ## v0.1.2 distribution decision
 
-**Hold publication.** This [#63](https://github.com/c3d-gg/weedout/issues/63)
+**Hold publication.** The [decisions still required](#decisions-still-required)
+apply to both rehearsals.
+
+### Review follow-up for #54
+
+After merging #65, we tested [ae06901641f3c3518402022581fb17b687c1907f](https://github.com/c3d-gg/weedout/commit/ae06901641f3c3518402022581fb17b687c1907f)
+with [Contributor checks](https://github.com/c3d-gg/weedout/actions/runs/49414462089)
+and a fresh [Portable releases dispatch](https://github.com/c3d-gg/weedout/actions/runs/49414461443)
+with `publish=false`. Both workflows passed. Publication was skipped.
+The evidence update follows the tested commit.
+
+The [Ubuntu 24.04 job](https://github.com/c3d-gg/weedout/actions/runs/49414461443/job/152098245941)
+(image 20261129.29.1) and [Windows Server 2025 job](https://github.com/c3d-gg/weedout/actions/runs/49414461443/job/152098246295)
+(image 20261207.335.1) ran the installed Lite cutout, edit, export and
+reopen test. Automatic reported no GPU backend on Ubuntu and missing
+NVIDIA acceleration on Windows. Both archive hashes matched the job logs
+and checksum files. The downloaded artifact ZIPs matched GitHub's digests
+for Linux 16820705152 and Windows 16818439675.
+
+| Inner file | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Weedout-0.1.2-ubuntu-amd64.tar.gz | 13739724 | `ac92564d0fca2e3da9931fd60a454e5291d6c6227c1ec0f76801ff258ff3afa1` |
+| Weedout-0.1.2-ubuntu-amd64.tar.gz.sha256 | 100 | `9fa473a4bf621abc337126cd0b6a66de3d5bc322f198dd03010ff59585b11f2c` |
+| Weedout-0.1.2-windows-x64.zip | 10266795 | `2c57c5be7c35d8ba67d8426fd5c998c98434709755210a5b546539028c963b33` |
+| Weedout-0.1.2-windows-x64.zip.sha256 | 96 | `bfb03db2d8210320eedd6c55a1194bef834af9a7f0c766badddbd8baf9d301fe` |
+
+Both extractions passed the 12-file inventory and notice fixtures,
+including missing model provenance and altered NVIDIA license and wheel
+digests. The CPU libraries and notices matched the pinned Microsoft
+archives. All four compressed frontend assets matched each executable
+(`index-YAXFIMdC.js` on Ubuntu and `index-BbBOViEH.js` on Windows).
+Both packaged guides matched the source after line-ending normalization.
+The acceleration [README](https://github.com/c3d-gg/weedout/blob/3b9fadd53de40943b23ec22b823021700d8ba528/crates/acceleration/README.md)
+and [manifest](https://github.com/c3d-gg/weedout/blob/3b9fadd53de40943b23ec22b823021700d8ba528/crates/acceleration/src/cuda.json)
+links from each extracted notice returned HTTP 200. Raw bytes matched
+the tested Git blobs. The manifest SHA-256 was
+`d963922e7f7e8dd0d080e442e736c62ea248c381f977d5e3f1d9f5b356e594e0`.
+
+Local Windows x64 checks passed with isolated storage. The command test
+blocked component removal during download, cancelled, then removed the
+same synthetic file. Temporarily removing the transfer guard made the
+test fail. The browser suite exercised the single NVIDIA status response.
+Startup, offline Models repair and removal, offline model switching, Lite
+CPU fallback and the debug package smoke test passed. The default and
+`--offline-switch` Models journeys also passed on an unmodified copy of
+the extracted Windows release with verified Lite weights. No NVIDIA hardware
+or installation, ViTMatte acquisition or clean VM acceptance was tested.
+
+### Earlier candidate
+
+The [#63](https://github.com/c3d-gg/weedout/issues/63)
 review covers [candidate 1b2648b661d60ddfcd9d6909e80a12d48729fefd](https://github.com/c3d-gg/weedout/commit/1b2648b661d60ddfcd9d6909e80a12d48729fefd)
 for [#54](https://github.com/c3d-gg/weedout/issues/54). The
 [portable rehearsal](https://github.com/c3d-gg/weedout/actions/runs/49410661095)
