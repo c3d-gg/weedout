@@ -2,7 +2,7 @@
   import { modes } from './Edges.svelte';
   import type { Snippet } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
-  import type { Entry } from './Models.svelte';
+  import { checkModel, type Entry } from './Models.svelte';
 
   let { manageModels, edge, setEdge, edgesLocked = false, catalog, model, choose, cpu = $bindable(), disabled, running = false, children }:
     { manageModels: () => void; edge: string; setEdge: (mode: string) => void; edgesLocked?: boolean; catalog: Entry[]; model: string; choose: (id: string) => void; cpu: string; disabled: boolean; running?: boolean; children?: Snippet } = $props();
@@ -21,7 +21,7 @@
     Unavailable: 'GPU unavailable. Processing uses CPU.',
   };
   let gpu = $state('');
-  let status = $state('');
+  const status = $derived(selected?.info?.[2]);
   $effect(() => {
     if (!catalog.length || cpu === 'cpu') { gpu = ''; return; }
     let current = true;
@@ -31,13 +31,7 @@
     return () => { current = false; };
   });
   $effect(() => {
-    status = '';
-    if (!selected) return;
-    let current = true;
-    invoke<[string, number, string]>('model_status', { model })
-      .then(info => { if (current) status = info[2]; })
-      .catch(() => { if (current) status = 'unknown'; });
-    return () => { current = false; };
+    if (selected) void checkModel(selected);
   });
 </script>
 

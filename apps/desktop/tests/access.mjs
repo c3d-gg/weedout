@@ -329,7 +329,7 @@ try {
     await button('Clean edges').and(page.locator(':enabled')).waitFor();
     await press('Clean edges');
     await page.getByText('Cleanup · CPU', { exact: true }).waitFor();
-    assert.equal(await button('Clean edges').getAttribute('aria-pressed'), 'true');
+    await button('Clean edges').and(page.locator('[aria-pressed=true]')).waitFor();
     // The new preview can still be loading after the mode changes.
     await button('Fine detail').and(page.locator(':enabled')).waitFor();
     await press('Fine detail');

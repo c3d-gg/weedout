@@ -1,4 +1,5 @@
 <script module lang="ts">
+  import { invoke } from '@tauri-apps/api/core';
   import type references from './references.json';
 
   export function openModels() {
@@ -9,14 +10,28 @@
 
   export type Entry = {
     id: string; label: string; purpose: string; refinement: boolean;
-    notice: string; references: (keyof typeof references)[];
+    info?: Info; notice: string; references: (keyof typeof references)[];
   };
+  type Info = [source: string, bytes: number, status: 'missing' | 'invalid' | 'verified' | 'unreadable', external: boolean, digest: string];
+  // A rescan creates fresh catalog entries. Share each expensive hash check with the panel.
+  const checks = new WeakMap<Entry, Promise<Info | undefined>>();
+  export function checkModel(entry: Entry) {
+    let check = checks.get(entry);
+    if (!check) {
+      check = invoke<Info>('model_status', { model: entry.id })
+        .then(info => { entry.info = info; return entry.info; })
+        .catch(() => undefined);
+      checks.set(entry, check);
+    }
+    return check;
+  }
+
   export type LoadCatalog = () => Promise<Entry[]>;
 </script>
 
 <script lang="ts">
   import { tick, untrack } from 'svelte';
-  import { Channel, invoke } from '@tauri-apps/api/core';
+  import { Channel } from '@tauri-apps/api/core';
   import type { Snippet } from 'svelte';
   import { Button } from '@weedout/ui';
   import Acceleration from './Acceleration.svelte';
@@ -26,7 +41,6 @@
     missing: 'Not installed', invalid: 'Invalid size or SHA-256',
     verified: 'Verified · SHA-256', unreadable: 'Cannot read model. Check permissions.',
   };
-  type Info = [source: string, bytes: number, status: keyof typeof labels, external: boolean, digest: string];
   type Advice = [id: string, threads: number, memory: number | null, eligible: boolean];
   let { model = $bindable(), device, loadCatalog, recovery, children }: { children: Snippet<[Snippet]>; recovery?: string; loadCatalog: LoadCatalog; model: string; device: string } = $props();
   let selector = $state<HTMLSelectElement>();
@@ -64,8 +78,8 @@
       if (opening && recovery && entries.some(item => item.id === recovery)) selected = recovery;
       if (!entries.some(item => item.id === selected)) selected = model;
       if (!entries.some(item => item.id === selected)) selected = entries[0]?.id ?? '';
-      await Promise.all(entries.map(async ({ id }) => {
-        info[id] = await invoke<Info>('model_status', { model: id }).catch(() => undefined);
+      await Promise.all(entries.map(async item => {
+        info[item.id] = await checkModel(item);
       }));
     } catch {
       entries = [];

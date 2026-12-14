@@ -39,7 +39,7 @@
         ?? entries.find(item => !item.refinement)!;
       model = fallback.id;
     }
-    return entries;
+    return catalog;
   }
   const validated = loadCatalog().catch(() => undefined);
 

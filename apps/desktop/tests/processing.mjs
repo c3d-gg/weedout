@@ -18,7 +18,8 @@ try {
           case 'library_entries': return [];
           case 'model_catalog': return ['general', 'portrait', 'lite', 'matte'].map(id =>
             ({ id, label: id, refinement: id === 'matte', references: [] }));
-          case 'model_status': return ['https://example.invalid', 10, args.model === 'portrait' ? 'missing' : 'verified', false, '0'.repeat(64)];
+          case 'model_status': return ['https://example.invalid', 10, args.model === 'portrait' && !window.downloaded ? 'missing' : 'verified', false, '0'.repeat(64)];
+          case 'download_model': window.downloaded = true; return;
           case 'nvidia_status': return ['Unavailable', 0];
           case 'open_photo': return window.png = args;
           case 'process_photo':
@@ -53,9 +54,12 @@ try {
   await panel.getByText(/Download Portrait/).waitFor();
   await panel.getByRole('button', { name: 'Manage models' }).press('Enter');
   await page.getByRole('tab', { name: 'Models', selected: true }).waitFor();
+  await page.getByRole('button', { name: 'Download', exact: true }).press('Enter');
+  await page.getByText('Verified · SHA-256').waitFor();
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).press('Enter');
   await page.getByRole('dialog').waitFor({state:'hidden'});
   assert.ok(await panel.getByRole('button', { name: 'Manage models' }).evaluate(el => el === document.activeElement));
+  await panel.getByText(/Download Portrait/).waitFor({ state: 'hidden' });
   const edge = name => panel.getByRole('button', { name, exact: true });
   await edge('Soft edges').press('Enter');
   const png = await page.evaluate(() => document.createElement('canvas').toDataURL().split(',')[1]);
