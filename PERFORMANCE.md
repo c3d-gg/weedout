@@ -1,10 +1,177 @@
 # Offline editing workflow
 
-**Pixel checks passed. Performance acceptance remains open.** The
-[Fast Paeth comparison](#fast-paeth-file-export) met both aggregate timing
-targets for Lite Standard on this host, including CPU fine export. Repeat on
-the final candidate and verify physical presentation. No additional
-exceptions were applied.
+**Performance acceptance remains open.** The Windows startup and idle RAM
+exceptions covered v0.1.0 only. No exception is assumed for v0.1.1.
+
+## v0.1.1 stabilization · 14 December 2026
+
+For [#15](https://github.com/c3d-gg/weedout/issues/15), rehashed and
+extracted the [published and candidate Windows ZIPs](AUDIT.md) into separate
+empty directories. Compared v0.1.0 (`457b91f`) and the #22 build
+(`87f10a5`) with GPUI `6f0e3fa` on one Windows 11 x64 host, Ryzen 7 5700X,
+RTX 5070 Ti, driver 621.47. Scope is Lite, Standard edges, transparent PNG.
+See [reproduction](#repeating-the-comparison) for the exact runtime and model
+hashes. Verified both bundled CPU DLLs, Lite and all 33 CUDA files. Used
+fresh app profiles, disabled preload and retention, blocked external WebView
+DNS and background networking and set a closed loopback HTTPS proxy.
+No downloads or clipboard input. This tests cached offline use without a
+host-wide network block.
+
+### Timing boundaries
+
+* **Engine.** `git diff 457b91f 87f10a5 -- crates Cargo.toml Cargo.lock`
+  shows only the desktop package version in the lockfile. Use one common
+  engine series built from `87f10a5` for these identical inputs. These
+  measurements do not time either packaged executable. Build both release
+  probes from kit `b8a0f04` in separate empty targets, Rust 1.100.1 MSVC.
+  In the candidate driver select Lite with `run_with_edge` set to Standard,
+  check the adopted edge and device, and use `Export::encode_png`. Run
+  `paired/run.py 1 6 cuda cpu` with `MATCH_VERIFY=1`, a shared scratch CUDA
+  cache and candidate first on odd rounds. Check five device reports per
+  process. Exclude prime, decode, previews and disk. Keep the post-large
+  brush exercise. Report change between medians and median within-pair
+  change. Either over +5% is a miss.
+* **Desktop.** Use the [desktop procedure](#desktop-procedure), selecting
+  Standard before Remove background. Wait for the displayed Lite CUDA result.
+  Time Save through the visible confirmation, including the process-owned
+  dialog and disk. Count PNGs and brush patches separately. Measure response
+  body reads after headers and blob URL creation to image load. Neither
+  captures the full command. Sample tree working sets and dedicated GPU
+  residency by PID about every 100 ms plus collection overhead. Shared pages
+  may count repeatedly and short peaks may be missed.
+* **Historical Home.** In a disposable GPUI source copy apply the GPUI part
+  of the kit's idle instrumentation. Redirect settings, Library, models and
+  CUDA to scratch, seed tour-seen and preload off, close onboarding after
+  hardware discovery and signal readiness after two frame callbacks with
+  import enabled. Use the same Lite and CUDA files. GPUI has no WebView
+  transfer. The packaged timer includes debugging attachment and two browser
+  callbacks after Select image appears. This compares usable Home proxies,
+  with different instrumentation and uncontrolled OS file caches. It cannot
+  establish time to first presented frame.
+
+### Shared engine results
+
+**Passed the aggregate 5% checks.** Six fresh pairs per device. All 96
+full-size outputs matched the expected dimensions, source RGB including
+hidden colors and device-specific alpha. No fallback. Repeated PNGs within
+each build and device were byte-identical. Values are GPUI → Weedout in ms,
+followed by the two percentage changes defined above.
+
+| Device and case | Warm ms | Change % | Export ms | Change % |
+| --- | ---: | ---: | ---: | ---: |
+| CPU small | 6341.45 → 6447.78 | +1.68 / +2.15 | 0.3042 → 0.2439 | −19.84 / −15.75 |
+| CPU large | 6337.51 → 6514.87 | +2.80 / +1.57 | 43.2794 → 35.0152 | −19.09 / −15.07 |
+| CPU fine | 6211.35 → 6317.41 | +1.71 / +0.69 | 4.2106 → 2.8681 | −31.89 / −31.56 |
+| CPU translucent | 6521.41 → 6256.59 | −4.06 / −1.34 | 2.3680 → 1.6053 | −32.21 / −30.15 |
+| CUDA small | 280.65 → 278.57 | −0.74 / +0.31 | 0.2107 → 0.1484 | −29.58 / −22.01 |
+| CUDA large | 317.44 → 308.71 | −2.75 / −1.04 | 36.9976 → 23.8755 | −35.47 / −26.71 |
+| CUDA fine | 283.47 → 275.85 | −2.69 / −3.12 | 3.0894 → 2.0158 | −34.75 / −36.87 |
+| CUDA translucent | 279.74 → 273.49 | −2.23 / −0.19 | 1.7597 → 1.2363 | −29.75 / −30.89 |
+
+Median prime took 10.86 → 11.36 s CPU and 7.44 → 7.68 s CUDA. CUDA pair 1
+took 17.25 → 23.57 s while the shared cache was still growing. Median peak
+tree RSS was 6104 → 6203 MiB CPU and 1382 → 1383 MiB CUDA. Median dedicated
+GPU peaks were zero CPU and 6564 → 6132 MiB CUDA.
+
+Before each process require a half-second CPU sample ≤20%, no observed
+compiler, GPU utilization ≤20% and usage below 6000 MiB. Load still varied.
+Estimated outside CPU ranged from 16.30–39.92% on CPU and 7.70–29.11% on
+CUDA. Compiler-free pairs (CPU 1, 5, 6 and CUDA 1, 2, 4–6) also passed both
+aggregate measures. Only CUDA 6 met the stricter quiet criteria below and
+passed each check. No quiet CPU conclusion. Of 48 warm comparisons nine
+exceeded +5%. CPU large was 6528 → 7447 ms in pair 1 but 5938 → 5730 ms
+in pair 6 under lower load. Only two single exports missed, both small
+(CPU 6, 256 → 286.4 µs and CUDA 5, 162 → 182.3 µs).
+
+To investigate, run `paired/controls.py 1` against each device's verified
+pixels. Alternate both exporters in one process, two warm-ups and 40 timed
+pairs per case, six processes per pixel set. Decode after timing and require
+each RGBA8 image to match the source dimensions and pixels. All 1,920 timed
+pairs passed. Median process p50 for small improved 26.54% on CPU pixels
+and 24.70% on CUDA pixels. No process showed a median slowdown over 5% on
+any case. This isolates repeated exports, leaving the single-run outliers
+unexplained. The separate [release workflow](#repeating-the-comparison)
+also passed on both devices, including undo, redo and edited disk pixels.
+Exclude its default cleanup from the Standard timing comparison.
+
+### Installed desktop results
+
+**Pixel and startup checks passed. Idle RAM failed. Physical 60 Hz remains
+unverified.** Three rotating rounds in order GPUI / published / candidate,
+candidate / GPUI / published, published / candidate / GPUI. Fresh processes
+and WebView profiles, 960 × 640 client, scale 1. No sampled compiler. Each
+row lists the three observations in round order. Memory is MiB.
+
+| Build | Home ms | Idle RSS at 30 s | Idle private working set | Idle dedicated GPU |
+| --- | --- | --- | --- | --- |
+| GPUI | 598 / 512 / 445 | 67.1 / 67.2 / 67.2 | 17.7 / 17.8 / 17.9 | 26 / 26 / 26 |
+| v0.1.0 | 780 / 652 / 673 | 370.8 / 370.7 / 373.8 | 86.1 / 86.7 / 89.0 | 42 / 42 / 42 |
+| v0.1.1 | 762 / 709 / 674 | 375.1 / 372.5 / 370.0 | 88.9 / 86.7 / 86.0 | 42 / 42 / 41 |
+
+Against GPUI, added median Home time was 161 ms published and 197 ms
+candidate. Every round cleared <500 ms. Added median RSS was 303.6 and
+305.3 MiB respectively, above the <200 MiB limit every time. The candidate
+host itself used about 30 MiB. Six WebView children accounted for the rest,
+including approximately 111 MiB browser, 81 MiB GPU process and 73 MiB
+renderer in round 2. The private working set difference was only 68.9 MiB.
+The gate uses summed RSS. Debugging attachment may contribute to the gap.
+
+| Build | First cutout ms | Save ms | Peak RSS | Peak dedicated GPU |
+| --- | --- | --- | --- | --- |
+| v0.1.0 | 6949 / 6964 / 6950 | 1376 / 1369 / 1377 | 1802 / 1792 / 1798 | 6796 / 7034 / 7034 |
+| v0.1.1 | 6963 / 7503 / 6940 | 1379 / 1374 / 1363 | 1785 / 1794 / 1783 | 5126 / 4998 / 5254 |
+
+These GPU peaks measure sampled residency. They cannot establish an
+allocation reduction. The first cutout includes session creation through
+visible status with a warmed CUDA cache. During untimed driver setup under
+compilation, the first attempt timed out at 90 s trying CUDA and a retry
+took 133 s as the cache grew. The completed series does not bound first-use
+cost. The harness stopped each app after saving, so it does not test exit.
+
+All six private imports completed zoom, pan, comparison to 100% original,
+erase, undo, a fixed center dab, undo, redo and native Save PNG. Checked
+center alpha and one 4096 × 3072 RGBA8 image per run. All source RGB and
+reference alpha bytes matched after the geometric erase. Decoded SHA-256
+`4740be6124c3e37269e0fa5b9aae70274397e0c1eaba0362cc587c64427035bc`.
+A pilot failed this check when the driver used a fractional CSS box center.
+Use the bounding rectangle origin plus half the integer client dimensions
+after Fit, matching the editor's viewport.
+
+Each run loaded seven 1536 × 1152 PNGs (520,258 bytes total, import 51,475
+and cutout 78,042) and read two 768 × 768 interleaved brush patches
+(1,179,648 bytes each). No full-resolution buffer on these paths. Published
+and candidate PNG body medians were both 0.4 ms (max 1.1 / 0.6), blob to
+load both 1.4 ms (max 13.7 / 15.5). Patch reads took 2.90 / 3.25 ms median
+(max 12.9 / 5.8). Counting only PNGs would omit most transferred bytes.
+
+Ten seconds per gesture per run. Event timestamp to next animation callback
+in ms, medians of per-run p50 / p95. Long intervals are pooled counts ≥25 ms.
+Frame interval p50 / p95 was 16.7 / 16.8 ms throughout.
+
+| Gesture | Published ms | Candidate ms | Published long / total | Candidate long / total |
+| --- | ---: | ---: | ---: | ---: |
+| Pan | 14.6 / 14.9 | 14.7 / 15.0 | 9 / 1796 | 9 / 1797 |
+| Wheel | 32.6 / 32.9 | 32.6 / 32.9 | 0 / 1802 | 0 / 1803 |
+| Divider | 14.4 / 14.7 | 14.4 / 14.7 | 0 / 1803 | 0 / 1803 |
+| Erase | 10.3 / 10.9 | 10.6 / 11.1 | 0 / 1802 | 0 / 1801 |
+
+Two more fresh candidate processes repeated ten seconds of alternating
+Playwright wheel deltas ±30 on Home and at 125% in the editor. Each saw
+597 events on Home but 299 in the editor. Median event timestamp to window
+capture listener was 32.5 / 32.3 ms, then 0.0 / 0.2 ms to callback.
+The delay largely preceded editor handling, even on Home without zoom.
+The cadence difference remains unexplained. Neither synthetic input nor
+callbacks establish physical presentation. GPUI interaction was not
+replayed on a physical display. Linux performance was not measured.
+
+**Decision needed for #15.** Reduce the idle working set and retest or
+obtain an explicit v0.1.1 Windows exception for the measured overage.
+Verify physical input and presented frames before claiming smooth 60 Hz,
+or record a separate maintainer disposition. Keep #15 open. These results
+identify the #22 bytes only. Later notice changes require new package
+hashes and a recheck before extending coverage to rebuilt archives.
+
+## Earlier Windows measurements
 
 Windows x64, 2026-12-13. Compared the engine from `64386f1` against the historical
 GPUI engine at `6f0e3fa`. Ryzen 7 5700X, RTX 5070 Ti, driver 621.47,
