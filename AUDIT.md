@@ -86,5 +86,93 @@ runs the connected equivalent. The portable workflow additionally exercises
 the extracted package check on both systems. Local Windows debug packaging
 used a separate cached Lite model and isolated profile for startup, CPU
 cutout, edit, export, reopen and removal. Linux notice generation was
-cross-checked on Windows. Native Ubuntu packaging, hosted CI and clean-system
-journeys remain separate release checks.
+cross-checked on Windows. See the subsequent native package checks below.
+
+## Local v0.1.1 rehearsal · #22
+
+Built `87f10a51fceb11287e5346ff15f1f3d4cf3eed10` on 14 December 2026.
+These hashes identify two private builds. Recompute them for any new build.
+
+| Portable archive | SHA-256 |
+| --- | --- |
+| Weedout-0.1.1-windows-x64.zip | `0bd323b2b008c6e1e9536f899abc1e29c1ad3b2b6edbe7b1bff595edf439fc6a` |
+| Weedout-0.1.1-ubuntu-amd64.tar.gz | `da9fbe3e105c179f327bd95a64e24c87e2fe298ff8464722777c77821af9e255` |
+
+**Build and package checks passed.** Used the [local recipe](PACKAGING.md#build-and-rehearse-locally)
+with a clean LF export, Node 24.19.0, pnpm 11.20.0 and Rust 1.100.1.
+Source inventory passed on both revisions. After the frozen offline
+installation at `94ef1e1`, refreshed the two changed frontend files from
+the new export, rebuilt the UI and reused Cargo caches. Both targets
+used the Windows-built frontend, offline locked release builds and cached
+CPU runtime and Lite inputs. The runtime test passed for both targets.
+Each sidecar matched. All 12 extracted files matched staging, including the
+11 paths described above plus `DEPENDENCIES.txt`. Both attribution checks
+passed. No weights or NVIDIA payloads were present. Rights review remains open.
+
+Both packaged apps rendered Home. Beside each extracted runtime, the
+installed Rust test checked automatic CPU fallback, restore, erase,
+96×64 PNG alpha values and pixel equality after Library reopen. Removal
+preserved the neighboring sentinel. The Windows release run of
+`cargo test --locked --offline --release -p weedout-application` passed
+59 tests with 11 opt-in skips before the frontend-only fix.
+
+**Fixed a Library drop regression.** At `94ef1e1` the isolated X11 journey
+twice timed out waiting for “Release to open” with search focused. The
+Library accepted drags but Home alone rendered the prompt. A new desktop
+accessibility check reproduced the missing prompt, then passed after the
+fix. All eight UI suites and Svelte checks passed. The rebuilt tarball
+passed [the private X11 journey](apps/desktop/tests/linux-input.sh),
+including text paste and image drops with search and tag fields focused.
+
+**Windows 11 Pro x64, build 26300.** Used MSVC 14.44.35207, SDK
+10.0.26100.0, WebView2 159.0.4402.55 and VC runtime 14.51.36247.0.
+The extracted ZIP passed the isolated window restart journey. In a separate
+empty profile the Models UI showed Lite's source and size. After download
+cancellation and retry it reported verification. The 224,005,088 bytes
+hashed to `5600024376f572a557870a5eb0afb1e5961636bef4e1e22132025467d0f03333`.
+On restart the harness blocked WebView DNS and set an unreachable HTTPS
+proxy. Windows itself remained connected. With synthetic input, CPU only
+and Automatic (visible missing NVIDIA reason) both completed. Zoom, erase,
+undo, restore and erase again produced a transparent center. Native Save
+PNG produced identical 300×150 RGBA files before and after reopening,
+including a separate project created in the verified v0.1.0 ZIP. SHA-256
+was `24bcde56c4203ed1e02ea4e46201197cce336ddcb247566088ed44b07bded104`.
+
+**Ubuntu 26.04.1 amd64, WSL2.** Used read-only dependency overlays with
+GTK 3.24.52, WebKitGTK 2.52.6, Xvfb X11, JWM, private D-Bus and a separate
+network namespace. Downloaded Lite separately with curl, checked the same
+SHA-256 and placed it in the disposable home's default model directory.
+The GUI journey used the native picker, Automatic with visible CPU fallback,
+zoom, brush controls, undo, Save to Library and Zenity. The candidate
+reopened both a v0.1.0 project and its own project. All four 384×256
+exports had alpha spanning 0–255 and identical decoded RGBA bytes
+(`e836c79c5554c5cc6ca87d8863b3cbaae3b30d1c4df1e402d23d518d3832e82a`).
+
+**Ubuntu shutdown failed intermittently.** GTK logged picker assertions
+despite successful imports. The upgrade journey also emitted
+`corrupted double-linked list` after exporting the older project.
+For a separate check, copied a synthetic Library without weights into a
+fresh private home and repeated launch, reopen, Zenity export and Alt+F4
+five times. All pixels matched and Weedout returned zero each time. A
+test driver acting as a Linux child subreaper collected the orphaned
+WebKit processes with `waitid` and `waitpid` after each exit. The web
+process died with SIGSEGV on run 3 and SIGABRT on run 5, which also
+printed the allocator error. All five network processes exited normally.
+Repeating with the published v0.1.0 tarball on the same setup also gave
+five correct exports and zero foreground exit codes, with SIGABRT on
+run 3 and SIGSEGV on runs 4 and 5 in the web process. This predates the
+candidate here. The cause and impact on clean Ubuntu remain unresolved.
+Do not treat the foreground exit code alone as a clean shutdown.
+
+**Preservation.** On each platform, extracted the verified v0.1.0 release
+and candidate side by side in scratch space. Removed only the candidate
+folder after testing. Rechecked SHA-256 for the 11 older program files,
+an unrelated sentinel, Lite, both project files and the exported PNGs.
+Hashes establish unchanged contents. File-access tracing was unavailable.
+
+**Open checks.** These development hosts cannot certify clean Windows or
+Ubuntu 24.04, Wayland, physical input or mixed DPI. Repeat Windows with
+default storage in a disconnected disposable VM. Repeat Ubuntu with in-app
+acquisition before disconnecting and explicitly select CPU only. The
+portable workflow supports hosted verification. Candidate CI, updater
+verification and publication remain separate.
