@@ -195,5 +195,9 @@ scripts/source.test.mjs
 scripts/startup.py
 scripts/update-fixture.rs
 SECURITY.md
+site/cutout.webp
+site/index.html
+site/panda.webp
+site/weedout.svg
 SOURCE.txt
 THIRD_PARTY.md
