@@ -7,17 +7,22 @@
   let cancelling = $state(false);
   let error = $state('');
   let request = 0;
+
+  export function accelerationBusy() { return busy; }
+  export const offlineSetup = $state({ running: false });
 </script>
 
 <script lang="ts">
   import { Button } from '@weedout/ui';
   import { Channel, invoke } from '@tauri-apps/api/core';
-  import { onMount, tick } from 'svelte';
+  import { untrack, tick } from 'svelte';
   import Reference from './Reference.svelte';
   let reviewing = $state(false);
   let setupButton = $state<HTMLButtonElement>();
   let cancelButton = $state<HTMLButtonElement>();
-  onMount(checkSupport);
+  $effect(() => {
+    if (!offlineSetup.running) untrack(checkSupport);
+  });
 
   export function rescan() {
     if (busy) return;
@@ -50,7 +55,7 @@
   }
 
   async function acceptAndInstall() {
-    if (busy || !reviewing) return;
+    if (offlineSetup.running || busy || !reviewing) return;
     reviewing = false;
     busy = true;
     error = '';
@@ -85,7 +90,8 @@
 <section aria-label="Optional acceleration" class="grid gap-2">
   <h3 class="font-semibold">Optional NVIDIA acceleration</h3>
   <div role="status" class="grid gap-2 border-t border-line pt-3">
-    {#if action === 'Checking'}Checking NVIDIA support…
+    {#if offlineSetup.running}Offline setup in progress. Open Models to manage downloads.
+    {:else if action === 'Checking'}Checking NVIDIA support…
     {:else if action === 'Unknown'}NVIDIA status unknown.
     {:else if action === 'Unavailable'}Optional CUDA setup requires a supported NVIDIA GPU and driver on Windows x64.
     {:else if action === 'Installed'}Verified. Restart Weedout with Automatic selected to try CUDA.
