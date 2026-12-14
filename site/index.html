@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Weedout — Free Offline Background Remover for Windows and Ubuntu</title>
+  <meta name="description" content="Remove image backgrounds locally with Weedout, a free, open-source editor for Windows and Ubuntu. Refine edges and export transparent PNGs without uploading photos.">
+  <link rel="canonical" href="https://weedout.c3d.gg/">
+  <meta name="robots" content="max-image-preview:large">
+  <meta name="theme-color" content="#121717">
+  <link rel="icon" href="weedout.svg">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Weedout">
+  <meta property="og:url" content="https://weedout.c3d.gg/">
+  <meta property="og:title" content="Weedout — Remove backgrounds. Keep it local.">
+  <meta property="og:description" content="A free, open-source background remover for Windows and Ubuntu. Try the interactive comparison and see how the cutout looks on different backgrounds.">
+  <meta property="og:image" content="https://weedout.c3d.gg/share.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Weedout showing a red panda before and after removing the forest background.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Weedout — Remove backgrounds. Keep it local.">
+  <meta name="twitter:description" content="Remove image backgrounds on your computer for free. Available for Windows and Ubuntu.">
+  <meta name="twitter:image" content="https://weedout.c3d.gg/share.jpg">
+  <meta name="twitter:image:alt" content="Weedout showing a red panda before and after removing the forest background.">
+
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "Weedout",
+      "url": "https://weedout.c3d.gg/",
+      "description": "A free, open-source desktop editor that removes image backgrounds locally, lets you refine edges and exports transparent PNGs.",
+      "applicationCategory": "MultimediaApplication",
+      "operatingSystem": ["Windows", "Ubuntu"],
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": 0, "priceCurrency": "USD" },
+      "license": "https://github.com/c3d-gg/weedout/blob/main/LICENSE",
+      "sameAs": "https://github.com/c3d-gg/weedout",
+      "downloadUrl": "https://github.com/c3d-gg/weedout/releases/latest",
+      "image": "https://weedout.c3d.gg/share.jpg"
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box }
+    body {
+      --lime: #d5fb82;
+      --muted: #b2bfba;
+      color-scheme: dark;
+      margin: 0;
+      background: #121717;
+      color: #f3f6ed;
+      font: 16px/1.5 "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+    }
+    a { color: inherit; text-decoration: none }
+    a:hover { color: var(--lime) }
+    :focus-visible { outline: 3px solid var(--lime); outline-offset: 5px }
+    header, footer, nav, .brand, .github, .download {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    header, footer {
+      max-width: 1160px;
+      margin: auto;
+      padding: 25px 5%;
+      box-sizing: content-box;
+      justify-content: space-between;
+      font-size: 14px;
+    }
+    .brand { font-size: 22px; font-weight: 650; letter-spacing: -.045em }
+    nav { gap: 28px; font-weight: 500 }
+    .github { gap: 7px }
+    main { text-align: center; padding: clamp(36px, 5vw, 76px) 0 0 }
+    h1 {
+      font-size: clamp(2rem, 7.35vw, 6rem);
+      line-height: 1.05;
+      font-weight: 650;
+      letter-spacing: -.065em;
+      margin: 0;
+      text-wrap: balance;
+    }
+    em {
+      display: block;
+      color: var(--lime);
+      font: italic 1.1em/1.04 Georgia, "Times New Roman", serif;
+      letter-spacing: -.055em;
+    }
+    p { color: var(--muted); margin: 0 }
+    .intro {
+      margin: 24px auto 28px;
+      max-width: min(90%, 32em);
+      font-size: clamp(16px, 1.6vw, 19px);
+      text-wrap: balance;
+    }
+    .download {
+      display: inline-flex;
+      padding: 14px 23px;
+      background: var(--lime);
+      color: #121717;
+      font-weight: 650;
+      letter-spacing: -.02em;
+      border-radius: 10px;
+    }
+    .download:hover { background: #e2ffa7; color: #121717 }
+    .platforms { margin-top: 12px; font-size: 14px }
+    .showcase {
+      position: relative;
+      isolation: isolate;
+      padding: clamp(36px, 5vw, 68px) 4% 5%;
+      background: radial-gradient(ellipse 66% 50% at 50% 50%, #174538 10%, transparent 100%);
+    }
+    .showcase::before {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      inset: 0;
+      background: repeating-conic-gradient(#d5fb8212 0 25%, transparent 0 50%) 50% 0 / 40px 40px;
+      mask-image: radial-gradient(ellipse 72% 50% at 50% 50%, black 38%, transparent);
+    }
+    .editor {
+      max-width: 1040px;
+      margin: auto;
+      padding: 10px;
+      background: #181e1d;
+      border: 1px solid #ffffff26;
+      border-radius: 18px;
+      box-shadow: 0 20px 50px #0005;
+      font-size: 14px;
+    }
+    .toolbar, .palette, .modes {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .toolbar { justify-content: space-between; padding: 4px 6px 14px; flex-wrap: wrap }
+    .modes { padding: 3px; background: #101514; border-radius: 10px; gap: 2px }
+    button {
+      font: inherit;
+      cursor: pointer;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      padding: 7px 14px;
+      color: var(--muted);
+    }
+    button:hover { color: white }
+    .modes [aria-pressed="true"] { background: #384341; color: #fff }
+    .palette { color: var(--muted); gap: 12px }
+    .palette button {
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      background: var(--swatch, var(--grid));
+      border: 1px solid #ffffff40;
+    }
+    .palette [aria-pressed="true"] { box-shadow: 0 0 0 2px #181e1d, 0 0 0 4px var(--lime) }
+    .editor { --grid: repeating-conic-gradient(#35403e 0 25%, #222a29 0 50%) 0 0 / 24px 24px }
+    .palette button:first-of-type { background-size: 12px 12px }
+    .canvas {
+      --split: 40%;
+      position: relative;
+      background: var(--backdrop, var(--grid));
+      border-radius: 9px;
+      overflow: hidden;
+      user-select: none;
+    }
+    .canvas img { display: block; width: 100% }
+    .original, .canvas input { position: absolute; inset: 0 }
+    .original { clip-path: inset(0 calc(100% - var(--split)) 0 0) }
+    .canvas input {
+      appearance: none;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      opacity: 0;
+      cursor: ew-resize;
+      touch-action: pan-y;
+    }
+    .canvas input::-webkit-slider-thumb { appearance: none; width: 1px; height: 100% }
+    .canvas input::-moz-range-thumb { width: 1px; border: none }
+    .divider {
+      position: absolute;
+      inset: 0 auto 0 var(--split);
+      width: 2px;
+      transform: translateX(-50%);
+      background: #f3f6ed;
+      box-shadow: 0 0 4px #0009;
+      pointer-events: none;
+    }
+    .divider::after {
+      content: "‹ ›";
+      position: absolute;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 42px;
+      border-radius: 50%;
+      color: #121717;
+      background: #f3f6ed;
+      box-shadow: 0 2px 10px #0005;
+      font: bold 22px/42px system-ui;
+    }
+    .canvas:has(:focus-visible) { outline: 3px solid var(--lime); outline-offset: 2px }
+    .canvas input:is(:hover, :focus-visible) + .divider::after { background: var(--lime) }
+    .caption {
+      display: flex;
+      justify-content: space-between;
+      padding: 12px 6px 3px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    @media (max-width: 720px) {
+      .toolbar { flex-direction: column; gap: 16px }
+      .palette button { width: 30px; height: 30px }
+      .palette { gap: 10px }
+      .caption { font-size: 12px; padding-inline: 0 }
+    }
+    .showcase img { display: block; width: 100%; border-radius: 12px }
+    footer { color: var(--muted); padding-bottom: 36px }
+    @media (max-width: 600px) {
+      header { padding-block: 18px }
+      .brand { font-size: 19px; gap: 6px }
+      .brand img { width: 30px; height: 30px }
+      nav { gap: 16px }
+      header, footer { font-size: 13px }
+      h1 { font-size: 8.2vw }
+      em { font-size: 1.45em }
+      .intro { margin-block: 20px 24px }
+      .editor { padding: 8px; border-radius: 12px; font-size: 13px }
+      .modes button { padding: 8px 10px }
+      footer { flex-direction: column; gap: 14px }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><img src="weedout.svg" width="36" height="36" alt="">Weedout</div>
+    <nav aria-label="Main">
+      <a href="https://github.com/c3d-gg/weedout#your-first-cutout">Guide</a>
+      <a class="github" href="https://github.com/c3d-gg/weedout">
+        <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 0a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.3c-3.3.7-4-1.4-4-1.4-.6-1.4-1.4-1.8-1.4-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.9 1.3 1.9 1.3 1.1 1.9 2.8 1.4 3.5 1 .1-.8.4-1.4.8-1.7-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.3-3.2-.1-.3-.6-1.6.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.4 4.6 18.4 5 18.4 5c.7 1.6.2 2.9.1 3.2.8.8 1.3 1.9 1.3 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 0Z"/>
+        </svg>
+        GitHub
+      </a>
+    </nav>
+  </header>
+  <main>
+    <h1>Remove backgrounds.<em>Keep it local.</em></h1>
+    <p class="intro">Weedout removes image backgrounds on your computer. After a one-time model download, you can work offline, refine edges, and save transparent PNGs.</p>
+    <a class="download" href="https://github.com/c3d-gg/weedout/releases/latest">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>
+      </svg>
+      Download Weedout
+    </a>
+    <p class="platforms">Free for Windows and Ubuntu</p>
+    <div class="showcase">
+      <section class="editor" aria-label="Interactive background removal demo">
+        <div class="toolbar">
+          <div class="modes" role="group" aria-label="View">
+            <button aria-pressed="false" data-position="100">Original</button>
+            <button aria-pressed="true" data-position="40">Compare</button>
+            <button aria-pressed="false" data-position="0">Cutout</button>
+          </div>
+          <div class="palette" role="group" aria-label="Preview background">
+            Background
+            <button aria-label="Transparent" aria-pressed="true"></button>
+            <button aria-label="White" aria-pressed="false" style="--swatch: #fff"></button>
+            <button aria-label="Black" aria-pressed="false" style="--swatch: #111"></button>
+            <button aria-label="Lavender" aria-pressed="false" style="--swatch: #9384ed"></button>
+            <button aria-label="Lime" aria-pressed="false" style="--swatch: var(--lime)"></button>
+          </div>
+        </div>
+        <div class="canvas">
+          <img src="cutout.webp" alt="A red panda with its forest background removed.">
+          <img class="original" src="panda.webp" alt="The same red panda on a mossy branch in a forest.">
+          <input type="range" aria-label="Original photo visible" value="40" min="0" max="100">
+          <span class="divider" aria-hidden="true"></span>
+        </div>
+        <div class="caption"><span>Original</span><span>Drag to compare</span><span>Cutout</span></div>
+      </section>
+    </div>
+  </main>
+  <footer>
+    <span>Free and open source under the MIT license.</span>
+    <nav aria-label="Resources">
+      <a href="https://github.com/c3d-gg/weedout/blob/main/docs/installation.md">Installation</a>
+      <a href="https://github.com/c3d-gg/weedout/releases">Releases</a>
+    </nav>
+  </footer>
+  <script>
+    const canvas = document.querySelector('.canvas')
+    const slider = canvas.querySelector('input')
+    const divider = canvas.querySelector('.divider')
+    const modes = document.querySelectorAll('.modes button')
+    const colors = document.querySelectorAll('.palette button')
+
+    function compare(position) {
+      slider.value = position
+      slider.setAttribute('aria-valuetext', position + '% original')
+      canvas.style.setProperty('--split', position + '%')
+      divider.hidden = position === 0 || position === 100
+      for (const mode of modes) {
+        mode.setAttribute('aria-pressed', Number(mode.dataset.position) === (divider.hidden ? position : 40))
+      }
+    }
+
+    slider.oninput = () => compare(slider.valueAsNumber)
+    for (const mode of modes) mode.onclick = () => compare(Number(mode.dataset.position))
+    for (const color of colors) {
+      color.onclick = () => {
+        for (const item of colors) item.setAttribute('aria-pressed', item === color)
+        canvas.style.setProperty('--backdrop', color.style.getPropertyValue('--swatch'))
+        if (slider.valueAsNumber === 100) compare(0)
+      }
+    }
+    compare(slider.valueAsNumber)
+  </script>
+</body>
+</html>

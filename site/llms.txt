@@ -1,0 +1,13 @@
+# Weedout
+
+> Weedout is a free, open-source desktop background remover for Windows x64 and Ubuntu amd64. Photos are processed locally.
+
+Download a model once to work offline on a CPU. Open a JPEG, PNG or WebP, remove its background, then refine edges with Erase and Restore. Export a transparent PNG or copy the image. The website demonstrates a precomputed cutout of a sample photo.
+
+## Official resources
+
+- [Weedout](https://weedout.c3d.gg/): Interactive comparison and background previews.
+- [Downloads](https://github.com/c3d-gg/weedout/releases/latest): Latest release and checksums.
+- [Installation](https://github.com/c3d-gg/weedout/blob/main/docs/installation.md): System requirements and setup.
+- [Getting started](https://github.com/c3d-gg/weedout#your-first-cutout): Model setup, editing and export.
+- [Source code](https://github.com/c3d-gg/weedout): MIT-licensed desktop application.
