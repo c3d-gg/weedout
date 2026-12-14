@@ -6,6 +6,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
+import { applicationPayload } from './payload.mjs';
 
 const windows = process.platform === 'win32';
 assert.ok((windows || process.platform === 'linux') && process.arch === 'x64');
@@ -51,11 +52,7 @@ if (process.argv.includes('--fetch-model')) {
 assert.equal(hash(model), '5600024376f572a557870a5eb0afb1e5961636bef4e1e22132025467d0f03333',
   'Invalid smoke model. Retry with --fetch-model.');
 const work = mkdtempSync(join(tmpdir(), 'weedout package '));
-const archive = join(work, name + (windows ? '.zip' : '.tar.gz'));
-const stage = join(work, 'stage');
-const install = join(work, 'install');
-const root = join(install, name);
-const sentinel = join(install, 'unrelated.txt');
+const stage = join(work, 'common');
 
 try {
   // Read the actual paths from Cargo, including when CARGO_TARGET_DIR is set.
@@ -65,23 +62,40 @@ try {
   });
   const artifacts = output.trim().split('\n').map(line => JSON.parse(line)).filter(a => a.executable);
   const binary = target => artifacts.find(a => a.target.name === target).executable;
-  mkdirSync(join(stage, name), { recursive: true });
-  for (const [file, source] of Object.entries(docs)) copyFileSync(source, join(stage, name, file));
+  mkdirSync(stage, { recursive: true });
+  for (const [file, source] of Object.entries(docs)) copyFileSync(source, join(stage, file));
   const notice = readFileSync('crates/editing/src/edges.rs', 'utf8')
     .split(/\r?\n\r?\n/)[0].replace(/^\/\/! ?/gm, '');
   assert.match(notice, /Copyright .*PyMatting[\s\S]+SOFTWARE\.$/);
-  writeFileSync(join(stage, name, 'PyMatting-LICENSE'), notice + '\n');
-  copyFileSync(binary('weedout'), join(stage, name, exe));
-  run(process.execPath, ['scripts/notices.mjs', process.platform, join(stage, name)]);
-  run(process.execPath, ['scripts/runtime.mjs', process.platform, join(stage, name)]);
-  run('tar', [windows ? '-acf' : '-czf', archive, '-C', stage, name]);
+  writeFileSync(join(stage, 'PyMatting-LICENSE'), notice + '\n');
+  copyFileSync(binary('weedout'), join(stage, exe));
+  run(process.execPath, ['scripts/notices.mjs', process.platform, stage]);
+  run(process.execPath, ['scripts/runtime.mjs', process.platform, stage]);
+  run(process.execPath, ['scripts/notices.test.mjs', stage, '--common']);
+  const payload = applicationPayload(stage, process.platform);
+  portable(payload, binary('installed'));
+} finally {
+  rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+}
+
+function portable(payload, installed) {
+  const format = windows ? 'zip' : 'tar.gz';
+  const archive = join(work, name + '.' + format);
+  const source = join(work, 'portable');
+  const install = join(work, 'install');
+  const root = join(install, name);
+  const sentinel = join(install, 'unrelated.txt');
+  mkdirSync(source);
+  payload.copyTo(join(source, name), format);
+  run('tar', [windows ? '-acf' : '-czf', archive, '-C', source, name]);
   const digest = hash(archive);
 
   mkdirSync(install);
   writeFileSync(sentinel, 'keep');
   run('tar', ['-xf', archive, '-C', install]);
+  assert.deepEqual(readdirSync(install).sort(), [name, 'unrelated.txt'].sort());
+  payload.verify(root, format);
   run(process.execPath, ['scripts/notices.test.mjs', root, '--fixtures']);
-  for (const file of readdirSync(root)) assert.equal(hash(join(root, file)), hash(join(stage, name, file)));
 
   const env = { ...process.env, HOME: work, XDG_DATA_HOME: join(work, 'data'),
     XDG_CONFIG_HOME: join(work, 'config'), XDG_CACHE_HOME: join(work, 'cache') };
@@ -96,8 +110,8 @@ try {
   }
   // The test executable uses the same sibling runtime lookup as the app.
   // It is added only to this disposable install, never to the archive.
-  const probe = join(root, basename(binary('installed')));
-  copyFileSync(binary('installed'), probe);
+  const probe = join(root, basename(installed));
+  copyFileSync(installed, probe);
   run(probe, ['--ignored', '--nocapture'], {
     cwd: work, env: { ...env, WEEDOUT_SMOKE_MODEL: model },
   });
@@ -109,6 +123,4 @@ try {
   assert.equal(hash(result), digest);
   writeFileSync(result + '.sha256', digest + '  ' + basename(result) + '\n');
   console.log('Installed smoke passed:', result, digest);
-} finally {
-  rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
 }

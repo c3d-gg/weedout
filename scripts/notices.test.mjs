@@ -136,6 +136,10 @@ const expected = new Set([windows ? 'weedout.exe' : 'weedout', 'DEPENDENCIES.txt
   'LICENSE.shadcn-svelte.md', 'UI-README.md', 'PyMatting-LICENSE', 'ORT-LICENSE', 'ORT-ThirdPartyNotices.txt',
   ...(windows ? ['onnxruntime.dll', 'onnxruntime_providers_shared.dll']
     : ['libonnxruntime.so', 'libonnxruntime_providers_shared.so'])]);
+if (!process.argv.includes('--common')) {
+  expected.add('PACKAGE_FORMAT');
+  assert.equal(read(join(root, 'PACKAGE_FORMAT')), windows ? 'zip\n' : 'tar.gz\n');
+}
 for (const entry of readdirSync(root, { withFileTypes: true })) {
   assert.ok(entry.isFile() && expected.delete(entry.name),
     'Unexpected portable file or directory. Remove ' + entry.name);

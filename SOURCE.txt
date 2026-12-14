@@ -32,6 +32,7 @@ apps/desktop/src-tauri/src/lib.rs
 apps/desktop/src-tauri/src/library.rs
 apps/desktop/src-tauri/src/main.rs
 apps/desktop/src-tauri/src/models.rs
+apps/desktop/src-tauri/src/package.rs
 apps/desktop/src-tauri/src/placement.rs
 apps/desktop/src-tauri/src/storage.rs
 apps/desktop/src-tauri/src/switching.rs
@@ -205,6 +206,7 @@ scripts/package.test.mjs
 scripts/parity/memory.ps1
 scripts/parity/reference.rs
 scripts/parity/run.ps1
+scripts/payload.mjs
 scripts/runtime.mjs
 scripts/runtime.test.mjs
 scripts/source.mjs

@@ -63,6 +63,34 @@ reopens from the Library and checks identical pixels. The test executable,
 model and NVIDIA files stay outside the archive. Uninstall removes
 only the new program directory and checks a neighboring sentinel file.
 
+### Share one build between formats
+
+Run `scripts/package.mjs` once per platform. It builds the app with embedded
+frontend resources and a separate test probe, then checks the common
+directory against the reviewed file list and notices. The payload records
+the SHA-256 of each common file before any format runs.
+
+Add each installer as a separate function beside the call to
+`portable(payload, ...)` in that same run. Give it the payload, version,
+work directory and output directory. Keep the installer tooling, control
+files, shortcuts and helpers outside the common directory.
+
+- On Windows call `payload.copyTo(appDir, 'setup')` and feed that fresh
+  directory to NSIS. The ZIP route uses `'zip'`.
+- On Ubuntu call `payload.copyTo(appDir, 'deb')` for the Debian application
+  directory. Preserve executable permissions. The tar.gz route uses
+  `'tar.gz'`.
+- Each call creates a new directory under an existing parent and writes
+  `PACKAGE_FORMAT` beside the executable, containing the identifier and
+  one LF. Rust's `weedout::PackageFormat::current()` reads only that file.
+  Missing or unknown markers return `None`. Never infer a format from the
+  profile or working directory.
+- Run `payload.verify(extractedAppDir, format)` on the final application
+  files before adding any test probe. It requires the exact file set,
+  bytes and marker. Check installer-only files separately and record
+  their redistribution terms. Never rebuild the app or copy the smoke
+  model, probe or package cache into a distribution.
+
 ## Required acceptance on each platform
 
 Repeat on the exact candidate revision and on the final workflow outputs.

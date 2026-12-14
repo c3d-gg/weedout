@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { applicationPayload } from './payload.mjs';
 
 const cwd = mkdtempSync(join(tmpdir(), 'weedout notes '));
 const project = 'https://github.com/c3d-gg/weedout/blob/';
@@ -33,6 +34,35 @@ try {
   reject(notes + '\n' + project + 'v1.0.0/docs/release/audit.md', /Stale release notes tag/);
   reject(notes + '\n[Old](https://github.com/C3D-GG/Weedout/blob/v2.3.3/README.md)', /Stale release notes tag/);
   reject(notes, /BiRefNet-LICENSE/);
+
+  // One reviewed build supplies independent copies in either order.
+  for (const [platform, exe, formats] of [
+    ['win32', 'weedout.exe', ['zip', 'setup']],
+    ['linux', 'weedout', ['deb', 'tar.gz']],
+  ]) {
+    const stage = join(cwd, platform);
+    mkdirSync(stage);
+    writeFileSync(join(stage, exe), 'reviewed build');
+    const payload = applicationPayload(stage, platform);
+    for (const format of formats) {
+      const copy = join(cwd, format);
+      payload.copyTo(copy, format);
+      const verify = () => payload.verify(copy, format);
+      verify();
+      assert.equal(readFileSync(join(copy, exe), 'utf8'), 'reviewed build');
+      assert.equal(readFileSync(join(copy, 'PACKAGE_FORMAT'), 'utf8'), format + '\n');
+
+      assert.throws(() => payload.verify(copy, formats.find(other => other !== format)), /PACKAGE_FORMAT/);
+      writeFileSync(join(copy, 'lite.onnx'), 'smoke only');
+      assert.throws(verify, /Unexpected.*lite.onnx/);
+      rmSync(join(copy, 'lite.onnx'));
+      writeFileSync(join(copy, exe), 'changed');
+      assert.throws(verify, /Changed.*weedout/);
+      rmSync(join(copy, exe));
+      assert.throws(verify, /Missing.*weedout/);
+    }
+    assert.deepEqual(readdirSync(stage), [exe]);
+  }
 } finally {
   rmSync(cwd, { recursive: true, force: true });
 }

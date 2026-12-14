@@ -1,7 +1,18 @@
 use image::{ImageFormat, Rgb, RgbImage};
 use std::{io::Cursor, path::PathBuf};
-use weedout::Workspace;
+use weedout::{PackageFormat, Workspace};
 use weedout_application::{Device, Library, Mode, Processor, Stage};
+
+#[test]
+#[ignore = "run from an extracted portable package"]
+fn identifies_this_copy_outside_its_directory() {
+    let expected = if cfg!(windows) {
+        PackageFormat::Zip
+    } else {
+        PackageFormat::TarGz
+    };
+    assert_eq!(PackageFormat::current(), Some(expected));
+}
 
 #[test]
 #[ignore = "run beside the installed CPU runtime with verified smoke weights"]
