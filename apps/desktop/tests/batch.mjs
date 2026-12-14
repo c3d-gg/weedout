@@ -337,6 +337,7 @@ try {
   await button('Settings').waitFor();
   await page.keyboard.press('Control+m');
   await page.getByLabel('Model', { exact: true }).selectOption('general');
+  const beforeTransfer = await page.evaluate(() => window.storageReads);
   await button('Download').click();
   await page.getByText(/Downloading · 50%/).waitFor();
   const installGpu = button('Install NVIDIA acceleration');
@@ -348,6 +349,8 @@ try {
   await page.getByRole('tab', { name: 'Models' }).click();
   await page.getByRole('progressbar', { name: 'Model download' }).waitFor();
   assert.ok(await button('Cancel').isEnabled());
+  assert.equal(await page.evaluate(() => window.storageReads), beforeTransfer);
+  assert.equal(await page.getByText(/Open Models to view progress/).count(), 0);
   assert.deepEqual(await page.evaluate(() => window.transfers), ['general']);
   await page.keyboard.press('Escape');
   await tour.click();

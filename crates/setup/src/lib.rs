@@ -63,10 +63,18 @@ impl Model {
     pub fn begin<'a>(&'a self, path: &'a Path) -> io::Result<Download<'a>> {
         let dir = path.parent().ok_or(io::ErrorKind::InvalidInput)?;
         std::fs::create_dir_all(dir)?;
+        let temp = tempfile::Builder::new()
+            .prefix(".weedout-model-v1-")
+            .rand_bytes(24)
+            .suffix(".part")
+            .tempfile_in(dir)?;
+        // Windows cleanup requires exclusive access. Unix writers take an advisory lock.
+        #[cfg(unix)]
+        temp.as_file().try_lock()?;
         Ok(Download {
             model: self,
             path,
-            temp: NamedTempFile::new_in(dir)?,
+            temp,
             received: 0,
         })
     }

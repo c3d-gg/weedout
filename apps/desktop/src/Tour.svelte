@@ -7,7 +7,8 @@
   import type { LoadCatalog } from './Models.svelte';
   import { offlineSetup } from './Acceleration.svelte';
 
-  let { replay, retain, device, loadCatalog, model = $bindable() }: {
+  let { replay, retain, device, loadCatalog, onstart, model = $bindable() }: {
+    onstart: () => void;
     replay: boolean;
     retain: boolean; device: string; loadCatalog: LoadCatalog; model: string;
   } = $props();
@@ -26,6 +27,7 @@
 
 <Dialog.Root bind:open onOpenChange={value => {
   if (value) {
+    onstart();
     step = 1;
     visited = false;
   }
@@ -35,7 +37,7 @@
       {#if replay}
         <Button variant="ghost" class="border border-line" {...props}>Replay tour</Button>
       {:else}
-        <Button variant="ghost" aria-label="Quick tour" title="Quick tour" {...props}>
+        <Button variant="ghost" aria-label="Quick tour" title="Quick tour" data-quick-tour {...props}>
           <span class="max-sm:hidden">Quick tour</span>
           <span class="grid size-4 place-content-center rounded-full border text-xs sm:hidden">?</span>
         </Button>

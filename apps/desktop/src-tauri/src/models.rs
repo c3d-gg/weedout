@@ -77,7 +77,7 @@ fn remove_files(
     let worker = app.state::<super::Worker>();
     let matting = app.state::<std::sync::Arc<Mutex<weedout_application::Matting>>>();
     const BUSY: &str = "Files in use. Wait for processing and setup to finish, then retry.";
-    let _transfer = super::acceleration::DOWNLOAD.try_lock().map_err(|_| BUSY)?;
+    let _transfer = super::acceleration::reserve_transfer().map_err(|_| BUSY)?;
     let mut processor = worker.try_lock().map_err(|_| BUSY)?;
     let mut matte = matting.try_lock().map_err(|_| BUSY)?;
     models.storage(&setup).remove(component, expected)
@@ -119,6 +119,48 @@ pub async fn model_status(
     Ok((source, size, code, external, digest))
 }
 
+fn begin_download(
+    models: &Models,
+) -> Result<(tokio::sync::MutexGuard<'static, ()>, mpsc::Receiver<()>), &'static str> {
+    let transfer = super::acceleration::reserve_transfer()?;
+    let (sender, receiver) = mpsc::channel(1);
+    {
+        let mut cancel = models.cancel.lock().unwrap();
+        if cancel.is_some() {
+            return Err("Download already running.");
+        }
+        *cancel = Some(sender);
+    }
+    Ok((transfer, receiver))
+}
+
+#[test]
+fn nvidia_setup_and_model_download_exclude_each_other() {
+    let root = tempfile::tempdir().unwrap();
+    let models = Models {
+        paths: weedout_setup::ModelPaths::new(root.path(), None),
+        external: false,
+        cancel: Mutex::default(),
+    };
+    let nvidia = super::acceleration::reserve_transfer().unwrap();
+    assert!(begin_download(&models).is_err());
+    assert!(models.cancel.lock().unwrap().is_none());
+    drop(nvidia);
+    let (transfer, mut receiver) = begin_download(&models).unwrap();
+    assert!(super::acceleration::reserve_transfer().is_err());
+    models
+        .cancel
+        .lock()
+        .unwrap()
+        .take()
+        .unwrap()
+        .try_send(())
+        .unwrap();
+    assert_eq!(receiver.try_recv(), Ok(()));
+    drop(transfer);
+    assert!(super::acceleration::reserve_transfer().is_ok());
+}
+
 #[tauri::command]
 pub async fn download_model(
     model: Asset,
@@ -128,18 +170,8 @@ pub async fn download_model(
     if models.external(model) {
         return Err("Clear WEEDOUT_WEIGHTS and restart before downloading.");
     }
-    // Share the transfer slot with NVIDIA setup and removal until verification finishes.
-    let _transfer = super::acceleration::DOWNLOAD
-        .try_lock()
-        .map_err(|_| "Setup or removal is already running.")?;
-    let (sender, receiver) = mpsc::channel(1);
-    {
-        let mut cancel = models.cancel.lock().unwrap();
-        if cancel.is_some() {
-            return Err("Download already running.");
-        }
-        *cancel = Some(sender);
-    }
+    // Keep the slot through verification and cancellation teardown.
+    let (_transfer, receiver) = begin_download(&models)?;
     let result = weedout_setup::download(model, models.paths.path(model), receiver, |bytes| {
         let _ = progress.send(bytes);
     })

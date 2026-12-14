@@ -235,7 +235,7 @@
       <p role="status">Checking local models…</p>
     {:else}
       <p role="alert">{error || 'Could not check the model.'}</p>
-      <Button onclick={recheck}>Retry</Button>
+      <Button disabled={checksDisabled} onclick={recheck}>Retry</Button>
     {/if}
     {#if failure?.id === selected && info[selected] && !verified(selected)}
       <p role="alert" class="text-error">{failure.message}</p>
@@ -251,7 +251,7 @@
         selector?.focus();
       }}>Manage Fine detail</Button>
     {/if}
-    <Acceleration bind:this={acceleration} />
+    <Acceleration inModels bind:this={acceleration} />
     {@render removal('nvidia', 'NVIDIA acceleration')}
   </section>
   {/if}

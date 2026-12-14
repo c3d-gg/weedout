@@ -7,7 +7,12 @@ use tauri::ipc::Channel;
 use weedout_acceleration as cuda;
 
 pub struct Setup(pub PathBuf);
-pub(super) static DOWNLOAD: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static DOWNLOAD: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+pub(super) fn reserve_transfer() -> Result<tokio::sync::MutexGuard<'static, ()>, &'static str> {
+    DOWNLOAD
+        .try_lock()
+        .map_err(|_| "Setup or removal is already running.")
+}
 static CANCELLED: AtomicBool = AtomicBool::new(false);
 
 #[tauri::command]
@@ -55,9 +60,7 @@ pub async fn install_nvidia(
     if !accepted_terms {
         return Err("Review and accept the CUDA and cuDNN agreements before setup.");
     }
-    let guard = DOWNLOAD
-        .try_lock()
-        .map_err(|_| "Setup is already running.")?;
+    let guard = reserve_transfer()?;
     CANCELLED.store(false, Ordering::Relaxed);
     let dir = setup.0.clone();
     tauri::async_runtime::spawn_blocking(move || {

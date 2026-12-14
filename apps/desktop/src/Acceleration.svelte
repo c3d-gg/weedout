@@ -17,6 +17,7 @@
   import { Channel, invoke } from '@tauri-apps/api/core';
   import { untrack, tick } from 'svelte';
   import Reference from './Reference.svelte';
+  let { inModels = false }: { inModels?: boolean } = $props();
   let reviewing = $state(false);
   let setupButton = $state<HTMLButtonElement>();
   let cancelButton = $state<HTMLButtonElement>();
@@ -91,8 +92,8 @@
 <section aria-label="Optional acceleration" class="grid gap-2">
   <h3 class="font-semibold">Optional NVIDIA acceleration</h3>
   <div role="status" class="grid gap-2 border-t border-line pt-3">
-    {#if offlineSetup.running}Offline setup in progress. Open Models to manage downloads.
-    {:else if offlineSetup.single}Model download in progress. Open Models to view progress or cancel.
+    {#if offlineSetup.running}Offline setup in progress. {inModels ? 'Select View setup progress to manage downloads.' : 'Open Models to manage downloads.'}
+    {:else if offlineSetup.single}Model download in progress. {inModels ? 'NVIDIA setup will be available when it finishes.' : 'Open Models to view progress or cancel.'}
     {:else if action === 'Checking'}Checking NVIDIA support…
     {:else if action === 'Unknown'}NVIDIA status unknown.
     {:else if action === 'Unavailable'}Optional CUDA setup requires a supported NVIDIA GPU and driver on Windows x64.

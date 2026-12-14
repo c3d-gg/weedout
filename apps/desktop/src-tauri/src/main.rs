@@ -385,6 +385,22 @@ fn main() {
                     .expect("configured main window"),
             )?;
             let models = models::Models::new(app)?;
+            // Includes the first launch after an update. Never run housekeeping
+            // against custom storage or fall through to a real profile in tests.
+            if [
+                "WEEDOUT_MODEL_DIR",
+                "WEEDOUT_CUDA_DIR",
+                "WEEDOUT_WEIGHTS",
+                "WEEDOUT_LIBRARY_DIR",
+            ]
+            .iter()
+            .all(|key| std::env::var_os(key).is_none())
+                && let Ok(data) = app.path().app_local_data_dir()
+            {
+                tauri::async_runtime::spawn_blocking(move || {
+                    weedout::Storage::cleanup_abandoned(&data)
+                });
+            }
             let root = std::env::var_os("WEEDOUT_LIBRARY_DIR")
                 .filter(|p| !p.is_empty())
                 .map(std::path::PathBuf::from)

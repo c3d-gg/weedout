@@ -59,19 +59,7 @@ impl<'a> Storage<'a> {
         if !meta.is_file() || !path.is_absolute() {
             return Err(protected());
         }
-        for ancestor in path.ancestors() {
-            let info = fs::symlink_metadata(ancestor)?;
-            if info.is_symlink() {
-                return Err(protected());
-            }
-            #[cfg(windows)]
-            {
-                use std::os::windows::fs::MetadataExt;
-                if info.file_attributes() & 0x400 != 0 {
-                    return Err(protected());
-                }
-            }
-        }
+        check_path(path)?;
         if let Some(external) = self.external
             && external.try_exists()?
             && external.canonicalize()? == path.canonicalize()?
@@ -80,6 +68,37 @@ impl<'a> Storage<'a> {
         }
         check_links(&fs::File::open(path)?)?;
         Ok(meta.len())
+    }
+
+    /// Only for the default app-local root. Never walk directories or infer
+    /// ownership from an extension, model hash mismatch or last-use time.
+    pub fn cleanup_abandoned(root: &Path) {
+        for (folder, prefix) in [
+            ("models", ".weedout-model-v1-"),
+            ("cuda12-v1", ".weedout-cuda-v1-"),
+        ] {
+            let dir = root.join(folder);
+            if check_path(&dir).is_err() {
+                continue;
+            }
+            let Ok(entries) = fs::read_dir(&dir) else {
+                continue;
+            };
+            for entry in entries.flatten() {
+                let name = entry.file_name();
+                let Some(token) = name
+                    .to_str()
+                    .and_then(|s| s.strip_prefix(prefix))
+                    .and_then(|s| s.strip_suffix(".part"))
+                else {
+                    continue;
+                };
+                if token.len() == 24 && token.bytes().all(|b| b.is_ascii_alphanumeric()) {
+                    // An inaccessible or live transfer can wait for another launch.
+                    let _ = discard_abandoned(&entry.path());
+                }
+            }
+        }
     }
 
     pub fn remove(&self, component: Component, expected: u64) -> io::Result<()> {
@@ -92,23 +111,7 @@ impl<'a> Storage<'a> {
             if !path.try_exists()? {
                 continue;
             }
-            let mut options = fs::OpenOptions::new();
-            options.read(true);
-            #[cfg(windows)]
-            {
-                use std::os::windows::fs::OpenOptionsExt;
-                use windows_sys::Win32::Storage::FileSystem::*;
-                options
-                    .share_mode(0)
-                    .access_mode(FILE_GENERIC_READ | DELETE)
-                    .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT);
-            }
-            let file = options.open(&path)?;
-            check_links(&file)?;
-            if !file.metadata()?.is_file() {
-                return Err(protected());
-            }
-            file.try_lock()?;
+            let file = exclusive_file(&path)?;
             files.push((path, file));
         }
         let mut total = 0;
@@ -128,6 +131,80 @@ impl<'a> Storage<'a> {
         }
         Ok(())
     }
+}
+
+fn check_path(path: &Path) -> io::Result<()> {
+    if !path.is_absolute() {
+        return Err(protected());
+    }
+    for ancestor in path.ancestors() {
+        let info = fs::symlink_metadata(ancestor)?;
+        if info.is_symlink() {
+            return Err(protected());
+        }
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::MetadataExt;
+            if info.file_attributes() & 0x400 != 0 {
+                return Err(protected());
+            }
+        }
+    }
+    Ok(())
+}
+
+fn exclusive_file(path: &Path) -> io::Result<fs::File> {
+    check_path(path)?;
+    if !path.symlink_metadata()?.is_file() {
+        return Err(protected());
+    }
+    let mut options = fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        use windows_sys::Win32::Storage::FileSystem::*;
+        options
+            .share_mode(0)
+            .access_mode(FILE_GENERIC_READ | DELETE)
+            .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT);
+    }
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+    }
+    let file = options.open(path)?;
+    check_links(&file)?;
+    if !file.metadata()?.is_file() {
+        return Err(protected());
+    }
+    file.try_lock()?;
+    Ok(file)
+}
+
+fn discard_abandoned(path: &Path) -> io::Result<()> {
+    let file = exclusive_file(path)?;
+    let meta = file.metadata()?;
+    if meta.modified()?.elapsed().unwrap_or_default() < std::time::Duration::from_secs(24 * 3600) {
+        return Ok(());
+    }
+    #[cfg(windows)]
+    {
+        check_path(path.parent().ok_or_else(protected)?)?;
+        mark_for_deletion(&file, true)?;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        check_path(path)?;
+        let current = path.symlink_metadata()?;
+        if (meta.dev(), meta.ino()) != (current.dev(), current.ino()) || current.nlink() != 1 {
+            return Err(protected());
+        }
+        fs::remove_file(path)?;
+    }
+    Ok(())
 }
 
 #[cfg(any(windows, test))]

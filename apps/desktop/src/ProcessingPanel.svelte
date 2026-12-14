@@ -23,7 +23,7 @@
   const status = $derived(selected?.info?.[2]);
   $effect(() => {
     if (!catalog.length || cpu === 'cpu') { gpu = ''; return; }
-    if (offlineSetup.running || accelerationBusy()) { gpu = 'Setup in progress.'; return; }
+    if (offlineSetup.running || offlineSetup.single || accelerationBusy()) { gpu = 'Setup in progress.'; return; }
     let current = true;
     invoke<[string, number]>('nvidia_status')
       .then(([action]) => { if (current) gpu = readiness[action]; })

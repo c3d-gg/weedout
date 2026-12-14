@@ -176,7 +176,13 @@ fn stage(
 ) -> io::Result<tempfile::NamedTempFile> {
     use io::Write;
     std::fs::create_dir_all(dir)?;
-    let mut stage = tempfile::NamedTempFile::new_in(dir)?;
+    let mut stage = tempfile::Builder::new()
+        .prefix(".weedout-cuda-v1-")
+        .rand_bytes(24)
+        .suffix(".part")
+        .tempfile_in(dir)?;
+    #[cfg(unix)]
+    stage.as_file().try_lock()?;
     let mut buf = vec![0; 128 * 1024];
     let mut total = 0;
     let cancelled = || io::Error::new(io::ErrorKind::Interrupted, "Download cancelled");

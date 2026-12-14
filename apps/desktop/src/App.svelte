@@ -22,6 +22,11 @@
 
   let { updates }: { updates?: UpdateService } = $props();
   let viewport = $state<ReturnType<typeof PhotoViewport>>();
+  let welcome = $state(!localStorage.getItem('processing.model') && !localStorage.getItem('tour.seen'));
+  function dismissWelcome() {
+    welcome = false;
+    localStorage.setItem('tour.seen', 'true');
+  }
   const savedEdge = localStorage.getItem('processing.edge');
   let defaultEdge = $state(modes.find(([id]) => id === savedEdge)?.[0] ?? 'clean');
   $effect(() => localStorage.setItem('processing.edge', defaultEdge));
@@ -437,7 +442,7 @@
 {/snippet}
 
 {#snippet tour(replay = false)}
-  <Tour {replay} {retain} {device} {loadCatalog} bind:model={() => model, chooseModel} />
+  <Tour {replay} {retain} {device} {loadCatalog} onstart={dismissWelcome} bind:model={() => model, chooseModel} />
 {/snippet}
 <Header {tour} {readiness} manageModels={() => preferences.manageModels()} {home} disabled={exporting || adjusting || !!photo?.editing} goHome={() => navigate(true)} />
 {#if closeBlocked && !busy}
@@ -458,7 +463,7 @@
       {:else}
         <p class="text-[15px] text-muted">Drop an image or press <kbd>Ctrl</kbd> + <kbd>V</kbd> to paste</p>
       {/if}
-      <Button aria-keyshortcuts="Control+O" title="Select image (Ctrl+O)" class="mt-2 rounded-xl px-6 py-3 text-[15px]" disabled={busy} aria-busy={busy} onclick={() => picker.click()}>
+      <Button id="select-image" aria-keyshortcuts="Control+O" title="Select image (Ctrl+O)" class="mt-2 rounded-xl px-6 py-3 text-[15px]" disabled={busy} aria-busy={busy} onclick={() => picker.click()}>
         <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M12 16V3m-5 5 5-5 5 5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/>
         </svg>
@@ -470,6 +475,18 @@
         {retain ? 'Saving to Library' : 'Private · only in memory'}
       </label>
       <p class="text-xs tracking-wide text-muted">JPEG · PNG · WebP</p>
+      {#if welcome && !photo && !entries.length}
+        <section aria-label="Welcome" class="mt-3 grid gap-2 rounded-xl border border-line bg-panel px-4 py-3">
+          <strong>New to Weedout?</strong>
+          <p class="text-muted">Take a quick tour and choose models for your PC.</p>
+          <div class="flex flex-wrap justify-center gap-3">
+            <button class="cursor-pointer rounded p-1 font-semibold text-accent hover:underline"
+              onclick={() => document.querySelector<HTMLButtonElement>('[data-quick-tour]')?.click()}>Get started</button>
+            <button class="cursor-pointer rounded p-1 text-muted hover:underline"
+              onclick={() => { dismissWelcome(); document.getElementById('select-image')?.focus(); }}>Skip for now</button>
+          </div>
+        </section>
+      {/if}
       {#if error}<p role="alert" class="text-sm text-error">{error}</p>{/if}
       {#if entries.length}
         <div class="mt-6 flex max-w-full flex-wrap items-center justify-center gap-5">

@@ -36,12 +36,12 @@ a tag draft or returns from the editor to Home. Tab moves between controls.
   Temporary profiles used synthetic images, missing weights and a damaged
   model. The Home journey waits for Settings to close before opening a file.
   No shared clipboard, personal Library, real transfer or GPU run was used.
-- `pnpm check` passed with 126 Rust tests, 18 opt-in skips and zero Svelte
+- `pnpm check` passed with opt-in tests skipped and zero Svelte
   diagnostics. Rust formatting and the clean source inventory passed.
 
 ## Integrated workflow review · #51 · Windows, 2026-12-14
 
-- **Passed** `pnpm check` (126 Rust tests passed, 18 opt-in tests ignored,
+- **Passed** `pnpm check` (opt-in tests skipped,
   zero Svelte errors or warnings) and `cargo fmt --all -- --check`.
 - **Passed** the Edge desktop suite with simulated Tauri commands. Setup covered
   all five downloads, skip and replay, changing totals, cancellation, partial
@@ -332,6 +332,22 @@ open photo or Remove background on a new one, even offline.
 For isolated storage set `WEEDOUT_MODEL_DIR` before launch. An explicit
 `WEEDOUT_WEIGHTS` file overrides Lite and disables Lite downloads only. Restart
 after changing environment variables. Weedout never searches other installs.
+
+### Storage after an update
+
+On Windows the default data folder is `%LOCALAPPDATA%\gg.c3d.weedout`.
+Models use stable filenames under `models`. NVIDIA packages are extracted
+under `cuda12-v1`. A verified replacement takes the same path, so app upgrades
+do not create per-release copies of model weights. Use Settings → Models to
+review installed sizes and confirm removal of components you no longer need.
+
+Normal completion, cancellation and failed verification dispose of temporary
+files. After a crash, startup checks the two default folders in the background,
+including on the first run after updating. It removes only Weedout staging
+files at least 24 hours old that it can exclusively open and lock. It skips
+links, active transfers, older unmarked temp files, installed components and
+the Library. Any model, weights, CUDA or Library path override disables this
+automatic check. Cleanup failures do not block editing.
 
 After building the embedded app, run
 `pnpm --filter @weedout/desktop exec node tests/models.mjs` for a fresh
