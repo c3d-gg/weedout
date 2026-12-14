@@ -17,7 +17,7 @@ the CPU runtime is already loaded. Check the device reported during processing.
 ## Separate Windows checks
 
 Use release builds. Set `WEEDOUT_WEIGHTS` and `ORT_DYLIB_PATH` as in the
-[desktop instructions](../../apps/desktop/README.md). For the hardware test
+[real-model check](../processing/README.md#real-model-check). For the hardware test
 set `WEEDOUT_CUDA_DIR` to an existing verified directory and `WEEDOUT_INPUTS`
 to a folder with small.png, large.png, fine.png and translucent.png.
 Set `WEEDOUT_OUTPUT` to a fresh absolute path under a disposable directory.

@@ -62,8 +62,8 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: |
-            /RELEASE.md
-            /RELEASE-NOTES.md
+            /docs/release/README.md
+            /docs/release/notes.md
           sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
@@ -82,9 +82,9 @@ jobs:
           [[ ${#win[@]} == 1 && ${win[0]} =~ ^Weedout-([0-9]+\.[0-9]+\.[0-9]+)-windows-x64\.zip$ ]]
           version="${BASH_REMATCH[1]}"
           tag="v$version"
-          [[ "$(head -n 1 ../RELEASE-NOTES.md)" == "# Weedout $version" ]]
-          grep -Fxq "Publication approved for $tag" ../RELEASE.md || {
-            echo "Review release notes and obtain maintainer authorization per RELEASE.md."
+          [[ "$(head -n 1 ../docs/release/notes.md)" == "# Weedout $version" ]]
+          grep -Fxq "Publication approved for $tag" ../docs/release/README.md || {
+            echo "Review release notes and obtain maintainer authorization per docs/release/README.md."
             exit 1
           }
           [[ "$REVIEWED_SHA" == "$GITHUB_SHA" ]] || {
@@ -106,4 +106,4 @@ jobs:
             sha256sum "$file" | diff - <(tr -d '\r' < "$file.sha256")
           done
           gh release create "$tag" "${win[0]}" "${win[0]}.sha256" "$linux" "$linux.sha256" \
-            --target "$GITHUB_SHA" --title "Weedout $version" --notes-file ../RELEASE-NOTES.md
+            --target "$GITHUB_SHA" --title "Weedout $version" --notes-file ../docs/release/notes.md

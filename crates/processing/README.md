@@ -24,7 +24,7 @@ cargo test --locked --offline -p weedout-application --test segmenters portrait_
 cargo test --locked --offline -p weedout-application --test segmenters automatic_runs -- --ignored
 ```
 
-### Portrait reference for #27
+### Portrait reference fixture
 
 The 901 × 1281 synthetic headshot uses integer pixel coordinates. For each
 row below, fill the interior of each ellipse with the given RGB value.
@@ -46,25 +46,9 @@ and ONNX Runtime 1.26 on CPU. Its full-resolution Standard RGBA PNG
 (image 0.25.10) has SHA-256
 `6962d81d54920cc19cad85c6edc6f832fa07abb5144493fc599da0a9bb31247c`.
 
-On Windows x64, Portrait alone matched every reference RGBA byte on CPU
-and in Automatic with the missing NVIDIA acceleration reason. After
-switching to Lite and back, corrupting the temporary Portrait file left
-the result intact and Lite still ran. Automatic on a GeForce RTX 5070 Ti
-returned full-size, nonempty masks on CUDA for General → Lite → Portrait.
-The exact comparison covered CPU inference only. The offline repair test
-rejected General despite its identical size and accepted Portrait.
+### General and Lite reference fixture
 
-### Windows verification for #26
-
-On a Ryzen 7 5700X with ONNX Runtime 1.26, CPU only and Automatic with
-an empty acceleration directory matched every Standard RGBA byte from
-the previous Rust engine (6f0e3fa) through Lite → General → Lite. The
-fallback reported missing NVIDIA acceleration. A corrupt replacement of
-the temporary Lite file failed verification. On a GeForce RTX 5070 Ti,
-Automatic ran General → Lite with CUDA graph assignments and full-size
-masks. The exact pixel comparison covered CPU only.
-
-The synthetic RGB image was 1281 × 769. At integer coordinates inside
+The synthetic RGB image is 1281 × 769. At integer coordinates inside
 a circle of radius 280 centered at (640, 384), excluding the boundary,
 use (215, 55, floor(x / 9)). Elsewhere use (floor(x / 8), 180, floor(y / 4)).
 
@@ -73,7 +57,8 @@ use (215, 55, floor(x / 9)). Elsewhere use (floor(x / 8), 180, floor(y / 4)).
 Obtain these separately and keep both outside the checkout.
 
 - Use the CPU library from [ONNX Runtime 1.26.0](https://github.com/microsoft/onnxruntime/releases/tag/v1.26.0).
-  On Windows x64, extract the win-x64 archive and select `lib/onnxruntime.dll`.
+  On Windows x64, use `lib/onnxruntime.dll` from the win-x64 archive.
+  On Ubuntu amd64, use `lib/libonnxruntime.so.1.26.0` from the linux-x64 archive.
 - Use `BiRefNet-general-bb_swin_v1_tiny-epoch_232.onnx` from the
   [rembg release](https://github.com/danielgatis/rembg/releases/tag/v0.0.0).
   The loader checks 224005088 bytes and SHA-256

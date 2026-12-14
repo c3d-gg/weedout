@@ -18,13 +18,13 @@ const hash = path => createHash('sha256').update(readFileSync(path)).digest('hex
 const docs = {
   LICENSE: 'LICENSE',
   'THIRD_PARTY.md': 'THIRD_PARTY.md',
-  'PACKAGING.md': 'PACKAGING.md',
+  'PACKAGING.md': 'docs/installation.md',
   'LICENSE.shadcn-svelte.md': 'packages/ui/LICENSE.shadcn-svelte.md',
   'UI-README.md': 'packages/ui/README.md',
 };
 for (const file of Object.values(docs)) assert.ok(readFileSync(file).length, file);
 const version = readFileSync('apps/desktop/src-tauri/Cargo.toml', 'utf8').match(/^version = "(.+)"/m)[1];
-const markdown = readFileSync('RELEASE-NOTES.md', 'utf8');
+const markdown = readFileSync('docs/release/notes.md', 'utf8');
 const notes = markdown.split(/\r?\n/);
 assert.equal(notes[0], '# Weedout ' + version, 'Review release notes for ' + version);
 for (const heading of ['Installation', 'Tested behavior', 'Known limitations']) {
@@ -32,7 +32,7 @@ for (const heading of ['Installation', 'Tested behavior', 'Known limitations']) 
 }
 const project = 'https://github.com/c3d-gg/weedout/blob/v';
 const links = Array.from(markdown.matchAll(/(?<!!)\[[^\]\r\n]+\]\(([^)\s]+)\)/g), match => match[1]);
-for (const file of ['PACKAGING.md', 'AUDIT.md']) {
+for (const file of ['docs/installation.md', 'docs/release/audit.md']) {
   assert.ok(links.includes(project + version + '/' + file), 'Missing release notes link: ' + file);
 }
 for (const [, tag] of markdown.matchAll(/github\.com\/c3d-gg\/weedout\/blob\/(v[^/\s)]+)/gi)) {
