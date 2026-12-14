@@ -45,7 +45,7 @@ try {
             case 'model_catalog':
               if (sessionStorage.failCatalog) throw 'Unavailable';
               return [
-              { id: 'lite', label: 'BiRefNet General Lite', notice: 'Review terms.', references: ['BiRefNet v1'], purpose: 'Small', refinement: false },
+              { id: 'lite', label: 'BiRefNet General Lite', notice: 'MIT covers the weights.', references: ['BiRefNet v1', 'MIT for weights'], purpose: 'Small', refinement: false },
               { id: 'general', label: 'BiRefNet General', notice: 'Review terms.', references: ['BiRefNet v1'], purpose: 'Full', refinement: false },
               { id: 'portrait', label: 'BiRefNet Portrait', purpose: 'People and headshots', notice: 'Review provenance.', references: ['rembg release'], refinement: false },
               { id: 'extra', label: 'Extra model', notice: 'Extra usage conditions.', references: ['checkpoint card'], purpose: 'Another segmenter', refinement: false },
@@ -204,7 +204,10 @@ try {
         assert.deepEqual(await groups(), { Available: ['lite', 'general', 'portrait', 'extra'], 'Optional refinement': ['matte'] });
         await modal.getByRole('link', { name: 'BiRefNet v1' }).press('Enter');
         assert.equal(await page.evaluate(() => window.reference), 'https://github.com/ZhengPeng7/BiRefNet/releases/tag/v1');
-        await modal.getByText(/ONNX.*rights/).waitFor();
+        await modal.getByText('MIT covers the weights.').waitFor();
+        await modal.getByRole('link', { name: 'MIT for weights' }).press('Enter');
+        assert.equal(await page.evaluate(() => window.reference), 'https://github.com/ZhengPeng7/BiRefNet/issues/316#issuecomment-5120372022');
+        assert.equal(await page.evaluate(() => !!window.acquired), false);
         await model.selectOption('general');
         await modal.getByText(/Recommended · BiRefNet General Lite/).waitFor();
         await model.selectOption('extra');

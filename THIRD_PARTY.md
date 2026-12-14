@@ -243,48 +243,53 @@ and dpi. This source index does not clear any binary for distribution.
 
 ## Model downloads
 
-[Download](apps/desktop/src/Models.svelte) requests one model directly from
-rembg. The [catalog](crates/setup/src/lib.rs) checks length and SHA-256.
-Keep model weights out of source, installers and mirrors. These checks
-identify files. They do not grant rights to use or redistribute weights.
+Review these terms in **Models** or **Set up offline use** before downloading.
+Weedout checks byte length and SHA-256 before installing a file. Weights stay
+outside portable packages, source and project mirrors. The download host for
+all entries is [Daniel Gatis’s rembg release on GitHub](https://github.com/danielgatis/rembg/releases/tag/v0.0.0).
 
-- **BiRefNet Portrait**. The [rembg release](https://github.com/danielgatis/rembg/releases/tag/v0.0.0)
-  supplies `BiRefNet-portrait-epoch_150.onnx` (972,666,916 bytes) for people
-  and headshots. The local reference matches SHA-256
-  `1ba1c8ff5a7bbfadc8d8d13fb11d7be793f91f23d9d466549e37a854f6668f99`.
-  Verify upstream provenance, training data terms and license coverage for
-  this export before release.
-- **BiRefNet General**. The [rembg release](https://github.com/danielgatis/rembg/releases/tag/v0.0.0)
-  supplies `BiRefNet-general-epoch_244.onnx` (972,666,916 bytes).
-  The local reference copy matches the catalog SHA-256. Verify upstream
-  provenance, training data terms and license coverage for this specific
-  export before release.
-- **BiRefNet General Lite**. [rembg asset 188373238](https://api.github.com/repos/danielgatis/rembg/releases/assets/188373238)
-  is `BiRefNet-general-bb_swin_v1_tiny-epoch_232.onnx` (224,005,088 bytes).
-  GitHub reports no digest. A previous independent rembg download matched
-  the catalog. [The uploader's discussion](https://github.com/danielgatis/rembg/pull/665)
-  links the [author's v1 release](https://github.com/ZhengPeng7/BiRefNet/releases/tag/v1)
-  with a same-name, same-size ONNX and corresponding epoch 232 PTH.
-  Compare the original ONNX SHA-256 with the catalog. Confirm that the
-  [MIT notice](https://github.com/ZhengPeng7/BiRefNet/blob/main/LICENSE)
-  (2024 ZhengPeng) covers this export. The [MIT Lite card](https://huggingface.co/ZhengPeng7/BiRefNet_lite/tree/aa62cd87eafb9cc43056d08ef3615a14628b831d)
-  lists safetensors. Review the [general Swin-T training data](https://github.com/ZhengPeng7/BiRefNet#model-zoo),
-  including [DIS5K terms](https://github.com/xuebinqin/DIS/blob/main/DIS5K-Dataset-Terms-of-Use.pdf).
+### Background removal
+
+ZhengPeng published the [BiRefNet v1 ONNX exports](https://github.com/ZhengPeng7/BiRefNet/releases/tag/v1)
+and [confirmed that MIT covers the weights](https://github.com/ZhengPeng7/BiRefNet/issues/316#issuecomment-5120372022).
+Keep the [complete MIT notice](https://github.com/ZhengPeng7/BiRefNet/blob/main/LICENSE)
+with copies. Weedout saves it as `<model>.onnx.LICENSE.txt` beside each new
+or repaired download.
+
+| Model | Author export | rembg file | Bytes | SHA-256 |
+| --- | --- | --- | ---: | --- |
+| Lite · lower memory | [v1 asset 186739942](https://api.github.com/repos/ZhengPeng7/BiRefNet/releases/assets/186739942) | [BiRefNet-general-bb_swin_v1_tiny-epoch_232.onnx](https://api.github.com/repos/danielgatis/rembg/releases/assets/188373238) | 224,005,088 | `5600024376f572a557870a5eb0afb1e5961636bef4e1e22132025467d0f03333` |
+| General · varied scenes | [v1 asset 186740004](https://api.github.com/repos/ZhengPeng7/BiRefNet/releases/assets/186740004) | [BiRefNet-general-epoch_244.onnx](https://api.github.com/repos/danielgatis/rembg/releases/assets/188289669) | 972,666,916 | `58f621f00f5d756097615970a88a791584600dcf7c45b18a0a6267535a1ebd3c` |
+| Portrait · people and headshots | [v1 asset 186740865](https://api.github.com/repos/ZhengPeng7/BiRefNet/releases/assets/186740865) | [BiRefNet-portrait-epoch_150.onnx](https://api.github.com/repos/danielgatis/rembg/releases/assets/188287977) | 972,666,916 | `1ba1c8ff5a7bbfadc8d8d13fb11d7be793f91f23d9d466549e37a854f6668f99` |
+
+The release audit streamed and hashed each author export. All three matched
+the sizes and digests above, which Weedout requires for rembg downloads.
+Neither release API supplied these digests. The [Lite upload discussion](https://github.com/danielgatis/rembg/pull/665)
+also identifies the source. Reproducing the conversions would still require
+the input checkpoint hashes, exporter versions and settings.
+
+**Training data** needs separate review. The [model zoo](https://github.com/ZhengPeng7/BiRefNet/blob/7982911c8eaf343995f73bf7d73f48a9a0e4fef6/README.md)
+lists [DIS5K](https://github.com/xuebinqin/DIS/blob/main/DIS5K-Dataset-Terms-of-Use.pdf)
+among general datasets and [P3M](https://github.com/JizhiziLi/P3M) and
+[humans](https://huggingface.co/datasets/schirrmacher/humans) for portraits.
+The [author discusses licensing concerns](https://github.com/ZhengPeng7/BiRefNet/issues/306#issuecomment-6386866334).
+Exact training inputs for each epoch and any third-party claims remain open.
+Dataset access terms alone do not settle downstream rights. Weedout offers
+no commercial-use assurance.
+
+### Fine detail
+
 - **ViTMatte Small**. [rembg asset 517615076](https://api.github.com/repos/danielgatis/rembg/releases/assets/517615076)
-  is `vitmatte-small-distinctions-646.onnx` (114,423,212 bytes). GitHub's
-  SHA-256 matches the catalog. [rembg's export notes](https://github.com/danielgatis/rembg/pull/846)
-  identify the fixed 1024 × 1024 export. The [code is MIT](https://github.com/hustvl/ViTMatte/blob/main/LICENSE)
-  (2023 Hust Vision Lab). The [checkpoint card](https://huggingface.co/hustvl/vitmatte-small-distinctions-646/blob/6a0e75d7214b01f4d1163ede0f15b23afbbd480b/README.md)
-  declares Apache-2.0. Obtain the exact input revision, conversion record
-  and applicable terms from the exporter. The [Distinctions-646 authors](https://github.com/yuhaoliu7456/CVPR2020-HAttMatting)
-  describe academic and noncommercial dataset access.
-
-For each model, document permitted inference and any downstream restrictions
-before offering the download publicly. Dataset access conditions alone do
-not settle trained-weight rights. For any future redistribution, establish
-permission separately and include applicable full MIT notices or the
-[Apache 2.0 license](https://www.apache.org/licenses/LICENSE-2.0), retained
-attributions, applicable NOTICE content and modification notices under §4.
+  is `vitmatte-small-distinctions-646.onnx` (114,423,212 bytes). GitHub reports SHA-256
+  `d232841ac9d9657df3e62f6c92ed425ee25df18d337245cd8b903fc1ba183631`.
+  [Daniel Gatis’s export notes](https://github.com/danielgatis/rembg/pull/846)
+  identify the fixed 1024 × 1024 export. [Hust Vision Lab’s code is MIT](https://github.com/hustvl/ViTMatte/blob/main/LICENSE).
+  The [checkpoint card](https://huggingface.co/hustvl/vitmatte-small-distinctions-646/blob/6a0e75d7214b01f4d1163ede0f15b23afbbd480b/README.md)
+  declares Apache-2.0. The exact input revision, conversion script, dependencies,
+  modifications, conversion rights and applicable NOTICE remain unresolved.
+  The [Distinctions-646 authors](https://github.com/yuhaoliu7456/CVPR2020-HAttMatting)
+  discuss academic and noncommercial dataset access. This alone establishes
+  neither an inference ban nor commercial clearance.
 
 ## CPU runtime
 

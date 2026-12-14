@@ -22,7 +22,8 @@ background and edge refinement to preserve fine details like hair.
 Get the Windows x64 ZIP or Ubuntu amd64 tarball from
 [GitHub Releases](https://github.com/c3d-gg/weedout/releases/latest).
 [Extract the entire folder](PACKAGING.md) before launching Weedout. Models
-are separate. In **Settings → Updates**, check for a newer version or opt into
+are separate. Before downloading weights, review the [model catalog](THIRD_PARTY.md#model-downloads)
+for sources, terms and verification details. In **Settings → Updates**, check for a newer version or opt into
 startup checks and verified downloads. Portable updates require manual extraction.
 
 We retired the v0.1.0 downloads because the packages lacked dependency notices

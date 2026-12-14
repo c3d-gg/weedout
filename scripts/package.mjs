@@ -42,7 +42,9 @@ const name = 'Weedout-' + version + (windows ? '-windows-x64' : '-ubuntu-amd64')
 const out = resolve('target/package');
 mkdirSync(out, { recursive: true });
 const model = join(out, 'lite.onnx');
+copyFileSync('crates/setup/BiRefNet-LICENSE.txt', model + '.LICENSE.txt');
 if (process.argv.includes('--fetch-model')) {
+  console.log('BiRefNet Lite · ZhengPeng v1 · MIT weights · rembg on GitHub. Review training data separately. See THIRD_PARTY.md#model-downloads.');
   run('curl', ['-q', '-fsSL', '--proto', '=https', '-o', model,
     'https://github.com/danielgatis/rembg/releases/download/v0.0.0/BiRefNet-general-bb_swin_v1_tiny-epoch_232.onnx']);
 }
