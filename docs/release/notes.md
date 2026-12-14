@@ -1,12 +1,30 @@
-# Weedout 0.1.1
+# Weedout 0.1.2
+
+## What changed
+
+Thank you to Daniel Gatis and the [rembg](https://github.com/danielgatis/rembg)
+contributors for inspiring Weedout’s segmentation and edge refinement.
+Both packages include the rembg MIT notice and WebView2 SDK texts.
+
+- Review the [model sources and terms](https://github.com/c3d-gg/weedout/blob/v0.1.2/THIRD_PARTY.md#model-downloads)
+  before downloading BiRefNet Lite, General or Portrait. The download
+  includes the author’s MIT notice. Training data questions remain open.
+- Fine detail still works with a verified local ViTMatte model. Downloads
+  and repairs are disabled pending review of the conversion.
+- On Windows, Automatic can still use verified local NVIDIA libraries.
+  Installation and repair are disabled pending license review. Automatic
+  reports why it falls back to CPU. CPU only skips NVIDIA setup.
+
+We retired v0.1.0 downloads. Earlier recipients can get missing notices
+and source instructions for [Windows](https://github.com/c3d-gg/weedout/blob/v0.1.2/corrections/v0.1.0/windows.md)
+or [Ubuntu](https://github.com/c3d-gg/weedout/blob/v0.1.2/corrections/v0.1.0/ubuntu.md).
 
 ## Installation
 
 Download the Windows x64 ZIP or Ubuntu amd64 tarball and its matching
 `.sha256` file. Verify the checksum and extract the entire folder into a
 fresh writable location. Keep the CPU libraries beside the executable.
-Download models separately in Settings. NVIDIA components are optional
-and installed separately.
+Download a segmentation model separately in Settings → Models.
 
 - Windows requires WebView2 and the Microsoft Visual C++ x64 runtime.
   Launch `weedout.exe`.
@@ -14,39 +32,27 @@ and installed separately.
   `libdbus-1.so.3`, CA certificates and Zenity for Save PNG. Launch
   `./weedout`.
 
-See the [installation requirements](https://github.com/c3d-gg/weedout/blob/v0.1.1/docs/installation.md).
+See the [installation requirements](https://github.com/c3d-gg/weedout/blob/v0.1.2/docs/installation.md).
 Removing the portable folder leaves your Library, preferences, models
 and exports in place.
 
-## Tested behavior
-
-The local 0.1.1 rehearsal used packages with dependency notices and source
-links. Release CI rebuilds and tests the archives, so their checksums may
-differ from the local builds. On Windows and Ubuntu 26.04 under WSL2 with
-X11, local tests used a cached Lite model and synthetic images. CPU
-processing, mask edits, PNG export and reopening saved projects passed.
-Removal preserved the checked files, including the earlier installation.
-
-Settings → Updates checks and downloads are opt-in. Open the verified
-archive in Downloads and extract it yourself. Tests with the 0.1.0 updater
-source accepted matching archives, rejected damaged downloads and left
-conflicting files untouched. A simulated download let private editing
-continue through success and failure.
+Settings → Updates checks and downloads are opt-in. Verify the downloaded
+archive and extract it yourself.
 
 ## Known limitations
 
-- Linux showed file picker warnings and intermittent crashes on shutdown,
+- Earlier Linux builds showed file picker warnings and intermittent crashes on shutdown,
   even when exports matched. Save your work before closing.
 - Clean installs, Ubuntu 24.04 and Wayland, physical input, mixed-DPI
   displays and hardware coverage remain incomplete.
-- Windows failed the idle memory target. In an unpaired comparison,
+- An earlier Windows build failed the idle memory target. In an unpaired comparison,
   median summed RSS increased by 301.9 MiB against a target of less
   than 200 MiB. No exception applies to this release.
 - Matched startup comparisons, cold launch and physical 60 Hz interaction
   remain unresolved. Some inference and export measurements missed their
   targets. Linux performance remains unmeasured.
-- The local rehearsal did not exercise the published executable over
-  HTTPS or repeat online model acquisition.
+- Full online setup and updates from the previous executable over HTTPS
+  still need verification.
 
-See the [candidate audit](https://github.com/c3d-gg/weedout/blob/v0.1.1/docs/release/audit.md)
+See the [candidate audit](https://github.com/c3d-gg/weedout/blob/v0.1.2/docs/release/audit.md)
 for the tested builds, remaining distribution reviews and evidence limits.

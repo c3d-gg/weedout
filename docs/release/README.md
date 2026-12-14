@@ -1,6 +1,6 @@
 # Portable releases
 
-Publication approved for v0.1.1
+Publication pending for v0.1.2
 
 Start with a rehearsal. Review the [distribution audit](audit.md),
 [open checks](verification.md) and [release notes](notes.md) before
@@ -125,7 +125,7 @@ in `archives`. Independently compare lengths and hashes with the build
 record. From the candidate checkout in Bash with cached dependencies run
 
 ```sh
-git -c core.autocrlf=false archive 457b91f0ffccfd859ef5ac19083e9117c1521a2c | tar -x -C "$scratch"
+git -c core.autocrlf=false archive bf20dbff85950fa889767d88405e9aba83581918 | tar -x -C "$scratch"
 cat scripts/update-fixture.rs >> "$scratch/apps/desktop/src-tauri/src/updates.rs"
 (cd "$scratch" && WEEDOUT_ARCHIVES="$archives" cargo test --release --offline --locked -p weedout --bin weedout updates::)
 ```

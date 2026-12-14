@@ -1,11 +1,11 @@
-// Append only to updates.rs in a disposable export of v0.1.0.
+// Append only to updates.rs in a disposable export of v0.1.1.
 #[cfg(test)]
 #[test]
 fn candidate_archives() {
-    assert_eq!(env!("CARGO_PKG_VERSION"), "0.1.0");
+    assert_eq!(env!("CARGO_PKG_VERSION"), "0.1.1");
     let root = std::path::PathBuf::from(std::env::var_os("WEEDOUT_ARCHIVES").unwrap());
     let assets = ["windows-x64.zip", "ubuntu-amd64.tar.gz"].map(|suffix| {
-        let name = format!("Weedout-0.1.1-{suffix}");
+        let name = format!("Weedout-0.1.2-{suffix}");
         let sidecar = fs::read_to_string(root.join(format!("{name}.sha256"))).unwrap();
         let hash = sidecar
             .trim_end()
@@ -17,12 +17,12 @@ fn candidate_archives() {
         })
     });
     let metadata = serde_json::json!({
-        "tag_name": "v0.1.1", "draft": false, "prerelease": false, "assets": assets
+        "tag_name": "v0.1.2", "draft": false, "prerelease": false, "assets": assets
     });
     let release = || serde_json::from_value(metadata.clone()).unwrap();
     let current = Version::parse(env!("CARGO_PKG_VERSION")).unwrap();
     let (version, asset) = select(release(), &current).unwrap().unwrap();
-    assert_eq!(version, Version::new(0, 1, 1));
+    assert_eq!(version, Version::new(0, 1, 2));
     assert!(select(release(), &version).unwrap().is_none());
     let expected = if cfg!(windows) {
         &assets[0]
