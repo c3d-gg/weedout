@@ -13,7 +13,10 @@ Clipboard writes are simulated to preserve the system clipboard and force
 the denied and pending states. Check real clipboard access and physical
 monitor changes separately in the packaged desktop app.
 
-Use Ctrl+O on Home to open a photo. In the editor, Ctrl+Z undoes an edit,
+Use Ctrl+O on Home to open a photo or in the editor to **Replace** it.
+Replacement uses the current import preference and asks before discarding
+unsaved work. Press Escape to go Home and **Resume edit** to return.
+In the editor, Ctrl+Z undoes an edit,
 Ctrl+Y redoes it and Ctrl+S saves a PNG. Escape dismisses a dialog, cancels
 a tag draft or returns from the editor to Home. Tab moves between controls.
 
@@ -98,8 +101,10 @@ a disconnect and retry.
 
 Drag the photo to pan and use the wheel to zoom at the pointer. With the
 canvas focused, use arrows to pan, + or - to zoom, and 0 to fit. Zoom is
-relative to fit. With a result, drag the divider or tab to it and use the
-arrow keys. Home shows the cutout and End shows the original.
+relative to fit. **Cutout** shows the full result. Choose **Compare** and
+drag the divider or tab to it and use the arrow keys. Home shows the cutout
+and End shows the original. **Mask** shows opacity in grayscale. Switching
+views keeps the zoom, pan and divider position without changing the edit.
 
 The UI suite checks the editor with a simulated binary import at 320 × 240
 and runs a generated pair of previews through the same viewport in Vite.
@@ -114,8 +119,7 @@ Hardness sets the fraction of the radius painted at full strength. The rest
 fades linearly to the edge. A 1 px brush snaps to the source pixel under
 the pointer. Each stroke keeps its settings through undo, redo and reopen.
 The ring follows zoom, and the arrow keys still pan while
-the canvas has focus. Choose Compare to return to the divider and drag
-to pan. Undo and Redo step through completed changes.
+the canvas has focus. Choose Pan to drag without painting. Undo and Redo step through completed changes.
 
 On reduced previews, pressing the brush requests one patch of current and
 source opacity around the starting point (up to 768 × 768 source pixels,

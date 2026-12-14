@@ -2,7 +2,6 @@
   import ProcessingPanel from './ProcessingPanel.svelte';
   import { untrack } from 'svelte';
   import { replacePreview } from './preview';
-  import { modes } from './Edges.svelte';
   import type { Entry } from './Models.svelte';
   import type { Cutout } from './stroke';
   import { Button } from '@weedout/ui';
@@ -148,7 +147,6 @@
   <div role="status" class="text-center text-xs text-muted">
     {#if visible}
       <p>Showing · {visible.model ?? 'Model unknown'}{visible.device ? ' · ' + visible.device : ''}</p>
-      <p>{visible.width} × {visible.height} px · {visible.run ?? 'Saved cutout · ' + modes.find(([id]) => id === visible.edge)?.[1]}</p>
     {/if}
     {#if running || failed}
       {#each stages as stage}<p>{stage}</p>{/each}

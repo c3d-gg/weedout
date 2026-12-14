@@ -1,22 +1,24 @@
 <script lang="ts">
   import { replacePreview } from './preview';
-  import Edges from './Edges.svelte';
+  import Edges, { modes } from './Edges.svelte';
   import Backdrop from './Backdrop.svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { brushPoint, sourceView, startStroke, type Cutout, type EditState, type Tool } from './stroke';
-  import { untrack } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import { Button } from '@weedout/ui';
   import { divider, fit, fitScale, pan, zoomAt, resize, type View } from '@weedout/viewport';
 
-  let { reconciling = $bindable(false), recovery = $bindable(), metadata = $bindable(), adjusting = $bindable(false), cpu = "auto", original, displayed = $bindable(), result = $bindable(), name, photoId, editing = $bindable(false), disabled = false }:
-    { reconciling?: boolean; recovery?: string; metadata?: Cutout; adjusting?: boolean; cpu?: string; original: string; displayed?: string; result?: string; name: string; photoId?: number; editing?: boolean; disabled?: boolean } = $props();
+  let { replaceControl, reconciling = $bindable(false), recovery = $bindable(), metadata = $bindable(), adjusting = $bindable(false), cpu = "auto", original, displayed = $bindable(), result = $bindable(), name, photoId, editing = $bindable(false), disabled = false }:
+    { replaceControl?: Snippet; reconciling?: boolean; recovery?: string; metadata?: Cutout; adjusting?: boolean; cpu?: string; original: string; displayed?: string; result?: string; name: string; photoId?: number; editing?: boolean; disabled?: boolean } = $props();
   let canvas: HTMLCanvasElement;
   let source = $state<HTMLImageElement>();
   let loaded = $state<HTMLImageElement>();
   const cutout = $derived(result ? loaded : undefined);
   let view = $state<View>();
   let split = $state(.5);
-  let mask = $state(false);
+  const views = ['Cutout', 'Compare', 'Mask'] as const;
+  let inspection = $state<typeof views[number]>('Cutout');
+  const mask = $derived(inspection === 'Mask');
   let backdrop = $state('');
   let width = $state(0);
   let height = $state(0);
@@ -50,7 +52,7 @@
     if (canvas.height !== h) canvas.height = h;
     ctx.setTransform(w / width, 0, 0, h / height, 0, 0);
     ctx.clearRect(0, 0, width, height);
-    const edge = cutout ? brush || mask ? 0 : split * width : width;
+    const edge = cutout ? inspection === 'Compare' ? split * width : 0 : width;
     function draw(image: HTMLImageElement | HTMLCanvasElement, left: number, right: number) {
       ctx.save();
       ctx.beginPath();
@@ -130,7 +132,7 @@
   }
 
   let editState = $state<EditState>();
-  let tool = $state<Tool>('compare');
+  let tool = $state<Tool>('pan');
   let diameter = $state(64);
   let hardness = $state(80);
   let cursor = $state<{x: number; y: number}>();
@@ -138,7 +140,7 @@
   let error = $state('');
   let disposed = false;
   $effect(() => () => { disposed = true; });
-  const brush = $derived(view && editState && tool !== 'compare' ? sourceView(view, editState) : undefined);
+  const brush = $derived(view && editState && tool !== 'pan' ? sourceView(view, editState) : undefined);
   let foreground: Uint8Array | undefined;
   async function selectTool(mode: Tool) {
     if (mode === 'restore' && edge !== 'standard' && !foreground && loaded) {
@@ -151,13 +153,14 @@
         foreground = new Uint8Array(bytes);
         error = '';
       } catch {
-        tool = 'compare';
+        tool = 'pan';
         error = 'Couldn’t load foreground colors. Select Restore to retry.';
         return;
       } finally {
         if (!disposed && image.src === result) editing = false;
       }
     }
+    if (mode !== 'pan' && inspection === 'Compare') inspection = 'Cutout';
     tool = mode;
   }
 
@@ -307,7 +310,16 @@
 </script>
 
 <svelte:window onresize={updateScale} onblur={() => cancel()} />
-<div class="viewport grid min-w-0 grid-rows-[minmax(8rem,1fr)_auto_auto] gap-2">
+<div class="viewport grid min-w-0 grid-rows-[auto_minmax(8rem,1fr)_auto_auto] gap-2">
+  <div role="group" aria-label="View" class="views">
+    {#each views as mode}
+      <button aria-pressed={inspection === mode} disabled={!cutout || locked || !!drag}
+        onclick={() => {
+          if (mode === 'Compare') tool = 'pan';
+          inspection = mode;
+        }}>{mode}</button>
+    {/each}
+  </div>
   <div role="group" aria-label="Inspect photo" class="stage relative min-h-0 min-w-0 touch-none select-none overflow-hidden"
     style:background={cutout && backdrop || undefined}
     onpointermove={move} onpointerup={stop} onpointercancel={cancel} onlostpointercapture={cancel}>
@@ -336,7 +348,7 @@
         event.preventDefault();
         if (!drag) zoom(2 ** (-event.deltaY / 400), { x: event.offsetX, y: event.offsetY });
       }} bind:this={canvas} bind:clientWidth={width} bind:clientHeight={height}></canvas>
-    {#if cutout && !brush && !mask}
+    {#if cutout && inspection === 'Compare'}
       {#if split * width > 80}
         <span class="pointer-events-none absolute top-1 left-1 rounded bg-stage/80 px-2 py-1 text-xs">Original</span>
       {/if}
@@ -352,24 +364,25 @@
       </div>
     {/if}
   </div>
-  <div class="flex flex-wrap items-center justify-center gap-1 text-sm">
+  <div role="group" aria-label="Canvas controls" class="tools">
+    {#if editState}
+      <Button variant="ghost" aria-keyshortcuts="Control+Z" title="Undo (Ctrl+Z)"
+        disabled={locked || !!drag || !editState.undo} onclick={() => commit('undo')}>Undo</Button>
+      <Button variant="ghost" aria-keyshortcuts="Control+Y" title="Redo (Ctrl+Y)"
+        disabled={locked || !!drag || !editState.redo} onclick={() => commit('redo')}>Redo</Button>
+    {/if}
     <Button variant="ghost" aria-label="Zoom out" onclick={() => zoom(.8)}>−</Button>
     <span class="w-14 text-center tabular-nums">{Math.round(magnification * 100)}%</span>
     <Button variant="ghost" aria-label="Zoom in" onclick={() => zoom(1.25)}>+</Button>
     <Button variant="ghost" onclick={reset}>Fit</Button>
-    {#if cutout}
-      <div role="group" aria-label="View" class="flex">
-        <Button variant={!mask ? 'default' : 'ghost'} aria-pressed={!mask}
-          disabled={locked || !!drag} onclick={() => mask = false}>Photo</Button>
-        <Button variant={mask ? 'default' : 'ghost'} aria-pressed={mask}
-          disabled={locked || !!drag} onclick={() => mask = true}>Mask</Button>
-      </div>
-    {/if}
+    {@render replaceControl?.()}
+  </div>
+  <div class="flex flex-wrap items-center justify-center gap-1 text-sm">
     {#if editState}
-      {#each ['compare', 'erase', 'restore'] as mode}
+      {#each ['pan', 'erase', 'restore'] as mode}
         <Button variant={tool === mode ? 'default' : 'ghost'} aria-pressed={tool === mode}
-          class={mode === 'compare' ? 'w-24' : undefined} disabled={locked || !!drag} onclick={() => selectTool(mode as Tool)}>
-          {mask && mode === 'compare' ? 'Pan' : mode[0].toUpperCase() + mode.slice(1)}
+          disabled={locked || !!drag} onclick={() => selectTool(mode as Tool)}>
+          {mode[0].toUpperCase() + mode.slice(1)}
         </Button>
       {/each}
       {#if brush}
@@ -382,10 +395,6 @@
           <span class="w-12 tabular-nums">{hardness}%</span>
         </label>
       {/if}
-      <Button variant="ghost" aria-keyshortcuts="Control+Z" title="Undo (Ctrl+Z)"
-        disabled={locked || !!drag || !editState.undo} onclick={() => commit('undo')}>Undo</Button>
-      <Button variant="ghost" aria-keyshortcuts="Control+Y" title="Redo (Ctrl+Y)"
-        disabled={locked || !!drag || !editState.redo} onclick={() => commit('redo')}>Redo</Button>
       <Button variant="ghost" title="Clear brush corrections and reset sliders"
         disabled={locked || !!drag || !editState.reset} onclick={() => commit('reset')}>Reset Mask</Button>
     {/if}
@@ -398,12 +407,36 @@
   {#if editState && photoId !== undefined}
     <Edges bind:this={adjustments} {reconcile} bind:recovery run={editState.run} {photoId} {cpu} {pending} bind:adjusting bind:values bind:edge bind:result disabled={disabled || editing || !!drag} />
   {/if}
+  {#if metadata && metadata.url === result}
+    <p class="text-center text-xs text-muted">{metadata.width} × {metadata.height} px · {metadata.run ?? 'Saved cutout · ' + modes.find(([id]) => id === metadata?.edge)?.[1]}</p>
+  {/if}
 </div>
 
 <style>
   .viewport {
-    --checker: conic-gradient(var(--color-panel) 25%, var(--color-line) 0 50%, var(--color-panel) 0 75%, var(--color-line) 0);
+    --checker: conic-gradient(#1e2524 25%, #384341 0 50%, #1e2524 0 75%, #384341 0);
   }
+  .views, .tools {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    justify-self: center;
+    flex-wrap: wrap;
+    padding: 3px;
+    border: 1px solid var(--color-line);
+    border-radius: 13px;
+    background: var(--color-panel);
+    font-size: 13px;
+  }
+  .tools :global(.control) { padding: 5px 10px; font-size: 13px; }
+  .views { line-height: 20px; }
+  @media (max-width: 420px) {
+    .tools :global(.control) { padding-inline: 6px; }
+  }
+  .views button { padding: 6px 14px; border-radius: 8px; color: var(--color-muted); }
+  .views button:enabled:hover { cursor: pointer; color: white; }
+  .views [aria-pressed=true] { background: #343339; color: #d3c7ff; font-weight: 600; }
+  .views button:disabled { opacity: .55; }
   .stage { background: var(--checker) 0 0 / 24px 24px; }
   canvas:focus-visible { outline-offset: -4px; }
   /* Keep the accent visible over matching pixels without resizing the canvas. */

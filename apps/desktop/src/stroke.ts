@@ -6,7 +6,7 @@ export type EditState = {
   settings: number[]; edge: string; segmenter: string | null;
 };
 export type Cutout = Pick<EditState, 'width' | 'height' | 'run' | 'model' | 'device' | 'corrected' | 'segmenter' | 'edge'> & { url: string };
-export type Tool = 'compare' | 'erase' | 'restore';
+export type Tool = 'pan' | 'erase' | 'restore';
 type Point = [number, number];
 
 // Preview dimensions are rounded independently. Keep both axes in source pixels.

@@ -59,6 +59,7 @@
   });
 
   let picker: HTMLInputElement;
+  let replacement = $state<HTMLInputElement>();
   let photo = $state<{ id: number; url: string; metadata?: Cutout; recovery?: string; result?: string; displayed?: string; name: string; saved: boolean; editing: boolean; reconciling: boolean; running: boolean }>();
   let libraryOpen = $state(false);
   let libraryTrigger = '';
@@ -242,7 +243,7 @@
     if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey ||
         event.metaKey || document.querySelector('[role="dialog"], dialog[open]')) return;
     const key = event.key.toUpperCase();
-    if (event.ctrlKey && (key === 'M' || (home ? key === 'O' : ['S', 'Z', 'Y'].includes(key)))) {
+    if (event.ctrlKey && (key === 'M' || key === 'O' || (!home && ['S', 'Z', 'Y'].includes(key)))) {
       event.preventDefault();
       if (!event.repeat) {
         if (key === 'M') return openModels();
@@ -301,7 +302,10 @@
       error = 'Choose one photo at a time.';
       return;
     }
-    const file = files[0];
+    await openFile(files[0]);
+  }
+
+  async function openFile(file: File) {
     if (file.size === 0) {
       error = 'Empty file. Choose a JPEG, PNG or WebP photo.';
       return;
@@ -365,7 +369,7 @@
       if ('token' in file) void invoke('release_input', { token: file.token });
       busy = false;
       await tick();
-      if (home && trigger instanceof HTMLElement &&
+      if (trigger instanceof HTMLElement &&
           (document.activeElement === document.body || notice.contains(document.activeElement))) trigger.focus();
     }
   }
@@ -454,27 +458,36 @@
 {#if photo}
   {#key photo.url}
     <div hidden={home}>
-      <main class="grid min-h-[calc(100dvh-88px)] grid-cols-1 grid-rows-[1fr_auto_auto] md:grid-cols-[minmax(0,1fr)_19rem] md:grid-rows-[1fr_auto] gap-1 p-2 sm:gap-4 sm:p-5">
+      <main class="editor">
         <PhotoViewport bind:this={viewport} bind:reconciling={photo.reconciling} bind:recovery={photo.recovery} bind:metadata={photo.metadata} photoId={photo.id} original={photo.url} bind:displayed={photo.displayed} bind:result={photo.result} name={photo.name}
-          bind:adjusting cpu={device} bind:editing={photo.editing} disabled={home || photo.running || exporting} />
-        <div class="flex min-w-0 flex-col items-center gap-2 md:max-h-[max(22rem,100dvh-164px)]">
+          bind:adjusting cpu={device} bind:editing={photo.editing} disabled={home || busy || photo.running || exporting}>
+          {#snippet replaceControl()}
+            <input hidden type="file" accept="image/jpeg,image/png,image/webp" bind:this={replacement}
+              onchange={event => {
+                const file = event.currentTarget.files?.[0];
+                event.currentTarget.value = '';
+                if (!home && file) void openFile(file);
+              }} />
+            <Button variant="ghost" aria-keyshortcuts="Control+O" title="Replace image (Ctrl+O) · {retain ? 'Save new image to Library' : 'Open privately'}"
+              disabled={busy || !photo || photo.running || photo.editing || adjusting || exporting || photo.reconciling}
+              onclick={() => replacement?.click()}>Replace</Button>
+          {/snippet}
+        </PhotoViewport>
+        <div class="editor-panel">
+          {#if photo.result}
+            <fieldset disabled={busy || photo.running || photo.editing || adjusting || photo.displayed !== photo.result} class="min-w-0 shrink-0 rounded-2xl border border-line bg-panel p-2 md:order-last">
+              <Export photoId={photo.id} bind:busy={exporting} />
+            </fieldset>
+          {/if}
           {#if previewFailed}
             <div role="alert" class="text-error">
               Couldn’t load the saved preview. Your edits are still in the project.
               <Button disabled={loadingPreview} onclick={() => photo && loadResult(photo.id)}>Retry preview</Button>
             </div>
           {:else}
-            <Processing manageModels={() => preferences.manageModels()} {defaultEdge} refine={mode => viewport?.refine(mode)} {catalog} bind:recovery={photo.recovery} bind:model={() => model, chooseModel} metadata={photo.metadata} bind:cpu={device} photoId={photo.id} bind:result={photo.result} bind:running={photo.running} disabled={photo.editing || photo.reconciling || exporting || adjusting} />
-          {/if}
-          {#if photo.result}
-            <fieldset disabled={photo.running || photo.editing || adjusting || photo.displayed !== photo.result} class="min-w-0 shrink-0">
-              <Export photoId={photo.id} bind:busy={exporting} />
-            </fieldset>
+            <Processing manageModels={() => preferences.manageModels()} {defaultEdge} refine={mode => viewport?.refine(mode)} {catalog} bind:recovery={photo.recovery} bind:model={() => model, chooseModel} metadata={photo.metadata} bind:cpu={device} photoId={photo.id} bind:result={photo.result} bind:running={photo.running} disabled={busy || photo.editing || photo.reconciling || exporting || adjusting} />
           {/if}
         </div>
-        <p class="flex min-w-0 flex-wrap justify-center gap-3 text-sm md:col-span-2">
-          <span class="truncate">{photo.name}</span>{@render saveState()}
-        </p>
       </main>
     </div>
   {/key}
@@ -486,6 +499,12 @@
       <Preferences bind:this={preferences} bind:retain {busy} bind:device {models} {updates} />
     {/snippet}
   </Models>
+  {#if !home && photo}
+    <p class="flex min-w-0 flex-wrap justify-center flex-1 gap-x-3 px-2 text-xs">
+      {#if error}<span role="alert" class="text-error">{error}</span>{/if}
+      <span class="truncate">{photo.name}</span>{@render saveState()}
+    </p>
+  {/if}
   {#if home}
     <Storage refresh={refreshLibrary} />
     {#if !libraryOpen}

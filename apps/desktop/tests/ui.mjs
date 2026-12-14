@@ -1,3 +1,4 @@
+import { checkEditor } from './fixtures/editor.mjs';
 import assert from 'node:assert/strict';
 import { checkBackdrop } from './fixtures/backdrop.mjs';
 import { chromium } from 'playwright-core';
@@ -189,7 +190,10 @@ try {
     window.commands = [];
     window.__TAURI_INTERNALS__ = {
       transformCallback: callback => { window.report = callback; return 1; },
-      invoke: async (command, bytes) => {
+      invoke: async (command, bytes, options) => {
+        if (command === 'save_status') return ['safe', ''];
+        if (command === 'document_status') return ['private', 'Discard this private edit?'];
+        if (command === 'open_photo') window.discard = options.headers['x-discard'];
         if (command === 'model_status') return ['https://example.invalid', 10, 'verified', false, '0'.repeat(64)];
         if (command === 'nvidia_status') return ['Unavailable', 0];
         window.commands.push(command);
@@ -336,6 +340,7 @@ try {
   await page.getByRole('button', { name: 'Remove background' }).click();
   await page.getByText('Cutout ready').waitFor();
   const comparison = page.getByRole('slider', { name: 'Original background' });
+  await page.getByRole('button', { name: 'Compare', exact: true }).click();
   await comparison.press('Home');
   assert.equal(await comparison.inputValue(), '0');
   await page.getByRole('button', { name: 'Erase' }).waitFor();
@@ -472,7 +477,7 @@ try {
   await save.click();
   await page.getByText('PNG saved.').waitFor();
   assert.deepEqual(await page.evaluate(() => window.lastExport), { photoId: 1, copy: false, background: null });
-  await page.getByRole('button', { name: 'Photo', exact: true }).click();
+  await page.getByRole('button', { name: 'Cutout', exact: true }).click();
   await page.getByLabel('Preview HEX').fill('#abcdef');
   await save.click();
   assert.deepEqual(await page.evaluate(() => window.lastExport), { photoId: 1, copy: false, background: null });
@@ -625,6 +630,8 @@ try {
   await page.keyboard.press('Escape');
   await resume.waitFor();
   assert.equal(await fallback.count(), 0);
+  await resume.click();
+  await checkEditor(page, png);
 
   for (const scale of [1, 1.25, 1.5, 2]) {
     const small = await browser.newPage({

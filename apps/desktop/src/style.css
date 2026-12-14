@@ -12,7 +12,7 @@
 
 @theme { --color-lavender: #c3b5ff; }
 
-body:has(.home), header {
+body, header {
   --color-stage: #101113;
   --color-panel: #1d1e22;
   --color-line: #393a41;
@@ -65,4 +65,30 @@ body:has(.home), header {
   .hero { padding-block: 0; gap: 6px; }
   .illustration { width: 58px; margin-bottom: 0; }
   .hero .control { padding-block: 8px; margin-top: 0; }
+}
+
+.editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 19rem;
+  min-height: calc(100dvh - 88px);
+  gap: 16px;
+  padding: 12px 16px 4px;
+}
+.editor-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  max-height: max(22rem, 100dvh - 104px);
+}
+.editor-panel fieldset { width: min(100%, 19rem); }
+@media (max-width: 767px) {
+  .editor { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; padding: 8px; }
+  .editor-panel { max-height: none; }
+  .editor-panel aside { align-self: center; }
+  .editor .viewport { min-height: max(26rem, 100dvh - 104px); }
+}
+@media (max-height: 420px) {
+  footer.sticky { position: static; }
 }

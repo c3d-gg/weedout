@@ -102,7 +102,7 @@ await launch(2, async (page, button) => {
   await maskCenter(page, 0);
   await button('Undo').click();
   await maskCenter(page, 255);
-  await button('Photo').click();
+  await button('Cutout').click();
   await button('Mask').click();
   await button('Redo').click();
   await maskCenter(page, 0);
@@ -138,7 +138,7 @@ await launch(3, async (page, button) => {
   await page.getByText('Showing · Model unknown', { exact: true }).waitFor();
   await button('Mask').click();
   await maskCenter(page, 0);
-  await button('Photo').click();
+  await button('Cutout').click();
   await button('Erase').click();
   await centerAlpha(page, 0);
   await page.getByLabel('Export background').selectOption('solid');
@@ -225,7 +225,7 @@ await launch(5, async (page, button) => {
     return width / height;
   });
   assert.ok(Math.abs(aspect - 2) < .02, 'Mask preserves the 192×96 photo bounds');
-  await button('Photo').click();
+  await button('Cutout').click();
   assert.ok(await button('Undo').isDisabled());
 });
 await launch('remove', async (page, button) => {

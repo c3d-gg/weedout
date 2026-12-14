@@ -20,6 +20,12 @@ try {
       Array.from(el.getContext('2d').getImageData(el.width * x, el.height * y, 1, 1).data), [x,y]);
     const red = [255, 0, 0, 255];
     const blue = [0, 0, 255, 255];
+    const views = page.getByRole('group', { name: 'View', exact: true });
+    await views.getByRole('button', { name: 'Cutout', pressed: true }).waitFor();
+    const compare = views.getByRole('button', { name: 'Compare' });
+    assert.ok((await compare.boundingBox()).y < (await canvas.boundingBox()).y);
+    assert.deepEqual(await sample(.4), blue);
+    await compare.press('Enter');
     await page.getByRole('slider').waitFor();
     assert.deepEqual(await sample(.4), red);
     assert.deepEqual(await sample(.6), blue);
@@ -87,7 +93,7 @@ try {
       await page.getByText('100%').waitFor();
     }
     const box = await canvas.boundingBox();
-    const y = box.height / 2;
+    const y = box.y + box.height / 2;
     await page.mouse.move(box.width - 5, y);
     await page.mouse.down();
     await page.mouse.move(-20, y);
@@ -131,7 +137,7 @@ try {
     const bounds = await canvas.boundingBox();
     const radius = bounds.height * 1.25 * .032;
     const cx = 450 + 32 * bounds.height / (boxBefore.height);
-    const cy = bounds.height / 2;
+    const cy = bounds.y + bounds.height / 2;
     await page.mouse.move(cx, cy);
     const ring = await page.getByLabel('Brush footprint').boundingBox();
     await page.getByRole('button', { name: 'White', exact: true }).press('Enter');
@@ -178,7 +184,7 @@ try {
       await page.getByLabel('Diameter').fill('300');
       await page.getByLabel('Hardness').press('End');
       const fringe = await canvas.boundingBox();
-      await page.mouse.move(fringe.width / 2, fringe.height / 2);
+      await page.mouse.move(fringe.width / 2, fringe.y + fringe.height / 2);
       await page.mouse.down();
       // Both the translucent fringe and erased region restore cleaned blue, capped by source alpha.
       for (const x of [.48, .52]) assert.deepEqual(await sample(x), [0, 0, 255, 128]);
@@ -186,7 +192,7 @@ try {
       await page.goto(server.resolvedUrls.local[0] + 'tests/fixtures/viewport.html?alpha');
       await page.getByRole('button', { name: 'Restore' }).click();
       const bounds = await canvas.boundingBox();
-      await page.mouse.move(bounds.width / 2, bounds.height / 2);
+      await page.mouse.move(bounds.width / 2, bounds.y + bounds.height / 2);
       await page.mouse.down();
       assert.equal((await sample(.5))[3], 128);
       await page.mouse.up();
@@ -200,14 +206,15 @@ try {
       await page.waitForFunction(() => document.querySelector('canvas').width === 100);
       const row = () => canvas.evaluate(el =>
         Array.from(el.getContext('2d').getImageData(35, 52, 30, 1).data).filter((_, i) => i % 4 === 3));
-      await page.mouse.move(40, 50.5);
+      const midline = (await canvas.boundingBox()).y + 50.5;
+      await page.mouse.move(40, midline);
       await page.mouse.down();
-      await page.mouse.move(60, 50.5);
+      await page.mouse.move(60, midline);
       const edge = await row();
       assert.deepEqual(edge.slice(0, 15), Array(15).fill(128));
       assert.ok(Math.abs(edge[20] - 64) <= 1, 'half coverage restores half the source alpha');
-      await page.mouse.move(40, 50.5);
-      await page.mouse.move(60, 50.5);
+      await page.mouse.move(40, midline);
+      await page.mouse.move(60, midline);
       assert.deepEqual(await row(), edge);
       await page.mouse.up();
     }

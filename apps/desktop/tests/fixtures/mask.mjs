@@ -10,6 +10,7 @@ export async function inspectMask(page, url) {
   }, [x, y]);
   const split = page.getByLabel('Original background');
   await button('Erase').waitFor();
+  await button('Compare').click();
   await split.press('End');
   await canvas.press('=');
   await canvas.press('ArrowRight');
@@ -24,7 +25,7 @@ export async function inspectMask(page, url) {
   assert.deepEqual(await marker(), [255, 255, 255, 255]);
   assert.deepEqual(await pixel(.4, .5), [128, 128, 128, 255]);
   assert.deepEqual(await pixel(.7, .5), [0, 0, 0, 255]);
-  await button('Photo').click();
+  await button('Compare').click();
   assert.equal(await page.getByLabel('Preview HEX').inputValue(), '#00ffff');
   assert.equal(await split.inputValue(), '1');
   assert.deepEqual(await marker(), [0, 255, 0, 255]);
@@ -41,7 +42,7 @@ export async function inspectMask(page, url) {
     await page.mouse.move(cx, cy);
     await page.mouse.down();
     await page.mouse.move(cx + 20, cy, { steps: 4 });
-    assert.ok(await button('Photo').isDisabled());
+    assert.ok(await button('Cutout').isDisabled());
     assert.deepEqual(await page.evaluate(() => window.edits), []);
     assert.deepEqual(await pixel(x, .5), [live, live, live, 255]);
     await page.evaluate(() => window.dispatchEvent(new Event('blur')));
@@ -65,7 +66,7 @@ export async function inspectMask(page, url) {
     await page.mouse.move(cx + box.height * .0625, cy, { steps: 4 });
     assert.deepEqual(await pixel(.5 + dx / box.height, .65625), [live, live, live, 255]);
     await page.mouse.up();
-    await button('Photo').click({ trial: true });
+    await button('Cutout').click({ trial: true });
     const edit = await page.evaluate(() => window.edits.at(-1));
     assert.equal(edit.action, action.toLowerCase());
     assert.deepEqual(edit.brush, [64, 80]);
