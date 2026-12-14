@@ -44,6 +44,8 @@ try {
   await page.keyboard.press('Tab');
   assert.ok(await page.getByRole('banner').getByRole('button', { name: 'Manage models' }).evaluate(el => el.matches(':focus-visible')));
   await page.keyboard.press('Tab');
+  assert.ok(await page.getByRole('button', { name: 'Quick tour' }).evaluate(el => el.matches(':focus-visible')));
+  await page.keyboard.press('Tab');
   const retention = page.getByRole('checkbox', { name: /Save new photos/ });
   assert.equal(await retention.isChecked(), false);
   const open = page.getByRole('button', { name: 'Select image' });
