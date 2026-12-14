@@ -1,0 +1,122 @@
+Unicode true
+!include "LogicLib.nsh"
+!include "x64.nsh"
+RequestExecutionLevel user
+AllowSkipFiles off
+Name "Weedout"
+OutFile "candidate.exe"
+SetCompressor zlib
+VIProductVersion "${VERSION}.0"
+VIAddVersionKey "ProductName" "Weedout"
+VIAddVersionKey "FileDescription" "Weedout Setup"
+VIAddVersionKey "ProductVersion" "${VERSION}"
+VIAddVersionKey "FileVersion" "${VERSION}"
+VIAddVersionKey "LegalCopyright" "Weedout contributors"
+!define ROOT "$LOCALAPPDATA\Programs\Weedout"
+!define ARP "Software\Microsoft\Windows\CurrentVersion\Uninstall\gg.c3d.weedout"
+!define LINK "$SMPROGRAMS\Weedout.lnk"
+
+Page instfiles
+UninstPage uninstConfirm
+UninstPage instfiles
+
+!define WEBVIEW "Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+!define VC "Software\Microsoft\VisualStudio\14.0\VC\Runtimes\x64"
+
+Function .onInit
+  ${IfNot} ${IsNativeAMD64}
+    MessageBox MB_ICONSTOP "Weedout requires Windows x64."
+    Abort
+  ${EndIf}
+  MessageBox MB_OKCANCEL "Save your work and close Weedout. Install or replace Weedout for your account?" IDOK webview
+  Abort
+webview:
+  ; The 32-bit NSIS stub reads the machine EdgeUpdate key in WOW6432Node.
+  ReadRegStr $0 HKLM "${WEBVIEW}" "pv"
+  ReadRegStr $1 HKCU "${WEBVIEW}" "pv"
+  ${If} $0 <= 0
+  ${AndIf} $1 <= 0
+    MessageBox MB_RETRYCANCEL "Install Microsoft WebView2 Evergreen Runtime from developer.microsoft.com/microsoft-edge/webview2/ and retry." IDRETRY webview
+    Abort
+  ${EndIf}
+vc:
+  ReadRegDWORD $0 HKLM "${VC}" "Installed"
+  SetRegView 64
+  ReadRegDWORD $1 HKLM "${VC}" "Installed"
+  SetRegView 32
+  ${If} $0 != 1
+  ${AndIf} $1 != 1
+    MessageBox MB_RETRYCANCEL "Install Microsoft Visual C++ Redistributable (x64) from https://aka.ms/vs/17/release/vc_redist.x64.exe and retry." IDRETRY vc
+    Abort
+  ${EndIf}
+FunctionEnd
+
+; Probe the installed image for exclusive write access without changing it.
+!macro RequireClosed
+  StrCpy $INSTDIR "${ROOT}"
+retry:
+  IfFileExists "$INSTDIR\app\weedout.exe" 0 ready
+  System::Call 'kernel32::CreateFileW(w "$INSTDIR\app\weedout.exe", i 0x40000000, i 0, p 0, i 3, i 0, p 0) p.r0'
+  ${If} $0 == -1
+    MessageBox MB_RETRYCANCEL "Save your work, close Weedout and retry. If this continues, check folder permissions." IDRETRY retry
+    Abort
+  ${EndIf}
+  System::Call 'kernel32::CloseHandle(p r0)'
+ready:
+  ClearErrors
+!macroend
+
+Section
+  SetShellVarContext current
+  !insertmacro RequireClosed
+  ; Reserve only the files owned by this installation, including on retry.
+  ReadRegStr $0 HKCU "${ARP}" "InstallLocation"
+  StrCmp $0 "$INSTDIR" install
+  StrCmp $0 "" 0 conflict
+  IfFileExists "${LINK}" conflict
+  IfFileExists "$INSTDIR\Uninstall.exe" conflict
+  !include "conflicts.nsh"
+  ClearErrors
+  WriteRegStr HKCU "${ARP}" "InstallLocation" "$INSTDIR"
+  IfErrors 0 install
+  Abort "Cannot register Weedout for this user. Check permissions and retry."
+conflict:
+  Abort "Weedout found conflicting files or a Start shortcut. Move them aside and retry."
+install:
+  SetOutPath "$INSTDIR\app"
+  IfErrors 0 +2
+  Abort "Check folder permissions and run Setup again."
+  File "app\*"
+  IfErrors 0 +2
+  Abort "Could not write application files. Free up space and run Setup again."
+  WriteUninstaller "$INSTDIR\Uninstall.exe"
+  CreateShortcut "${LINK}" "$INSTDIR\app\weedout.exe"
+  WriteRegStr HKCU "${ARP}" "DisplayName" "Weedout"
+  WriteRegStr HKCU "${ARP}" "DisplayVersion" "${VERSION}"
+  WriteRegStr HKCU "${ARP}" "DisplayIcon" "$INSTDIR\app\weedout.exe"
+  WriteRegStr HKCU "${ARP}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
+  WriteRegDWORD HKCU "${ARP}" "NoModify" 1
+  WriteRegDWORD HKCU "${ARP}" "NoRepair" 1
+  IfErrors 0 +2
+  Abort "Could not register Weedout. Close Weedout and run Setup again."
+SectionEnd
+
+Section "Uninstall"
+  SetShellVarContext current
+  !insertmacro RequireClosed
+  ReadRegStr $0 HKCU "${ARP}" "InstallLocation"
+  StrCmp $0 "$INSTDIR" +2
+  Abort "Could not confirm this installation. Run verified Setup to repair it."
+  !include "remove.nsh"
+  IfErrors 0 +2
+  Abort "Close Weedout and retry removal from Installed apps."
+  Delete "${LINK}"
+  IfErrors 0 +2
+  Abort "Could not remove the Start shortcut. Check permissions and retry."
+  DeleteRegKey HKCU "${ARP}"
+  IfErrors 0 +2
+  Abort "Could not remove the Installed apps entry. Check permissions and retry."
+  Delete "$INSTDIR\Uninstall.exe"
+  RMDir "$INSTDIR\app"
+  RMDir "$INSTDIR"
+SectionEnd

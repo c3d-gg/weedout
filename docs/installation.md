@@ -1,8 +1,8 @@
 # Install Weedout
 
-Weedout runs from an installed package or an extracted folder. Each download
-includes the CPU runtime. Download background removal models separately.
-See `THIRD_PARTY.md` beside the app for the notices shipped with your version.
+Weedout runs from an installed or extracted folder. Each download includes the CPU
+runtime. Download background removal models separately. See `THIRD_PARTY.md`
+in the application folder for the notices shipped with your version.
 
 - **v0.1.1** offers ViTMatte download and repair and, on
   supported Windows PCs, NVIDIA installation and repair. Those terms are
@@ -13,16 +13,61 @@ See `THIRD_PARTY.md` beside the app for the notices shipped with your version.
   repairs. Existing verified files still work. New and repaired BiRefNet
   downloads include a separate `.onnx.LICENSE.txt` file beside the weights.
 
-## Choose a download
+## Windows x64 Setup
+
+For releases offering Setup, download `Weedout-VERSION-windows-x64-setup.exe`
+and its matching `.sha256` from [GitHub Releases](https://github.com/c3d-gg/weedout/releases/latest).
+Replace VERSION with the release number and run these commands in PowerShell
+from the download folder. Stop if the hashes differ, ignoring letter case.
+
+```powershell
+Get-FileHash -Algorithm SHA256 Weedout-VERSION-windows-x64-setup.exe
+Get-Content Weedout-VERSION-windows-x64-setup.exe.sha256
+```
+
+Save your work, close Weedout and open Setup as your normal Windows user.
+Setup is unsigned. If prompted for prerequisites, install the
+[WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)
+or [Visual C++ x64 Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe)
+from Microsoft and choose **Retry**. Setup never downloads them.
+
+Open **Weedout** from Start. Find the app and notices in
+`%LOCALAPPDATA%\Programs\Weedout\app`. To update or repair, close Weedout
+and run the verified Setup again. To remove it, close Weedout and choose
+**Settings → Apps → Installed apps → Weedout → Uninstall**. Library projects,
+preferences, models and exports remain available after reinstalling.
+
+Setup and its uninstaller use [NSIS](https://nsis.sourceforge.io/) 3.13
+(© 1999–2026 Contributors), including its temporary System plug-in and zlib
+compression, under the [zlib/libpng license](https://nsis.sourceforge.io/License).
+
+## Ubuntu 24.04 amd64 Debian package
+
+For releases offering a Debian package, download `Weedout-VERSION-ubuntu-amd64.deb`
+and its matching `.sha256` from [GitHub Releases](https://github.com/c3d-gg/weedout/releases/latest).
+Replace VERSION with the release number and run these commands from the
+download folder. Check that the first command reports `OK`.
+Save your work and close Weedout before installing or updating.
+
+```sh
+sha256sum -c Weedout-VERSION-ubuntu-amd64.deb.sha256
+sudo apt install ./Weedout-VERSION-ubuntu-amd64.deb
+```
+
+APT installs missing dependencies, including Zenity for Save PNG. If APT
+cannot fetch them, restore access to the Ubuntu repositories, run
+`sudo apt update` and retry the install command. Open **Weedout** from
+Applications as your normal user. Find notices in `/usr/lib/weedout`.
+
+## Portable downloads
 
 Open [GitHub Releases](https://github.com/c3d-gg/weedout/releases/latest).
-Download the file for your computer and its matching `.sha256` file
+Download the archive for your computer and its matching `.sha256` file
 into the same directory.
 
-| Platform | Download suffix | Requirements |
+| Platform | Archive suffix | Requirements |
 | --- | --- | --- |
 | Windows x64 | `-windows-x64.zip` | WebView2 and Microsoft Visual C++ x64 runtime |
-| Ubuntu 24.04 amd64 | `-ubuntu-amd64.deb` | Graphical session and APT access to Ubuntu packages |
 | Ubuntu amd64 | `-ubuntu-amd64.tar.gz` | Graphical session, WebKitGTK 4.1, GTK 3, OpenSSL, `libdbus-1.so.3`, CA certificates and Zenity for Save PNG |
 
 The retired v0.1.0 packages lacked dependency notices and source instructions.
@@ -45,20 +90,7 @@ Get-Content Weedout-VERSION-windows-x64.zip.sha256
 Choose **Extract All** in File Explorer. Open the extracted folder and
 run `weedout.exe`. Keep the DLLs beside it.
 
-**Ubuntu 24.04** — For the Debian package, check that the first command
-reports `OK`. Save your work and close Weedout before installing or updating.
-
-```sh
-sha256sum -c Weedout-VERSION-ubuntu-amd64.deb.sha256
-sudo apt install ./Weedout-VERSION-ubuntu-amd64.deb
-```
-
-APT installs missing dependencies, including Zenity for Save PNG. If APT
-cannot fetch them, restore access to the Ubuntu repositories, run
-`sudo apt update` and retry the install command. Open **Weedout** from
-Applications as your normal user. Find notices in `/usr/lib/weedout`.
-
-**Ubuntu portable** — Check that the first command reports `OK` before extracting
+**Ubuntu** — Check that the first command reports `OK` before extracting
 into a fresh writable directory.
 
 ```sh

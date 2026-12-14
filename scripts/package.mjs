@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { applicationPayload } from './payload.mjs';
 import { debian } from './debian.mjs';
+import { windowsSetup } from './windows.mjs';
 
 const windows = process.platform === 'win32';
 assert.ok((windows || process.platform === 'linux') && process.arch === 'x64');
@@ -76,6 +77,7 @@ try {
   const payload = applicationPayload(stage, process.platform);
   portable(payload, binary('installed'));
   if (process.platform === 'linux') debian(payload, version, work, out, debug);
+  if (windows) windowsSetup(payload, version, work, out, debug);
 } finally {
   rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
 }
