@@ -1,0 +1,21 @@
+name: Feature request
+description: Suggest an improvement to a workflow in Weedout.
+body:
+  - type: textarea
+    id: workflow
+    attributes:
+      label: What are you trying to do?
+      description: Describe where the current workflow gets in your way.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would a good result look like?
+      description: A concrete example helps us understand the change.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What workarounds or alternatives have you tried?
