@@ -202,13 +202,15 @@
             {/if}
             <p class="break-all text-xs text-muted">{item.source}</p>
             {#if item.entry}
-              <details class="text-xs">
-                <summary>Usage terms</summary>
+              {#if item.entry.info}
+                <p class="break-all text-xs text-muted">{item.size.toLocaleString('en-US')} bytes · SHA-256 · {item.entry.info[4]}</p>
+              {/if}
+              <div class="text-xs">
                 <p>{item.entry.notice}</p>
                 <div class="flex flex-wrap gap-2">
                   {#each item.entry.references as name}<Reference {name} />{/each}
                 </div>
-              </details>
+              </div>
             {/if}
           </div>
         {/each}
@@ -226,7 +228,6 @@
         By choosing {submitLabel} with NVIDIA acceleration checked, you accept both agreements.</p>
       <div class="flex flex-wrap gap-2"><Reference name="CUDA agreement" /><Reference name="cuDNN agreement" /></div>
     {/if}
-    <p class="text-xs text-muted">ONNX weight rights remain under review. Check usage terms before downloading.</p>
     {#if cancelError}<p role="alert">{cancelError}</p>{/if}
     {#if offlineSetup.single}<p role="status">Model download in progress in Settings.</p>{/if}
     {#if selected.length || current}

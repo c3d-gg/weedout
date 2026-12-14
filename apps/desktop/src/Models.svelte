@@ -221,7 +221,6 @@
           {#each entry.references as name}<Reference {name} />{/each}
         </div>
       {/if}
-      <p>ONNX weight rights remain under review. Check permission for your intended use, including commercial use.</p>
 
       {#if running}
         <progress aria-label="Model download" class="w-full" value={received} max={size}></progress>
