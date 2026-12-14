@@ -183,6 +183,7 @@ scripts/runtime.mjs
 scripts/runtime.test.mjs
 scripts/source.mjs
 scripts/startup.py
+scripts/update-fixture.rs
 SECURITY.md
 SOURCE.txt
 THIRD_PARTY.md

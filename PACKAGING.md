@@ -14,7 +14,7 @@ does not copy the image. Use Select image for symbolic links. The input
 limit is 64 MiB encoded and 256 MiB decoded.
 
 Removing this folder uninstalls the portable application. It leaves exported
-photos, Library projects, models and preferences intact. Download releases from https://github.com/c3d-gg/weedout/releases/latest.
+photos, Library projects, models and preferences stored outside it intact. Download releases from https://github.com/c3d-gg/weedout/releases/latest.
 
 ## Build and rehearse locally
 
@@ -68,12 +68,11 @@ only the new program directory and checks a neighboring sentinel file.
 
 ## Required acceptance on each platform
 
-Repeat on the combined candidate before the first commit and again on
-the exact accepted commit. Use clean disposable VMs with synthetic test
+Repeat on the exact candidate revision and on the final workflow outputs. Use clean disposable VMs with synthetic test
 data. Keep clipboard history and host folder sharing disabled.
 
 On Windows, run the isolated restart journey against the extracted ZIP
-before testing with default settings. From the source checkout, run
+before testing defaults inside a disposable VM. From the source checkout, run
 `pnpm --filter @weedout/desktop exec node tests/window.mjs "C:\path\to\weedout.exe"`
 with the absolute installed path. Repeat with mixed display scales and
 check physical header dragging and edge resizing on Home and in the editor.
@@ -100,16 +99,20 @@ On Ubuntu, verify the desktop still provides the only window controls.
    to repeat the attribution check against the extracted archive.
    The source attribution index alone cannot clear binary distribution.
 
-## Local rehearsal record
+## Verification and upgrades
 
-- Windows x64 passed a debug ZIP installation, WebView2 Home rendering,
-  verified CPU processing, edit, PNG export, reopen and portable removal
-  using temporary profiles. External DNS was blocked in the webview only.
-- Ubuntu 26.04 amd64 under WSL passed a debug tarball rehearsal in an
-  isolated environment with WebKitGTK 2.52.6, Xvfb and networking disabled.
-  The frontend was built on Windows. A separate Zenity dialog test
-  verified PNG dimensions and alpha. Use a typed Library path on Linux.
-- Both used the application test for editing after launching Home.
-  Neither establishes support. Clean release builds, the entire installed
-  GUI journey including in-app download and native dialogs, file-access
-  tracing, Ubuntu 24.04 and hosted CI remain unverified.
+Compare the complete archive SHA-256 with its release sidecar before
+extraction. Use `Get-FileHash -Algorithm SHA256 <archive>` on Windows or
+`sha256sum -c <archive>.sha256` on Ubuntu from the download directory.
+Stop on a mismatch. Extract alongside the old installation and verify
+saved work before removing the old program folder. Settings → Updates
+checks on demand. Startup checks and automatic downloads are separate
+opt-ins. A verified download still needs manual extraction. Move a
+conflicting download aside yourself if appropriate.
+
+The public v0.1.0 packages predate DEPENDENCIES.txt. The current build
+includes it. See AUDIT.md in the matching source for coverage. Windows
+developer-host and Ubuntu 26.04 WSL X11 journeys do not certify clean
+systems, mixed DPI or Wayland. Intermittent Linux WebKit shutdown crashes
+occurred after successful exports, including with v0.1.0. Check child
+exits as well as Weedout.

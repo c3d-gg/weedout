@@ -74,17 +74,34 @@ try {
   assert.deepEqual(await requests(), ['check', 'prepare 2.0.0']);
   // Exercise the production adapter using a synthetic Tauri bridge.
   await page.addInitScript(() => {
+    let photo;
+    let edited = true;
     window.isTauri = true;
     window.requests = [];
     window.__TAURI_INTERNALS__ = {
       transformCallback: () => 1,
-      async invoke(command, args) {
+      async invoke(command, args, options) {
+        if (command === 'open_photo') {
+          if (options.headers['x-library-name']) window.requests.push('retain');
+          return photo = args;
+        }
+        if (command === 'save_to_library' || command === 'close_document') window.requests.push(command);
+        if (command === 'save_status') return ['empty', ''];
+        if (command === 'process_photo' || command === 'accept_processing') return true;
+        if (command === 'processing_preview') return photo;
+        if (command === 'edit_photo') {
+          edited = args.action === 'redo';
+          return photo;
+        }
+        if (command === 'edit_state') return { model: 'Light', device: 'CPU', corrected: edited,
+          width: 300, height: 150, undo: edited, redo: !edited, reset: edited, settings: [0, 0, 0], edge: 'standard' };
         if (command === 'check_update') {
           window.requests.push('check');
           return '2.0.0';
         }
         if (command === 'download_update') {
           window.requests.push('download ' + args.version);
+          if (sessionStorage.holdDownload) await new Promise(done => window.finishDownload = done);
           if (sessionStorage.invalid) throw 'verification';
           return 'Weedout-2.0.0-windows-x64.zip';
         }
@@ -113,6 +130,33 @@ try {
   await openUpdates();
   await page.getByText(/Verified Weedout.*in Downloads/).waitFor();
   assert.deepEqual(await requests(), ['check', 'download 2.0.0']);
+  for (const invalid of [false, true]) {
+    await page.evaluate(fail => {
+      sessionStorage.holdDownload = 'yes';
+      if (fail) sessionStorage.invalid = 'yes';
+      else delete sessionStorage.invalid;
+    }, invalid);
+    await page.reload();
+    await page.waitForFunction(() => !!window.finishDownload);
+    const png = await page.evaluate(async () => {
+      const blob = await new Promise(done => document.createElement('canvas').toBlob(done));
+      return Array.from(new Uint8Array(await blob.arrayBuffer()));
+    });
+    await page.locator('input[type=file]').first().setInputFiles({
+      name: 'private.png', mimeType: 'image/png', buffer: Buffer.from(png),
+    });
+    await button('Remove background').click();
+    await button('Undo').click();
+    await button('Redo').and(page.locator(':enabled')).waitFor();
+    await page.evaluate(() => window.finishDownload());
+    await openUpdates();
+    await page.getByText(invalid ? /Download discarded/ : /Verified Weedout.*in Downloads/).waitFor();
+    await page.keyboard.press('Escape');
+    await button('Redo').click();
+    await button('Undo').and(page.locator(':enabled')).waitFor();
+    await button('Save to Library').waitFor();
+    assert.deepEqual(await requests(), ['check', 'download 2.0.0']);
+  }
 } finally {
   await browser?.close();
   await server.close();

@@ -1,24 +1,103 @@
-# Publishing portable releases
+# Portable releases
 
-Review the [distribution audit and outstanding decisions](AUDIT.md) before publishing.
-Bump the desktop version in apps/desktop/src-tauri/Cargo.toml and refresh
-Cargo.lock. Merge to main, then run **Actions → Portable releases** on main
-with **Publish** selected. Alternatively push the matching stable vX.Y.Z tag.
-An unchecked manual run only builds and tests. Ordinary main pushes run CI
-without creating releases. The first release uses v0.1.0.
+**v0.1.0 is public. Keep v0.1.1 private pending review.** Preserve
+the first commit, tag and public artifacts. Never rewrite history to
+satisfy the original [#24](https://github.com/c3d-gg/weedout/issues/24) gates.
 
-Windows and Ubuntu jobs build and smoke-test the installed packages. Only
-the publish job can write releases. It checks the two archives and SHA-256
-files before publishing the release together. Never upload the package
-cache, models, NVIDIA components or test profiles. Keep the platform names
-stable for the in-app downloader. Verify the GitHub latest release endpoint
-reports both assets with digest and size, then test Settings → Updates.
+## First release evidence
 
-## Historical source audit and first release
+1. **Partial before commit.** The [root review](https://github.com/c3d-gg/weedout/blob/800671595ef2d91e7cb12f21d568d0815aa48c45/RELEASE.md)
+   records MIT, reuse rights and first-release-only Windows startup and
+   idle memory exceptions. Complete acceptance, precommit inventory
+   execution, clean installs, hardware coverage and third-party clearance
+   remain unverified for that stage.
+2. **Clean ancestry verified.** Single parentless root
+   `800671595ef2d91e7cb12f21d568d0815aa48c45`, tree
+   `9580151b78a8967c5f9f6feaf3c3f00f12522a78`. All 138 paths match
+   its SOURCE.txt. No Actions runs were found for that SHA. Exact-root
+   fresh rebuild, CI and installed smoke remain unverified.
+3. **Publication verified.** The public MIT repository's lightweight
+   [v0.1.0 tag](https://github.com/c3d-gg/weedout/releases/tag/v0.1.0)
+   points to `457b91f0ffccfd859ef5ac19083e9117c1521a2c`, 129 commits
+   beyond root. All 181 paths match its inventory. [Windows CI](https://github.com/c3d-gg/weedout/actions/runs/49367300573)
+   and [dispatched packaging](https://github.com/c3d-gg/weedout/actions/runs/49367289825)
+   passed on the tag, including Windows 2025 and Ubuntu 24.04 package
+   smoke. [Closure of #1](https://github.com/c3d-gg/weedout/issues/1#issuecomment-7710883968)
+   and [download hashes](AUDIT.md#published-v010) confirm the result.
+   Release notes linked prerequisites but omitted full limitations.
+   No separate prior approval record for visibility and publication was
+   found. The tagged guidance still called for review. Windows reporting
+   current against live metadata verifies only the same-version case.
+
+## v0.1.1 decisions
+
+Keep the [six tickets](https://github.com/c3d-gg/weedout/issues/52)
+open until verified or explicitly resolved by the maintainer.
+
+- **#23 blocked.** Address missing published notices, confirm private
+  reporting, clear dependency and runtime terms, model conversions and
+  NVIDIA setup or remove unresolved delivery paths. See the [audit](AUDIT.md)
+  and [third-party index](THIRD_PARTY.md).
+- **#10 and #25 partial.** See [input](IMPORT-CHECKS.md) and
+  [window](WINDOW-CHECKS.md) evidence. Repeat physical input, protected
+  close and placement across real displays and scale changes.
+- **#22 failed intermittently.** Investigate Linux shutdown and repeat
+  on clean systems including Ubuntu 24.04 and Wayland. Trace accesses
+  during upgrade and removal.
+- **#15 unresolved.** Repeat [measurements](PERFORMANCE.md) on final
+  inputs, investigate inference and export misses, verify interaction,
+  memory and hardware coverage and obtain decisions on any misses.
+  Neither Windows exception carries forward.
+- **#24 partial.** Repeat inventory, contributor CI, installed acceptance,
+  archive and updater checks on the exact revision proposed for release.
+  See [candidate results](AUDIT.md). Rebuild when inputs change.
+
+## Update rehearsal
+
+On each x64 target use an empty disposable directory in `scratch` and
+the absolute directory containing both candidate archives and sidecars
+in `archives`. Independently compare lengths and hashes with the build
+record. From the candidate checkout in Bash with cached dependencies run
+
+```sh
+git -c core.autocrlf=false archive 457b91f0ffccfd859ef5ac19083e9117c1521a2c | tar -x -C "$scratch"
+cat scripts/update-fixture.rs >> "$scratch/apps/desktop/src-tauri/src/updates.rs"
+(cd "$scratch" && WEEDOUT_ARCHIVES="$archives" cargo test --release --offline --locked -p weedout --bin weedout updates::)
+```
+
+The test derives synthetic metadata from sidecars and lengths and exercises
+tagged selection and saving with local streams and temporary destinations.
+Production reads GitHub asset digests. Run the [desktop tests](apps/desktop/tests/updates.mjs)
+separately for opt-in, offline and private editing behavior with a simulated
+Tauri bridge. Neither test exercises the shipped executable over HTTPS.
+Use a disconnected disposable guest with guest-only fixture trust and
+private Downloads for that check. Serve latest-release metadata and exact
+asset paths, repeat with damaged bytes and existing files, check request
+counts and private edits through completion, then destroy the guest.
+Never redirect host traffic or use personal data.
+
+## Publication procedure
+
+Review paths, lockfiles, fixtures, binaries and notices. Run the
+[inventory and contributor checks](CONTRIBUTING.md) before [packaging](PACKAGING.md).
+Confirm the desktop Cargo version and lockfile agree. Use **Portable releases**
+with **Publish** unchecked for a rehearsal. Ordinary main pushes run CI.
+Record revision, OS, prerequisites, hashes, coverage and limitations.
+Obtain explicit maintainer authorization before tagging or publication.
+
+On approval use the reviewed main revision with **Publish** selected or
+push its matching stable vX.Y.Z tag. Both jobs build and test packages.
+Verify actual workflow outputs since rebuilds can change hashes. Only
+the publish job writes releases. Publish the tested archives and checksums
+with prerequisites and limitations. Never upload caches, profiles, models
+or NVIDIA files. Re-download both, verify hashes against sidecars and
+GitHub digests, check latest metadata names and sizes and repeat Settings
+→ Updates from the prior version in isolated guests. Verify downloaded
+bytes and preservation, then confirm the new build is current.
 
 ## Candidate scope
 
-[SOURCE.txt](SOURCE.txt) is the exact proposed repository inventory. The
+[SOURCE.txt](SOURCE.txt) is the exact repository inventory. The
 maintainer chose MIT for original Weedout code and confirmed rights to
 publish their authored code reused from the earlier background remover.
 This includes the adapted Rust image and model processing, mask editing,
@@ -42,100 +121,3 @@ Third-party adaptations retain their own [notices](THIRD_PARTY.md).
   personal media, databases, installers, dependency caches, old GUI or
   worker code, updater configuration or out-of-tree dependency paths.
   The path check alone cannot detect secrets or establish ownership.
-
-## Gates before the first commit
-
-1. After **all parallel changes**, review every new path and the final
-   contents, including workflows, lockfile sources, binary hashes and
-   fixture provenance. Scan for credentials, absolute paths and personal
-   data again. Resolve or remove any material with uncertain rights.
-   Reconcile [third-party terms](THIRD_PARTY.md), including model
-   provenance, runtime distribution and notices for each final artifact.
-2. Export only reviewed paths into an empty directory without history,
-   installed dependencies or ignored files. Run `node scripts/source.mjs`
-   there before installation. Compare the staged file list with SOURCE.txt
-   again before committing. Never copy an enclosing development checkout.
-3. Repeat [clean setup and checks](CONTRIBUTING.md), UI and native journeys,
-   real CPU and available CUDA tests, performance comparisons and platform
-   [packaging rehearsals](PACKAGING.md). Record versions, unavailable hardware, failures
-   and exceptions. Install on a clean test system, acquire verified weights,
-   disconnect, edit, export, reopen and uninstall. Verify unrelated data
-   stays intact. Withhold support claims for unverified targets.
-4. Confirm a private security reporting route. Require maintainer acceptance
-   of the complete candidate before creating the initial commit.
-
-## Windows idle memory
-
-See the [editing workflow measurements](PERFORMANCE.md) for the tested
-revision, offline reproduction steps and remaining performance checks.
-
-For the first release only, the maintainer accepted an exception on Windows
-to the target of less than 200 MiB of additional idle memory. At 30 seconds
-after readiness, Home measured +299.67 MiB in summed process-tree working
-set and +65.80 MiB in private working set compared with the GPUI reference.
-Even a minimal WebView2 page measured +274.80 MiB in summed working set
-against the same reference. Summing across processes can count shared mappings
-more than once, so the total does not measure additional physical RAM directly.
-
-Recheck the final candidate on a quiet system and report both measures.
-Apply the original idle target again for subsequent releases.
-
-## Windows startup
-
-The maintainer accepted a Windows startup exception for the first release
-only. The goal remains <500 ms of added time to Home compared with GPUI.
-Across 10 quiet pairs with fresh WebView2 profiles, the median paired gap
-was +544 ms and 8/10 pairs missed the goal. With reused profiles, the
-median gap was +648 ms. Only fresh profiles count toward the goal.
-
-Beyond these two Windows exceptions, all performance targets, review
-requirements and publication gates remain in force.
-
-## Outstanding third-party checks
-
-Record evidence and the maintainer's decision for each delivery path.
-Keep unresolved assets out of the source export and all packages.
-
-- Before offering [model downloads](THIRD_PARTY.md#model-downloads),
-  compare Lite with the author's v1 export, trace ViTMatte to its input
-  checkpoint and confirm permitted use and notices for both conversions.
-  Do not infer commercial rights from the code licenses.
-- For each package, record whether the [CPU runtime](THIRD_PARTY.md#cpu-runtime)
-  is user-provided or bundled. If bundled, verify its origin and hashes,
-  and verify the complete license and notices are readable offline after
-  installation. Include the final frontend, Rust and native dependency
-  notices and satisfy any source availability requirements.
-- Before enabling [NVIDIA setup](THIRD_PARTY.md#optional-windows-x64-acceleration)
-  publicly, verify the linked agreements match the pinned packages,
-  review the acceptance flow and determine whether distribution
-  terms apply to extraction. Resolve any applicable DLL coverage gaps
-  or omit the affected feature. Verify install and repair preserve all
-  nine notice files. Never ship a populated acceleration cache.
-
-## Excluding unresolved downloads
-
-Publication remains blocked pending review. Local test builds keep both
-download paths enabled. To prepare an offline-only candidate, remove
-`install_nvidia`, `cancel_nvidia`, `download_model` and `cancel_model` from
-the Tauri handler list and remove their commands and UI actions, including
-repair and retry. Replace setup prompts with local file instructions.
-Keep local verification, CPU only, fallback reporting and support for
-separately authorized weights and runtime files. Exclude the corresponding
-download tests and acquisition steps from release journeys, update SOURCE.txt
-for any removed files and repeat the complete review above.
-
-Check the packaged app with empty caches and networking blocked. Startup,
-settings, preload and processing must make no acquisition attempts. Verify
-direct IPC calls to the removed commands fail. Repeat offline with approved
-local files and verify CPU processing and export. Inspect package contents
-for weights, wheels and GPU libraries before requesting release approval.
-
-## After acceptance
-
-Build from that exact commit in a fresh checkout. Require passing CI and
-repeat installed-app checks for each shipped package. Compare contents to
-the reviewed inventory, verify signatures where applicable and calculate
-SHA-256 for every final artifact. Record prerequisites, limitations and
-actual coverage in release notes. Repository visibility and release approval
-are separate decisions. Only after authorization, tag the verified commit
-and publish the tested artifacts, checksums and notices together.
