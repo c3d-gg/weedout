@@ -17,6 +17,11 @@ DNS and background networking and set a closed loopback HTTPS proxy.
 No downloads or clipboard input. This tests cached offline use without a
 host-wide network block.
 
+GPUI provides the engine baseline (including engine process peaks) and a
+desktop Home and idle baseline only. Desktop cutout, Save, interaction and
+peak memory were measured on the two Weedout packages only. There is no
+GPUI desktop comparison for those measures.
+
 ### Timing boundaries
 
 * **Engine.** `git diff 457b91f 87f10a5 -- crates Cargo.toml Cargo.lock`
@@ -74,10 +79,13 @@ tree RSS was 6104 → 6203 MiB CPU and 1382 → 1383 MiB CUDA. Median dedicated
 GPU peaks were zero CPU and 6564 → 6132 MiB CUDA.
 
 Before each process require a half-second CPU sample ≤20%, no observed
-compiler, GPU utilization ≤20% and usage below 6000 MiB. Load still varied.
+compiler, GPU utilization ≤20% and usage below 6000 MiB. The runner then
+checks for compilers and linkers about every 100 ms during each process.
+Zero hits cannot rule out activity between samples. Load still varied.
 Estimated outside CPU ranged from 16.30–39.92% on CPU and 7.70–29.11% on
-CUDA. Compiler-free pairs (CPU 1, 5, 6 and CUDA 1, 2, 4–6) also passed both
-aggregate measures. Only CUDA 6 met the stricter quiet criteria below and
+CUDA. Pairs with no compiler hits (CPU 1, 5, 6 and CUDA 1, 2, 4–6) also
+passed both aggregate measures. Only CUDA 6 met the stricter quiet criteria
+(zero hits, both outside CPU estimates ≤15% and within 5 percentage points) and
 passed each check. No quiet CPU conclusion. Of 48 warm comparisons nine
 exceeded +5%. CPU large was 6528 → 7447 ms in pair 1 but 5938 → 5730 ms
 in pair 6 under lower load. Only two single exports missed, both small
@@ -94,13 +102,16 @@ unexplained. The separate [release workflow](#repeating-the-comparison)
 also passed on both devices, including undo, redo and edited disk pixels.
 Exclude its default cleanup from the Standard timing comparison.
 
-### Installed desktop results
+### Packaged desktop results
 
-**Pixel and startup checks passed. Idle RAM failed. Physical 60 Hz remains
+**Pixels passed. Idle RSS failed. Cold launch and physical 60 Hz remain
 unverified.** Three rotating rounds in order GPUI / published / candidate,
 candidate / GPUI / published, published / candidate / GPUI. Fresh processes
-and WebView profiles, 960 × 640 client, scale 1. No sampled compiler. Each
-row lists the three observations in round order. Memory is MiB.
+and WebView profiles, 960 × 640 client, scale 1. Each row lists observations
+in round order. Memory is MiB. GPUI checked for rustc, cl and link before
+spawn, at readiness and once per idle second. The package monitor checked
+rustc and link about every 100 ms after spawn. Neither saw a hit. Neither
+continuously monitored launch or enforced the earlier quiet-pair rules.
 
 | Build | Home ms | Idle RSS at 30 s | Idle private working set | Idle dedicated GPU |
 | --- | --- | --- | --- | --- |
@@ -108,13 +119,61 @@ row lists the three observations in round order. Memory is MiB.
 | v0.1.0 | 780 / 652 / 673 | 370.8 / 370.7 / 373.8 | 86.1 / 86.7 / 89.0 | 42 / 42 / 42 |
 | v0.1.1 | 762 / 709 / 674 | 375.1 / 372.5 / 370.0 | 88.9 / 86.7 / 86.0 | 42 / 42 / 41 |
 
-Against GPUI, added median Home time was 161 ms published and 197 ms
-candidate. Every round cleared <500 ms. Added median RSS was 303.6 and
-305.3 MiB respectively, above the <200 MiB limit every time. The candidate
+Home differences between rounded medians were +161 ms published and
++197 ms candidate. Each round's proxy gap was <500 ms. A fresh process
+and profile do not ensure cold OS caches.
+
+The [earlier startup record](RELEASE.md#windows-startup) comes from the
+private kit at `b8a0f04`, `weedout-reference/home-paint/README.md` and
+`latency/README.md` under the same reference directory. The tile trial on
+base `7b5dc6b` (candidate tree `f5b10346faa325f8d9b43f65a7dd68fe19446cf8`)
+used no weights or debugger. It timed spawn to a file marker polled every
+1 ms. GPUI signaled after discovery and two frame callbacks. Weedout
+required the initial Library refresh, two animation callbacks and enabled
+Open photo, then sent a Tauri command. Of 12 fresh pairs, 10 qualified
+(both lead-ins <20% CPU, intervals <50%, no compiler/linker at endpoints).
+The **median paired gap was +544 ms**, with 8/10 misses. Reuse gave +648 ms
+and was outside the gate. The three attached rounds use a different build,
+readiness test and summary statistic. They cannot resolve the earlier miss.
+
+Added median RSS was 303.6 MiB published and 305.3 MiB candidate.
+Both exceeded the <200 MiB limit in every round. The candidate
 host itself used about 30 MiB. Six WebView children accounted for the rest,
 including approximately 111 MiB browser, 81 MiB GPU process and 73 MiB
 renderer in round 2. The private working set difference was only 68.9 MiB.
-The gate uses summed RSS. Debugging attachment may contribute to the gap.
+The gate uses summed RSS.
+
+#### Idle without remote debugging
+
+Three more fresh launches of the same #22 ZIP used WebView2 159.0.4402.55
+without a debugging flag or attachment. Use disposable Windows profiles
+with Local and Roaming AppData, isolated app data and the same offline
+settings. Poll every 100 ms for a visible window and renderer, wait 1 s,
+then sample the tree after another 30 s. This proxy omits DOM and frame
+checks. All clients were visible at 960 × 640 and exited normally. Host
+CPU means were 10.7%, 8.2% and 7.9%, with no sampled cl, rustc or link.
+
+| Working set (MiB) | Run 1 | Run 2 | Run 3 | Median | vs earlier GPUI median |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Tree RSS | 369.1 | 370.9 | 368.0 | 369.1 | +301.9 |
+| Private | 82.8 | 85.2 | 82.4 | 82.8 | +65.0 |
+
+Using the rounded GPUI baseline, RSS must be <267.2 MiB. The median was
+101.9 MiB over that boundary. The 3.4 MiB drop from the attached median
+is descriptive only. These launches were unpaired and used different
+readiness checks. Independent median RSS by role was 108.0 MiB browser,
+85.1 GPU, 69.0 renderer, 35.8 network, 30.0 host, 20.8 storage and 19.8
+crash handler. Even subtracting renderer RSS leaves 300.2, 299.1 and
+299.0 MiB. That arithmetic cannot predict how other processes would react.
+
+The kit's `weedout-reference/idle/README.md` records a minimal WebView2
+page at +272.45 MiB over GPUI in three loaded rounds on `7623824` and
+[+274.80 MiB](RELEASE.md#windows-idle-memory) in one separate round on
+`b912e50`. Both exceeded the limit without the editor. Repeat a matched
+minimal-page control on the shipping runtime before estimating savings
+from deferring page work. Preserve sandboxing and GPU rendering.
+
+#### Editing and export
 
 | Build | First cutout ms | Save ms | Peak RSS | Peak dedicated GPU |
 | --- | --- | --- | --- | --- |
@@ -123,8 +182,12 @@ The gate uses summed RSS. Debugging attachment may contribute to the gap.
 
 These GPU peaks measure sampled residency. They cannot establish an
 allocation reduction. The first cutout includes session creation through
-visible status with a warmed CUDA cache. During untimed driver setup under
-compilation, the first attempt timed out at 90 s trying CUDA and a retry
+visible Cutout ready with a warmed CUDA cache. CUDA was checked afterward.
+The retained 7503 ms observation was 539 ms (+7.7%) slower than the
+same-round published run. The medians were 6950 → 6963 ms (+0.2%).
+The cause remains unknown. This timer includes more than warm inference.
+During driver setup under compilation, outside the series, the first
+attempt timed out at 90 s trying CUDA and a retry
 took 133 s as the cache grew. The completed series does not bound first-use
 cost. The harness stopped each app after saving, so it does not test exit.
 
@@ -146,7 +209,9 @@ load both 1.4 ms (max 13.7 / 15.5). Patch reads took 2.90 / 3.25 ms median
 
 Ten seconds per gesture per run. Event timestamp to next animation callback
 in ms, medians of per-run p50 / p95. Long intervals are pooled counts ≥25 ms.
-Frame interval p50 / p95 was 16.7 / 16.8 ms throughout.
+Frame interval p50 / p95 was 16.7 / 16.8 ms throughout. The last two
+columns count callback intervals. Each build recorded 900 wheel events
+across its three runs, about 30 per second.
 
 | Gesture | Published ms | Candidate ms | Published long / total | Candidate long / total |
 | --- | ---: | ---: | ---: | ---: |
@@ -164,12 +229,23 @@ The cadence difference remains unexplained. Neither synthetic input nor
 callbacks establish physical presentation. GPUI interaction was not
 replayed on a physical display. Linux performance was not measured.
 
-**Decision needed for #15.** Reduce the idle working set and retest or
-obtain an explicit v0.1.1 Windows exception for the measured overage.
-Verify physical input and presented frames before claiming smooth 60 Hz,
-or record a separate maintainer disposition. Keep #15 open. These results
-identify the #22 bytes only. Later notice changes require new package
-hashes and a recheck before extending coverage to rebuilt archives.
+### Decisions and rechecks for #15
+
+Keep #15 open. These results identify the #22 bytes only. Rehash and
+recheck rebuilt archives after notice changes.
+
+* Repeat quiet, matched fresh-profile startup pairs with equivalent Home
+  markers. Control and record cache state for a cold-launch claim. Resolve
+  the earlier miss or obtain an explicit v0.1.1 startup exception.
+* Reduce summed idle RSS and retest on a quiet host or seek a separate
+  Windows idle exception. Continue reporting private working set alongside it.
+* Repeat quiet CPU warm inference and single exports. Retain the nine
+  warm misses, both small export misses and the 7503 ms desktop cutout
+  for investigation. Check recurrence on each affected device and record
+  the cause or an explicit maintainer decision before closing them.
+* Verify real input and presented frames for 60 Hz or record a separate
+  maintainer decision. Measure missing GPUI desktop cases before claiming
+  relative performance for those paths.
 
 ## Earlier Windows measurements
 
@@ -242,7 +318,7 @@ disconnect, downloads, clipboard or personal data are needed.
 
 1. Attach Playwright to the new WebView2 via its ephemeral debugging port.
    Measure spawn to visible Select image plus two animation callbacks. This
-   includes attachment, uses a cold process and leaves OS file caches warm.
+   includes attachment, uses a fresh process and leaves OS caches uncontrolled.
 2. Sample process and recursive child working sets and GPU Process Memory
    dedicated bytes by PID about every 100 ms. At 30 seconds after readiness,
    also sum Windows WorkingSetPrivateSize. Shared pages can count repeatedly
@@ -369,15 +445,17 @@ Memory figures are MiB, with up to six WebView children per run.
 | 2 | 498 | 7659 | 1369 | 354.0 / 83.9 | 1816.3 | 53.2 / 7083.4 | 0 |
 | 3 | 483 | 8317 | 1890 | 356.5 / 86.3 | 1795.6 | 53.2 / 3887.3 | 319 |
 
-Host CPU averaged 36%, 12% and 42%. The first launch outlier coincided
-with compilation. Dedicated GPU usage is sampled residency, so retain the
+Host CPU averaged 36%, 12% and 42%. Compiler counts cover whole runs
+after monitor startup. They cannot locate compilation within the first
+launch interval. Dedicated GPU usage is sampled residency, so retain the
 observed low third peak without inferring a smaller allocation. Against
 the historical GPUI idle medians of 69.13 total and 18.18 private, the
 differences are +285.37 and +65.72 MiB. The summed working set exceeds
 the <200 MiB allowance. These are unpaired observations. The 498 ms
 median Home time is absolute and cannot assess the <500 ms **added** time
-target. Keep the earlier matched launch result and only the existing
-[first-release Windows exceptions](RELEASE.md#windows-idle-memory).
+target. See the earlier [matched launch result](RELEASE.md#windows-startup)
+and [idle exception](RELEASE.md#windows-idle-memory), both specific to the
+first release.
 
 Each run transferred seven 1536 × 1152 PNG previews totaling 520,303 bytes,
 including 51,475 for import and 78,042 for the first cutout. Across the 21
