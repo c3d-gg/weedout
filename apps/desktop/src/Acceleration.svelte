@@ -9,7 +9,7 @@
   let request = 0;
 
   export function accelerationBusy() { return busy; }
-  export const offlineSetup = $state({ running: false });
+  export const offlineSetup = $state({ running: false, single: false });
 </script>
 
 <script lang="ts">

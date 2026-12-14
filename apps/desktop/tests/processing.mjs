@@ -39,7 +39,7 @@ try {
             return window.png = args;
           case 'process_photo':
             window.requests.push([args.model, args.edge, args.cpu]);
-            if (window.failMatte) throw 'Check ViTMatte in Models and the ONNX runtime, or use Decontaminate.';
+            if (window.failMatte) throw { message: 'Check the refinement weights.', recovery: 'matte' };
             window.candidate = args;
             return true;
           case 'processing_preview': return window.png;
@@ -187,7 +187,7 @@ try {
   await panel.getByLabel('Processing device').selectOption('cpu');
   await page.evaluate(() => window.failMatte = true);
   await model.selectOption('general');
-  await panel.getByRole('alert').filter({ hasText: /Check ViTMatte/ }).waitFor();
+  await panel.getByRole('alert').filter({ hasText: /Check the refinement weights/ }).waitFor();
   await panel.getByText('Showing · lite · CPU fallback · CUDA unavailable').waitFor();
   assert.ok(await page.getByRole('button', { name: 'Erase', exact: true }).isEnabled());
   await edge('Manage models').press('Enter');

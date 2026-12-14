@@ -3,9 +3,10 @@ use std::{io::Cursor, sync::Arc};
 use weedout_application::{Mode, ProcessingCompletion, ProcessingError, ProcessingJob, Session};
 use weedout_preview::preview_size;
 
-pub mod storage;
+mod storage;
 mod switching;
 mod window_frame;
+pub use storage::{Component, Storage};
 pub use switching::{label, stage_device};
 pub use window_frame::workspace_rect;
 

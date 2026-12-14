@@ -20,6 +20,25 @@ In the editor, Ctrl+Z undoes an edit,
 Ctrl+Y redoes it and Ctrl+S saves a PNG. Escape dismisses a dialog, cancels
 a tag draft or returns from the editor to Home. Tab moves between controls.
 
+## Review fixes · #39 · Windows, 2026-12-14
+
+- The full Edge suite with simulated Tauri commands passed. Closing setup
+  during a download now leaves Home on the installed recommendation or a
+  successful selection. Journeys cover keeping a working model, changing the
+  choice mid-transfer, reopening Manage models before completion, and blocking
+  overlapping single and batch requests in either direction.
+- With NVIDIA selected, both agreement links and **Accept both and download**
+  appear on the initial action and on retry. A failed NVIDIA transfer retried
+  without repeating a successful Portrait download. A refinement failure
+  opened the correct model even when its message omitted the model name.
+- The offline WebView2 Home, Models and Library journeys passed in a separate
+  test build with simulated hardware advice and GPU detection disabled.
+  Temporary profiles used synthetic images, missing weights and a damaged
+  model. The Home journey waits for Settings to close before opening a file.
+  No shared clipboard, personal Library, real transfer or GPU run was used.
+- `pnpm check` passed with 126 Rust tests, 18 opt-in skips and zero Svelte
+  diagnostics. Rust formatting and the clean source inventory passed.
+
 ## Integrated workflow review · #51 · Windows, 2026-12-14
 
 - **Passed** `pnpm check` (126 Rust tests passed, 18 opt-in tests ignored,

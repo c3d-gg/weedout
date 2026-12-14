@@ -111,8 +111,14 @@
       }
       if (current() && !accepted) {
         failedResult = result;
-        if (!candidate) recovery = edge === 'matte' && typeof reason === 'string' && reason.includes('ViTMatte') ? 'matte' : value;
-        error = typeof reason === 'string' ? reason : 'Processing failed. Retry the cutout.';
+        if (reason && typeof reason === 'object' && 'recovery' in reason && typeof reason.recovery === 'string'
+            && 'message' in reason && typeof reason.message === 'string') {
+          recovery = reason.recovery;
+          error = reason.message;
+        } else {
+          if (!candidate) recovery = value;
+          error = typeof reason === 'string' ? reason : 'Processing failed. Retry the cutout.';
+        }
       }
     } finally {
       if (candidate && current() && accepted) {

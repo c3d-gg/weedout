@@ -8,6 +8,7 @@
   import PhotoViewport from './PhotoViewport.svelte';
   import Models, { openModels, type Entry as ModelEntry } from './Models.svelte';
   import Header from './Header.svelte';
+  import { offlineSetup } from './Acceleration.svelte';
   import Tour from './Tour.svelte';
   import Export from './Export.svelte';
   import Storage from './Storage.svelte';
@@ -35,6 +36,9 @@
   }
   async function loadCatalog() {
     const entries = await invoke<ModelEntry[]>('model_catalog');
+    // Keep the checked entries shared with an in-flight download, including
+    // catalog requests that were started before the download.
+    if (offlineSetup.running || offlineSetup.single) return catalog;
     if (!entries.some(item => !item.refinement)) throw new Error('Missing segmenters');
     catalog = entries;
     if (!entries.some(item => !item.refinement && item.id === model)) {

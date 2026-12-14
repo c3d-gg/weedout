@@ -6,7 +6,10 @@ For GPU acceleration, use Windows x64 with a compatible primary NVIDIA GPU
 Open Settings → General and choose Install NVIDIA acceleration.
 Review the CUDA and cuDNN agreements. Only “Accept both and download”
 starts a transfer. Repair and Retry require the same choice each time.
-Cancel before acceptance to stay offline. During setup, Cancel download
+In the tour or offline setup, checking NVIDIA acceleration displays both
+agreements and changes the single batch action to “Accept both and download”.
+This also applies when retrying unfinished NVIDIA downloads. Uncheck NVIDIA
+to download the other items without accepting. Cancel before acceptance to stay offline. During setup, Cancel download
 stops at the next progress check, which can take time during a network
 read or verification. Previously verified files can be reused. Select Automatic
 and restart after setup. ONNX Runtime selects one DLL per process, so switching

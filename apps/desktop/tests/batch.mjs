@@ -21,6 +21,7 @@ try {
     const options = new URLSearchParams(location.search);
     if (!options.has('manage')) localStorage.setItem('processing.model', options.get('model') || 'lite');
     let installed = options.has('extras') ? ['lite', 'matte', 'nvidia'] : ['lite', 'general'];
+    const downloaded = new Set();
     window.attempts = 0;
     window.transfers = [];
     window.__TAURI_INTERNALS__ = {
@@ -50,7 +51,7 @@ try {
           return ['general', 12, 32, true];
         }
         if (command === 'model_status') return ['https://example.org/' + args.model,
-          sizes[args.model] * 1e6, options.get('installed') === args.model ? 'verified' : 'missing', false, 'digest'];
+          sizes[args.model] * 1e6, downloaded.has(args.model) || options.get('installed') === args.model ? 'verified' : 'missing', false, 'digest'];
         if (command === 'nvidia_status') return options.has('unsupported') ? ['Unavailable', 0] : options.has('cuda') ? ['Verify', 2e9] : ['Install', 2e9];
         if (command === 'cancel_model') return window.cancel();
         if (command === 'download_model' || command === 'install_nvidia') {
@@ -65,6 +66,7 @@ try {
           if (first && id === options.get('fail')) throw 'Verification failed.';
           window.progress({ index: 0, message: id === 'general' ? 485e6 : 1e6 });
           if (id === 'general') await new Promise(resolve => window.finish = resolve);
+          downloaded.add(id);
           return;
         }
         throw new Error(command);
@@ -128,6 +130,8 @@ try {
   await tour.click();
   await button('Next').press('Enter');
   await page.getByText(/Recommended · General/).waitFor();
+  await page.getByText(/NVIDIA eligible · CUDA unconfirmed/).waitFor();
+  await page.getByRole('region', { name: 'Offline setup' }).getByText('General Lite for lower memory use.', { exact: true }).waitFor();
   await choice('Portrait').check();
   await button('Back').click();
   await button('Next').click();
@@ -171,7 +175,8 @@ try {
   assert.ok(await choice('Portrait').isChecked());
   for (const name of names) await choice(name).check();
   await page.getByText(/Download total.*4.20 GB/).waitFor();
-  await button('Download selected').click();
+  const accept = button('Accept both and download');
+  await accept.click();
   await page.getByText(/Downloading · 50%/).waitFor();
   await page.evaluate(() => window.finish());
   await page.getByText('Active model · General').waitFor();
@@ -201,7 +206,7 @@ try {
   await page.getByText(/installed model storage.*0 MB/i).waitFor();
   await choice('Light').check();
   const submit = button('Download selected');
-  await submit.dblclick();
+  await accept.dblclick();
   await page.getByText(/Downloading · 50%/).waitFor();
   await page.evaluate(() => window.finish());
   await page.getByText('Active model · General').waitFor();
@@ -209,6 +214,19 @@ try {
   await page.getByText(/Download total.*0 MB/).waitFor();
   await button('Continue').click();
   await page.getByText('New photos · general').waitFor();
+  await setup({ fail: 'nvidia' });
+  await choice('Portrait').check();
+  await choice('NVIDIA acceleration').check();
+  for (const attempt of [1, 2]) {
+    for (const name of ['CUDA agreement', 'cuDNN agreement'])
+      await page.getByRole('link', { name, exact: true }).waitFor();
+    assert.equal(await submit.count(), 0);
+    await accept.click();
+    if (attempt === 1) await page.getByText(/Verification failed/).waitFor();
+  }
+  await page.getByText(/Download total.*0 MB/).waitFor();
+  assert.deepEqual(await page.evaluate(() => window.transfers), ['portrait', 'nvidia', 'nvidia']);
+
   await setup({ unsupported: true });
   assert.ok(await choice('NVIDIA acceleration').isDisabled());
   await page.getByText(/Requires a supported NVIDIA/).waitFor();
@@ -257,7 +275,7 @@ try {
 
   await setup({ fail: 'matte' });
   for (const name of ['Portrait', 'Fine detail / ViTMatte', 'NVIDIA acceleration']) await choice(name).check();
-  await submit.click();
+  await accept.click();
   await page.getByText('Verification failed.', { exact: false }).waitFor();
   await page.getByText('Active model · Portrait').waitFor();
   await button('Retry unfinished').click();
@@ -265,10 +283,62 @@ try {
   assert.deepEqual(await page.evaluate(() => window.transfers), ['portrait', 'matte', 'nvidia', 'matte']);
   await button('Continue').click();
   await page.getByText('New photos · portrait').waitFor();
+
+  await page.goto(server.resolvedUrls.local[0]);
+  await button('Settings').waitFor();
+  await page.keyboard.press('Control+m');
+  await page.getByLabel('Model', { exact: true }).selectOption('general');
+  await button('Download').click();
+  await page.getByText(/Downloading · 50%/).waitFor();
+  await page.keyboard.press('Escape');
+  await tour.click();
+  await button('Next').click();
+  await choice('Portrait').check();
+  assert.ok(await submit.isDisabled());
+  await page.evaluate(() => window.finish());
+  await submit.click();
+  assert.ok(await choice('General').isDisabled());
+  await page.getByText(/Download total.*0 MB/).waitFor();
+  assert.deepEqual(await page.evaluate(() => window.transfers), ['general', 'portrait']);
+
+  async function dismissTransfer() {
+    await page.goto(server.resolvedUrls.local[0]);
+    await tour.click();
+    await button('Next').click();
+    await choice('General').check();
+    await submit.click();
+    await page.getByText(/Downloading · 50%/).waitFor();
+    await button('Skip tour').click();
+    await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  }
+  const next = page.getByRole('combobox', { name: 'Next model' });
+  await dismissTransfer();
+  await page.evaluate(() => window.finish());
+  await page.waitForFunction(() => localStorage.getItem('processing.model') === 'general');
+  assert.equal(await next.inputValue(), 'general');
+
+  await dismissTransfer();
+  await panel.getByRole('button', { name: 'Manage models' }).click();
+  await page.getByLabel('Model', { exact: true }).selectOption('general');
+  await button('Download').waitFor();
+  assert.ok(await button('Download').isDisabled());
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  await page.evaluate(() => window.finish());
+  await page.waitForFunction(() => localStorage.getItem('processing.model') === 'general');
+  assert.equal(await panel.getByText(/Download General/).count(), 0);
+  assert.deepEqual(await page.evaluate(() => window.transfers), ['general']);
+
+  await dismissTransfer();
+  await next.selectOption('portrait');
+  await page.evaluate(() => window.finish());
+  await page.getByText(/NVIDIA acceleration needs a download/).waitFor();
+  assert.equal(await next.inputValue(), 'portrait');
+
   await setup();
   await choice('General').check();
   await choice('NVIDIA acceleration').check();
-  await submit.click();
+  await accept.click();
   await page.getByText(/Downloading · 50%/).waitFor();
   await page.keyboard.press('Escape');
   await page.getByRole('dialog').waitFor({ state: 'hidden' });
@@ -280,7 +350,7 @@ try {
   await page.getByText(/Downloading · 50%/).waitFor();
   await page.evaluate(() => window.finish());
   await page.getByText(/Download total.*0 MB/).waitFor();
-  assert.equal(await page.evaluate(() => localStorage.getItem('processing.model')), 'lite');
+  assert.equal(await page.evaluate(() => localStorage.getItem('processing.model')), 'general');
   assert.deepEqual(await page.evaluate(() => window.transfers), ['general', 'nvidia']);
   console.log('Batch setup journeys passed');
 } finally {

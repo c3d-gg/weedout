@@ -12,6 +12,7 @@
 </script>
 
 <script lang="ts">
+  import Recommendation, { type Advice } from './Recommendation.svelte';
   import { tick, untrack } from 'svelte';
   import { Channel, invoke } from '@tauri-apps/api/core';
   import type { Snippet } from 'svelte';
@@ -25,7 +26,6 @@
     missing: 'Not installed', invalid: 'Invalid size or SHA-256',
     verified: 'Verified · SHA-256', unreadable: 'Cannot read model. Check permissions.',
   };
-  type Advice = [id: string, threads: number, memory: number | null, eligible: boolean];
   let { model = $bindable(), device, loadCatalog, recovery, children, onremoved }: {
     children: Snippet<[Snippet]>; recovery?: string; loadCatalog: LoadCatalog;
     model: string; device: string; onremoved: (id: string) => void;
@@ -41,7 +41,7 @@
   let probe = 0;
   let acceleration = $state<ReturnType<typeof Acceleration>>();
   let scanning = $state(false);
-  let running = $state(false);
+  const running = $derived(offlineSetup.single);
   let received = $state(0);
   let error = $state('');
   let storage = $state<Record<string, number | null>>();
@@ -132,7 +132,7 @@
     confirming = '';
     error = '';
     received = 0;
-    running = true;
+    offlineSetup.single = true;
     const progress = new Channel<number>();
     progress.onmessage = bytes => received = bytes;
     await tick();
@@ -146,7 +146,7 @@
       failure = { id, message: typeof reason === 'string' ? reason : 'Download interrupted.' };
     } finally {
       const restore = cancel === document.activeElement;
-      running = false;
+      offlineSetup.single = false;
       await tick();
       if (restore) (action ?? selector)?.focus();
     }
@@ -160,14 +160,7 @@
     <BatchSetup bind:model {device} {loadCatalog} oncontinue={() => batch = false} />
   {:else}
   <section {@attach () => { void untrack(() => scan(true)); }} class="mt-4 grid grid-cols-1 gap-3 text-sm">
-    {#if advice}
-      <p><strong>Recommended · {label(advice[0])}</strong> · {advice[0] === 'general' ? 'Enough memory and processing power for General.' : 'Light uses less memory and processing power.'}</p>
-      <p class="text-xs text-muted">{advice[1] || 'Unknown'} threads · {advice[2] === null ? 'Memory unknown' : advice[2] + ' GiB RAM'} ·
-        {device === 'cpu' ? 'CPU only' : advice[3] ? 'NVIDIA eligible · CUDA unconfirmed' : 'No eligible GPU detected'}.
-        The processing result shows which device actually ran.</p>
-    {:else if advice === null}
-      <p role="status">Hardware check failed. Rescan to retry the recommendation.</p>
-    {/if}
+    <Recommendation {advice} {device} label={advice ? label(advice[0]) : ''} />
     <div class="flex flex-wrap items-center justify-between gap-2">
       <p>{storage ? 'Installed · ' + size(Object.values(storage).reduce<number>((sum, bytes) => sum + (bytes ?? 0), 0)) : scanning ? 'Checking storage…' : 'Storage unavailable'}</p>
       <Button variant="ghost" disabled={running || scanning || removing || accelerationBusy()} onclick={recheck}>Rescan</Button>

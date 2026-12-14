@@ -83,6 +83,12 @@ async fn open_photo(
     .map_err(|_| FAILED)?
 }
 
+#[derive(serde::Serialize)]
+struct ProcessFailure {
+    message: &'static str,
+    recovery: weedout_setup::Asset,
+}
+
 #[tauri::command]
 async fn process_photo(
     request: u32,
@@ -95,26 +101,30 @@ async fn process_photo(
     progress: Channel<(String, bool)>,
     workspace: tauri::State<'_, State>,
     worker: tauri::State<'_, Worker>,
-) -> Result<bool, &'static str> {
+) -> Result<bool, ProcessFailure> {
+    let failure = move |message| ProcessFailure {
+        message,
+        recovery: weedout_setup::Asset::Segmenter(model),
+    };
     let workspace = Arc::clone(workspace.inner());
     let worker = Arc::clone(worker.inner());
-    let edge = edges::parse_edge(&edge)?;
+    let edge = edges::parse_edge(&edge).map_err(failure)?;
     let matting = Arc::clone(matting.inner());
     const FAILED: &str = "Processing failed. Retry the cutout.";
     let mode = if cpu { Mode::Cpu } else { Mode::Auto };
     let Ok(job) = workspace
         .lock()
-        .map_err(|_| FAILED)?
+        .map_err(|_| failure(FAILED))?
         .switch(photo_id, request, mode, confirmed)
     else {
         return Ok(false);
     };
     tauri::async_runtime::spawn_blocking(move || {
-        let mut processor = worker.lock().map_err(|_| FAILED)?;
-        if !workspace.lock().map_err(|_| FAILED)?.pending(photo_id, request) {
+        let mut processor = worker.lock().map_err(|_| failure(FAILED))?;
+        if !workspace.lock().map_err(|_| failure(FAILED))?.pending(photo_id, request) {
             return Ok(false);
         }
-        let mut matte = matting.lock().map_err(|_| FAILED)?;
+        let mut matte = matting.lock().map_err(|_| failure(FAILED))?;
         let done = job.with_model(model).run_with_edge(&mut processor, edge, &mut matte, |event| {
             if !workspace
                 .lock()
@@ -141,26 +151,30 @@ async fn process_photo(
         });
         drop(matte);
         drop(processor);
-        match workspace.lock().map_err(|_| FAILED)?.stage(request, done) {
+        match workspace.lock().map_err(|_| failure(FAILED))?.stage(request, done) {
             Ok(()) => Ok(true),
             Err(ProcessingError::Obsolete) => Ok(false),
-            Err(ProcessingError::ModelUnavailable) if model == SegmenterId::Portrait => Err(
+            Err(ProcessingError::ModelUnavailable) if model == SegmenterId::Portrait => Err(failure(
                 "Open Models to install or repair BiRefNet Portrait. Check ONNX Runtime 1.26 or set ORT_DYLIB_PATH, then restart."
-            ),
-            Err(ProcessingError::ModelUnavailable) if model == SegmenterId::General => Err(
+            )),
+            Err(ProcessingError::ModelUnavailable) if model == SegmenterId::General => Err(failure(
                 "Open Models to install BiRefNet General. Check ONNX Runtime 1.26 or set ORT_DYLIB_PATH, then restart."
-            ),
-            Err(ProcessingError::ModelUnavailable) => Err(concat!(
+            )),
+            Err(ProcessingError::ModelUnavailable) => Err(failure(concat!(
                 "Open Models to install BiRefNet General Lite or set WEEDOUT_WEIGHTS. ",
                 "Extract the full package or set ORT_DYLIB_PATH to ONNX Runtime 1.26, then restart. ",
                 "Retry if you replaced a missing or damaged file."
-            )),
-            Err(ProcessingError::Refinement(reason)) => Err(reason),
-            Err(ProcessingError::Inference) => Err(FAILED),
+            ))),
+            Err(ProcessingError::Refinement(message)) if matches!(edge, weedout_application::Edge::Matte) => Err(ProcessFailure {
+                message,
+                recovery: weedout_setup::Asset::Matte,
+            }),
+            Err(ProcessingError::Refinement(message)) => Err(failure(message)),
+            Err(ProcessingError::Inference) => Err(failure(FAILED)),
         }
     })
     .await
-    .map_err(|_| FAILED)?
+    .map_err(|_| failure(FAILED))?
 }
 
 #[tauri::command]

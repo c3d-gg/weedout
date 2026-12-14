@@ -2,7 +2,7 @@ use super::acceleration::Setup;
 use std::{path::PathBuf, sync::Mutex};
 use tauri::{Manager, State, ipc::Channel};
 use tokio::sync::mpsc;
-use weedout::storage::{Component, Storage};
+use weedout::{Component, Storage};
 use weedout_setup::{Asset, SegmenterId, Status};
 
 pub struct Models {

@@ -434,8 +434,8 @@ fn brush_replays_in_order_after_adjustment_and_offline_reopen() {
     w.saved(done);
     drop(w);
     drop(library);
-    weedout::storage::Storage::new(models.path(), models.path(), None)
-        .remove(weedout::storage::Component::Model(lite), 9)
+    weedout::Storage::new(models.path(), models.path(), None)
+        .remove(weedout::Component::Model(lite), 9)
         .unwrap();
     let library = weedout_application::Library::new(dir.path());
     let mut offline = Workspace::default();

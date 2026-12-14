@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { names, descriptions } from './modelCopy';
   import { accelerationBusy, offlineSetup } from './Acceleration.svelte';
   import { modes } from './Edges.svelte';
   import type { Snippet } from 'svelte';
@@ -9,11 +10,6 @@
   let { home = false, manageModels, edge, setEdge, edgesLocked = false, catalog, model, choose, cpu = $bindable(), disabled, running = false, children }:
     { home?: boolean; manageModels: () => void; edge: string; setEdge: (mode: string) => void; edgesLocked?: boolean; catalog: Entry[]; model: string; choose: (id: string) => void; cpu: string; disabled: boolean; running?: boolean; children?: Snippet } = $props();
 
-  const names: Record<string, [string, string]> = {
-    general: ['General', 'Objects, pets and scenes.'],
-    portrait: ['Portrait', 'People and hair.'],
-    lite: ['Light', 'General Lite for lower memory use.'],
-  };
   const segmenters = $derived(catalog.filter(item => !item.refinement));
   const selected = $derived(segmenters.find(item => item.id === model));
   const readiness: Record<string, string> = {
@@ -63,15 +59,15 @@
           choose(value);
         }}>
         {#each segmenters as item (item.id)}
-          <option value={item.id}>{names[item.id]?.[0] ?? item.label}</option>
+          <option value={item.id}>{names[item.id] ?? item.label}</option>
         {:else}
           <option value={model}>Catalog unavailable</option>
         {/each}
       </select>
     </label>
-    <p>{names[model]?.[1] ?? selected?.purpose}</p>
+    <p>{descriptions[model] ?? selected?.purpose}</p>
     {#if status === 'missing'}
-      <p>Download {names[model]?.[0] ?? selected?.label} in Manage models.</p>
+      <p>Download {names[model] ?? selected?.label} in Manage models.</p>
     {:else if status && status !== 'verified'}
       <p>{status === 'invalid' ? 'Repair this model' : 'Check this model'} in Manage models.</p>
     {/if}

@@ -53,12 +53,14 @@ apps/desktop/src/Library.svelte
 apps/desktop/src/landscape.svg
 apps/desktop/src/main.ts
 apps/desktop/src/Models.svelte
+apps/desktop/src/modelCopy.ts
 apps/desktop/src/modelStatus.ts
 apps/desktop/src/PhotoViewport.svelte
 apps/desktop/src/Preferences.svelte
 apps/desktop/src/Processing.svelte
 apps/desktop/src/ProcessingPanel.svelte
 apps/desktop/src/Recent.svelte
+apps/desktop/src/Recommendation.svelte
 apps/desktop/src/Reference.svelte
 apps/desktop/src/preview.ts
 apps/desktop/src/references.json

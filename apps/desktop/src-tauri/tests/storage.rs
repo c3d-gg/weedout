@@ -1,5 +1,5 @@
 use std::fs;
-use weedout::storage::{Component, Storage};
+use weedout::{Component, Storage};
 use weedout_setup::{Asset, SegmenterId};
 
 #[test]

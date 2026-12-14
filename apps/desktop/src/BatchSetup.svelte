@@ -1,14 +1,8 @@
 <script module lang="ts">
   import type { Entry, LoadCatalog } from './Models.svelte';
+  import { names, descriptions } from './modelCopy';
+  import Recommendation, { type Advice } from './Recommendation.svelte';
 
-  const names: Record<string, string> = {
-    general: 'General', portrait: 'Portrait', lite: 'Light',
-    matte: 'Fine detail / ViTMatte', nvidia: 'NVIDIA acceleration',
-  };
-  const descriptions: Record<string, string> = {
-    general: 'Objects, pets and scenes', portrait: 'People and hair', lite: 'Lower memory use · General Lite',
-    matte: 'Refine edges on an existing cutout', nvidia: 'Try CUDA in Automatic after restarting',
-  };
   type Item = {
     id: string; entry?: Entry; source: string; size: number; status: string;
     verified?: boolean; blocked?: boolean; selected?: boolean; unfinished?: boolean; installedHere?: boolean;
@@ -20,13 +14,12 @@
   let cancelling = $state(false);
   let cancelError = $state('');
   let received = $state(0);
-  type Advice = [string, number, number | null, boolean];
   const size = (bytes: number) => bytes >= 1e9 ? (bytes / 1e9).toFixed(2) + ' GB' : Math.ceil(bytes / 1e6) + ' MB';
 </script>
 
 <script lang="ts">
   import { checkModel } from './modelStatus';
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { Channel, invoke } from '@tauri-apps/api/core';
   import { Button } from '@weedout/ui';
   import { accelerationBusy, offlineSetup } from './Acceleration.svelte';
@@ -41,7 +34,9 @@
   let continueButton = $state<HTMLButtonElement>();
   let active = $derived(items.find(item => item.entry && !item.entry.refinement && item.id === model && item.verified));
   let selected = $derived(items.filter(item => item.selected && !item.verified && !item.blocked));
-  let submitLabel = $derived(selected.some(item => item.unfinished) ? 'Retry unfinished' : 'Download selected');
+  const nvidiaPending = $derived(selected.some(item => item.id === 'nvidia'));
+  const retry = $derived(selected.some(item => item.unfinished));
+  const submitLabel = $derived(nvidiaPending ? 'Accept both and download' : retry ? 'Retry unfinished' : 'Download selected');
   let cancelButton = $state<HTMLButtonElement>();
   let total = $derived(selected.reduce((sum, item) => sum + item.size, 0));
   let storage = $derived(items.reduce((sum, item) => sum + (item.entry && item.verified ? item.size : 0), 0));
@@ -76,7 +71,9 @@
     if (next && next.id !== original) model = next.id;
   }
 
+  let scanId = 0;
   async function scan(rescan = false) {
+    const request = ++scanId;
     const original = model;
     scanning = true;
     const [catalog, recommendation] = await Promise.all([
@@ -84,7 +81,7 @@
       invoke<Advice>('model_recommendation', { cpu: device === 'cpu' }).catch(() => null),
     ]);
     const checked = await Promise.all(Object.keys(names).map(id => inspect(id, catalog.find(entry => entry.id === id))));
-    if (!mounted || current) return;
+    if (!mounted || current || request !== scanId) return;
     if (rescan) {
       for (const item of checked) {
         const previous = items.find(other => other.id === item.id);
@@ -107,6 +104,16 @@
     return () => { mounted = false; };
   });
 
+  // A single download can finish while the tour is open.
+  let waiting = false;
+  $effect(() => {
+    if (offlineSetup.single) waiting = true;
+    else if (waiting) {
+      waiting = false;
+      untrack(() => void scan(true));
+    }
+  });
+
   async function cancel() {
     if (!current || cancelling) return;
     cancelling = true;
@@ -118,7 +125,7 @@
   }
 
   async function download() {
-    if (offlineSetup.running || accelerationBusy() || scanning || !selected.length) return;
+    if (offlineSetup.running || offlineSetup.single || accelerationBusy() || scanning || !selected.length) return;
     offlineSetup.running = true;
     cancelError = '';
     const queue = selected;
@@ -152,8 +159,8 @@
     current = '';
     offlineSetup.running = false;
     cancelling = false;
-    if (!mounted) return;
     if (!preserve) chooseInstalled(original, queue);
+    if (!mounted) return;
     await tick();
     continueButton?.focus();
   }
@@ -163,13 +170,7 @@
   {#if scanning}
     <p role="status">Checking this PC…</p>
   {:else}
-    {#if advice}
-      <p>Recommended · {names[advice[0]]} · {advice[1] || 'Unknown'} threads · {advice[2] ?? 'Unknown'} GiB RAM ·
-        {device === 'cpu' ? 'CPU only' : advice[3] ? 'NVIDIA eligible, CUDA unconfirmed' : 'No eligible GPU detected'}.
-        {advice[0] === 'general' ? 'Enough memory and processing power for the full model.' : 'Light needs less memory and processing power.'}</p>
-    {:else}
-      <p>Hardware check failed. Rescan to retry.</p>
-    {/if}
+    <Recommendation {advice} {device} label={advice ? names[advice[0]] : ''} />
     {#each [false, true] as extras}
       <fieldset class="grid min-w-0 gap-2">
         <legend class="mb-1 font-semibold">{extras ? 'Optional extras' : 'Background removal'}</legend>
@@ -206,15 +207,17 @@
     <p aria-live="polite">Download total · up to {size(total)}</p>
     <p>Installed model storage · {size(storage)}</p>
     <p aria-live="polite">Active model · {active ? names[active.id] : 'None verified'}</p>
-    {#if selected.some(item => item.id === 'nvidia')}
+    {#if nvidiaPending}
+      {#if retry}<p>Retry unfinished downloads by accepting both agreements again.</p>{/if}
       <p>Allow 5 GB free. Review the CUDA 12.9 and cuDNN 9.29 agreements and supplements.
         By choosing {submitLabel} with NVIDIA acceleration checked, you accept both agreements.</p>
       <div class="flex flex-wrap gap-2"><Reference name="CUDA agreement" /><Reference name="cuDNN agreement" /></div>
     {/if}
     <p class="text-xs text-muted">ONNX weight rights remain under review. Check usage terms before downloading.</p>
     {#if cancelError}<p role="alert">{cancelError}</p>{/if}
+    {#if offlineSetup.single}<p role="status">Model download in progress in Settings.</p>{/if}
     {#if selected.length || current}
-      <Button disabled={!!current || accelerationBusy()} onclick={download}>{submitLabel}</Button>
+      <Button disabled={!!current || offlineSetup.single || accelerationBusy()} onclick={download}>{submitLabel}</Button>
     {/if}
     {#if current}
       <Button bind:ref={cancelButton} disabled={cancelling} onclick={cancel}>{cancelling ? 'Cancelling…' : 'Cancel downloads'}</Button>
