@@ -3,7 +3,7 @@
     ['standard', 'Standard', 'Keeps source colors and the original mask.'],
     ['clean', 'Clean edges', 'Removes color fringes on CPU without changing opacity.'],
     ['alpha', 'Soft edges', 'Blends soft outlines with Alpha Matting on CPU.'],
-    ['matte', 'Fine detail', 'Refines hair and wisps. Requires optional ViTMatte and CPU cleanup.'],
+    ['matte', 'Fine detail', 'Refines hair and wisps. Requires local ViTMatte and CPU cleanup.'],
   ];
 </script>
 
@@ -164,7 +164,7 @@
   </div>
   {#if error && failedResult === result}<p role="alert" class="text-error">{error}</p>
     {#if recovery === 'matte'}
-      <Button onclick={openModels}>Set up ViTMatte</Button>
+      <Button onclick={openModels}>View ViTMatte status</Button>
     {/if}
   {/if}
 </div>

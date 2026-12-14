@@ -1,6 +1,6 @@
 <script module lang="ts">
   import type { Entry, LoadCatalog } from './Models.svelte';
-  import { names, descriptions } from './modelCopy';
+  import { names, descriptions, matteAvailability } from './modelCopy';
   import Recommendation, { type Advice } from './Recommendation.svelte';
 
   type Item = {
@@ -55,7 +55,7 @@
         if (!info) throw new Error('Model check failed');
         const [source, size, state, external] = info;
         const verified = state === 'verified';
-        return { id, entry, size, source, verified, blocked: external,
+        return { id, entry, size, source, verified, blocked: external || id === 'matte',
           status: verified ? 'Verified' : external ? 'Clear WEEDOUT_WEIGHTS and restart to download.'
             : state === 'missing' ? 'Not installed' : 'Needs repair · ' + state };
       }
@@ -193,6 +193,7 @@
               {names[item.id]}
             </label>
             <p class="text-xs">{descriptions[item.id]}</p>
+            {#if item.id === 'matte'}<p>{matteAvailability}</p>{/if}
             {#if current === item.id}
               <progress class="w-full" aria-label={names[item.id]} value={received} max={item.size}></progress>
               <p role="status">{received >= item.size ? 'Verifying…' : 'Downloading · ' + Math.floor(100 * received / item.size) + '%'}</p>

@@ -13,12 +13,12 @@ export async function checkEdges(page, root) {
   await selected('Standard').waitFor();
   await page.getByText(/Segmentation · CPU only · cached$/).waitFor();
   await button('Fine detail').click();
-  await button('Set up ViTMatte').waitFor();
+  await button('View ViTMatte status').waitFor();
   await page.keyboard.press('Control+m');
   await page.getByText('Not installed', { exact: true }).waitFor();
   assert.equal(await page.getByLabel('Model', { exact: true }).inputValue(), 'matte');
   await page.keyboard.press('Escape');
-  await button('Set up ViTMatte').click();
+  await button('View ViTMatte status').click();
   await page.getByText('Not installed', { exact: true }).waitFor();
   assert.equal(await page.getByLabel('Model', { exact: true }).inputValue(), 'matte');
   await page.keyboard.press('Escape');
