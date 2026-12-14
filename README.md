@@ -1,90 +1,98 @@
-# Weedout
+<p align="center">
+  <img src="apps/desktop/src-tauri/icons/icon.png" width="76" height="76" alt="">
+</p>
 
-Weedout is a local background removal app for Windows x64. From Home,
-open, drop or paste a JPEG, PNG or WebP. Return Home and choose Resume edit
-to continue with the same photo. New photos are private by default.
-Before importing, select **Save new photos and edits to Library** to keep
-a local project. Open **Library** on Home to resume saved projects without
-model weights. Private photos stay in memory until replacement or exit.
-Export a PNG to keep a copy. Choose **Remove background** to run
-the local model on CPU or optional NVIDIA hardware.
-See [offline processing](apps/desktop/README.md#offline-processing)
-for setup and verification.
+<h1 align="center">Weedout</h1>
+
+<p align="center">
+  Remove image backgrounds on your computer. Touch up the edges and export a transparent PNG.
+</p>
+
+<p align="center">
+  <a href="https://github.com/c3d-gg/weedout/releases/latest"><strong>Download Weedout</strong></a> ·
+  <a href="#your-first-cutout">Getting started</a> ·
+  <a href="CONTRIBUTING.md">Contribute</a>
+</p>
+
+![Weedout in Compare view. The left side shows a red panda in a forest. On the right, the forest has been removed, leaving the panda against a transparency grid.](.github/readme/editor.webp)
+
+Weedout is a free, open-source photo editor for Windows and Ubuntu.
+Your photos stay on your device. Once you've downloaded a model, you can
+remove backgrounds offline with just your CPU.
 
 ## Download
 
-Get the Windows x64 ZIP or Ubuntu amd64 tarball from
+Get the archive for your computer and its matching `.sha256` file from
 [GitHub Releases](https://github.com/c3d-gg/weedout/releases/latest).
-[Extract the entire folder](PACKAGING.md) before launching Weedout. Models
-are separate. In **Settings → Updates**, check for a newer version or opt into
-startup checks and verified downloads. Portable updates require manual extraction.
+[Verify the download](docs/installation.md#verify-and-launch) and extract
+the **entire folder** before opening Weedout.
 
-## Build and check
+| Platform | Download | Launch |
+| --- | --- | --- |
+| Windows x64 | `-windows-x64.zip` | Double-click `weedout.exe` |
+| Ubuntu amd64 | `-ubuntu-amd64.tar.gz` | Run `./weedout` in the extracted folder |
 
-Install Node.js 24, pnpm 11.20.0, stable Rust for x64 MSVC (tested with
-1.100.1), Visual Studio C++ Build Tools with a Windows SDK, and Microsoft
-Edge WebView2 Runtime. From a fresh source root, run these checks before
-launching the app.
+See the [installation guide](docs/installation.md) for system requirements,
+updates and removal.
 
-```powershell
+## Your first cutout
+
+1. **Get a model.** Open **Settings → Models** (Ctrl+M). Choose
+   **BiRefNet General Lite** (about 224 MB), select **Download** and wait
+   for verification. Choose **Use for new photos** if prompted.
+2. **Open a photo.** Click **Select image**, drop a JPEG, PNG or WebP
+   onto the window, or paste an image with Ctrl+V.
+3. **Remove the background.** Choose **Remove background**. In **Compare**,
+   drag the divider to see what changed.
+4. **Touch up the edges.** Switch to **Cutout**. Use **Erase** to remove
+   leftover background and **Restore** to bring back missing details.
+   Undo a stroke with Ctrl+Z.
+5. **Export.** Leave **Transparent** selected and click **Save PNG**
+   (Ctrl+S). You can also choose a solid color or **Copy image** to
+   paste the result into another app.
+
+## Keep an editable copy
+
+New photos are **private by default**. You can return Home and choose
+**Resume edit** until you replace the photo or close Weedout.
+
+Choose **Save to Library** to keep the original and your edits together
+on this device. Reopen the project from **Library** even if you've removed
+the model. To keep future imports automatically, turn on **Save imports
+to Library** in Settings.
+
+**Save PNG** exports a full-resolution image. Private edits stay in memory.
+See [Library and recovery](apps/desktop/README.md#retention-and-recovery)
+for storage locations and help with interrupted saves.
+
+## Processing and privacy
+
+- Switch to **Mask** to inspect fine details. Try different
+  [preview backgrounds](apps/desktop/README.md#photo-inspection) to spot
+  halos around hair or fur.
+- The portable app includes the CPU runtime. On Windows you can also
+  [set up NVIDIA acceleration](crates/acceleration/README.md).
+- Model downloads, optional acceleration setup and update checks use the
+  network. Processing runs locally. You can opt into startup update checks
+  in **Settings → Updates**.
+
+## Development
+
+Follow the [development guide](docs/development.md) for prerequisites.
+From a fresh clone, run these commands in order.
+
+```sh
 node scripts/source.mjs
 pnpm install --frozen-lockfile
-pnpm check
+pnpm dev
 ```
 
-For an optional interactive Windows check and launch, use the default Cargo
-target directory.
+You can run the app and [default checks](docs/testing.md) without a model
+or GPU. See [Contributing](CONTRIBUTING.md) to report a bug, suggest a
+feature or submit a fix. Report vulnerabilities through the
+[security policy](SECURITY.md).
 
-```powershell
-pnpm smoke
-pnpm start
-```
+## License
 
-The first build downloads dependencies. The check runs Svelte and TypeScript
-diagnostics, builds the frontend and runs the locked Cargo workspace tests.
-The smoke test launches the embedded app with a fresh WebView2 profile under
-Cargo's target directory (`CARGO_TARGET_DIR` or `target/`), disables GPU acceleration
-and external hostname resolution, checks the visible launch text through Windows
-UI Automation, closes the window and removes the temporary profile.
-
-`pnpm start` builds and opens the embedded app. Once built, launch
-`target\debug\weedout.exe` directly offline. No model, GPU or prior app data
-is required. WebView2 stores its normal profile under
-`%LOCALAPPDATA%\gg.c3d.weedout`. For live frontend changes use `pnpm dev`
-instead, which runs Vite on 127.0.0.1 port 1420.
-
-## Workspace
-
-- `apps/desktop` contains the Svelte 5 interface, Vite configuration and Tauri 2 host.
-- `packages/*` is for TypeScript packages.
-- `crates/*` is for Rust libraries.
-
-Keep local development snapshots outside the publication tree. The source
-tree needs only its own files and the tools listed above.
-
-## Module boundaries
-
-Use a small root `index.ts` for each TypeScript package. List the public
-names explicitly and avoid blanket `export *` declarations. For example,
-`@weedout/viewport` exposes `fitScale` and keeps its implementation in
-`src/`. Internal files can import each other. Other packages and apps must
-use the root. Keep tests in `tests/` and import only public entry points
-and fixtures in the same project's `tests/fixtures/`. Keep production code
-independent of test files.
-
-Run `pnpm boundaries` for a quick dependency-cruiser scan. It checks app
-and package imports, including tests and cycles. The checker also reads
-Svelte scripts for type imports erased during compilation. `pnpm check`
-runs this scan, exercises allowed and forbidden imports in a temporary
-workspace under `target/`, verifies a clean scan after removal, and runs
-the type checks, behavior tests and build.
-
-In Rust, keep implementation modules private and expose selected items
-from the crate root. See `crates/preview/tests/size.rs` for an integration
-test that exercises preview sizing through `weedout_preview::preview_size`.
-
-## Project information
-
-[Contributing and architecture](CONTRIBUTING.md) · [Security](SECURITY.md) ·
-[Source audit and release](RELEASE.md) · [MIT license](LICENSE) ·
-[Third-party notices](THIRD_PARTY.md)
+Weedout is [MIT licensed](LICENSE). See [third-party notices](THIRD_PARTY.md)
+for bundled components and [model terms](THIRD_PARTY.md#model-downloads).

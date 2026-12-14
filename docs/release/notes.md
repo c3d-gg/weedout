@@ -14,7 +14,7 @@ and installed separately.
   `libdbus-1.so.3`, CA certificates and Zenity for Save PNG. Launch
   `./weedout`.
 
-See the [installation requirements](https://github.com/c3d-gg/weedout/blob/v0.1.1/PACKAGING.md).
+See the [installation requirements](https://github.com/c3d-gg/weedout/blob/v0.1.1/docs/installation.md).
 Removing the portable folder leaves your Library, preferences, models
 and exports in place.
 
@@ -48,5 +48,5 @@ continue through success and failure.
 - The local rehearsal did not exercise the published executable over
   HTTPS or repeat online model acquisition.
 
-See the [candidate audit](https://github.com/c3d-gg/weedout/blob/v0.1.1/AUDIT.md)
+See the [candidate audit](https://github.com/c3d-gg/weedout/blob/v0.1.1/docs/release/audit.md)
 for the tested builds, remaining distribution reviews and evidence limits.

@@ -28,7 +28,7 @@ folder before launching.
 ## Separate Windows checks
 
 Use release builds for the large files. Set `WEEDOUT_WEIGHTS` and
-`ORT_DYLIB_PATH` as in the [desktop instructions](../../apps/desktop/README.md).
+`ORT_DYLIB_PATH` as in the [real-model check](../processing/README.md#real-model-check).
 Set `WEEDOUT_WHEELS` to a directory containing the eight archives listed in
 the manifest, with original basenames. Set `WEEDOUT_INPUTS` to a folder with
 small.png, large.png, fine.png and translucent.png and `WEEDOUT_OUTPUT` to
@@ -42,6 +42,6 @@ cargo test --locked --release -p weedout-application --test hardware -- --ignore
 ```
 
 The CPU test uses an absent acceleration directory. The hardware test requires
-actual CUDA graph assignments and removes the test weights after preload.
+actual CUDA graph assignments and removes its temporary copy of the weights after preload.
 The default offline suite simulates inference failure and checks CPU retry.
 It does not establish hardware coverage.

@@ -1,5 +1,34 @@
 # Distribution audit · 14 December 2026
 
+**v0.1.0 is public.** Preserve
+the first commit, tag and public artifacts. Never rewrite history to
+satisfy the original [#24](https://github.com/c3d-gg/weedout/issues/24) gates.
+
+## First release evidence
+
+1. **Partial before commit.** The [root review](https://github.com/c3d-gg/weedout/blob/800671595ef2d91e7cb12f21d568d0815aa48c45/RELEASE.md)
+   records MIT, reuse rights and first-release-only Windows startup and
+   idle memory exceptions. Complete acceptance, precommit inventory
+   execution, clean installs, hardware coverage and third-party clearance
+   remain unverified for that stage.
+2. **Clean ancestry verified.** Single parentless root
+   `800671595ef2d91e7cb12f21d568d0815aa48c45`, tree
+   `9580151b78a8967c5f9f6feaf3c3f00f12522a78`. All 138 paths match
+   its SOURCE.txt. No Actions runs were found for that SHA. Exact-root
+   fresh rebuild, CI and installed smoke remain unverified.
+3. **Publication verified.** The public MIT repository's lightweight
+   [v0.1.0 tag](https://github.com/c3d-gg/weedout/releases/tag/v0.1.0)
+   points to `457b91f0ffccfd859ef5ac19083e9117c1521a2c`, 129 commits
+   beyond root. All 181 paths match its inventory. [Windows CI](https://github.com/c3d-gg/weedout/actions/runs/49367300573)
+   and [dispatched packaging](https://github.com/c3d-gg/weedout/actions/runs/49367289825)
+   passed on the tag, including Windows 2025 and Ubuntu 24.04 package
+   smoke. [Closure of #1](https://github.com/c3d-gg/weedout/issues/1#issuecomment-7710883968)
+   and [download hashes](#published-v010) confirm the result.
+   Release notes linked prerequisites but omitted full limitations.
+   No separate prior approval record for visibility and publication was
+   found. The tagged guidance still called for review. Windows reporting
+   current against live metadata verifies only the same-version case.
+
 ## Published v0.1.0
 
 The [release](https://github.com/c3d-gg/weedout/releases/tag/v0.1.0) points to
@@ -16,7 +45,7 @@ Each contained 11 files. The executable and two CPU libraries accompanied
 LICENSE, THIRD_PARTY.md, PACKAGING.md, LICENSE.shadcn-svelte.md, UI-README.md,
 PyMatting-LICENSE, ORT-LICENSE and ORT-ThirdPartyNotices.txt. Both libraries
 and both ORT texts matched the corresponding files extracted by
-[scripts/runtime.mjs](scripts/runtime.mjs) from Microsoft's digest-pinned
+[scripts/runtime.mjs](../../scripts/runtime.mjs) from Microsoft's digest-pinned
 1.26.0 archives on each target. No weights, GPU wheels or NVIDIA DLLs appeared.
 
 **Existing release risk.** Neither archive supplied a separate collection of
@@ -28,7 +57,13 @@ replacement release promptly. This change leaves published files unchanged.
 
 ## Candidate and remaining decisions
 
-- [Dependency notices](THIRD_PARTY.md#dependency-review) cover Vite's nine
+The maintainer authorized shipping v0.1.1 as-is with the limitations
+disclosed in the [release notes](notes.md). Performance targets
+remain unmet and third-party licensing review continues separately.
+
+See [verification](verification.md) for outstanding checks.
+
+- [Dependency notices](../../THIRD_PARTY.md#dependency-review) cover Vite's nine
   JavaScript packages, Tailwind CSS and the locked normal Rust graph. The
   Windows-hosted audit collected 261 registry crates for MSVC and 292 for
   Linux including host dependencies. Compare the native Linux build before
@@ -38,7 +73,7 @@ replacement release promptly. This change leaves published files unchanged.
   Microsoft SDK loader terms separately from Bill Avery's Rust bindings.
   Check the system WebView2 and VC++ prerequisites, Ubuntu WebKitGTK, GTK,
   D-Bus and OpenSSL linkage and ONNX component obligations on the final binaries.
-- [Model provenance](THIRD_PARTY.md#model-downloads) remains unresolved for
+- [Model provenance](../../THIRD_PARTY.md#model-downloads) remains unresolved for
   all four exports. The [author's v1 assets](https://github.com/ZhengPeng7/BiRefNet/releases/tag/v1)
   and [rembg assets](https://github.com/danielgatis/rembg/releases/tag/v0.0.0)
   matched on filenames and sizes for General, Lite and Portrait. Neither
@@ -46,23 +81,23 @@ replacement release promptly. This change leaves published files unchanged.
   matched the catalog. Obtain conversion records,
   checkpoint terms and permitted use for each before clearing the download
   flows. Keep weights and optional acceleration out of portable archives.
-- [Acceleration](apps/desktop/src/Acceleration.svelte) and
-  [batch setup](apps/desktop/src/BatchSetup.svelte) present both agreements.
+- [Acceleration](../../apps/desktop/src/Acceleration.svelte) and
+  [batch setup](../../apps/desktop/src/BatchSetup.svelte) present both agreements.
   Rust rejects declined install and repair before acquisition. The installer
   verifies wheels and selected entries including nine notice files and
   repairs missing or damaged entries. Decline and interruption tests passed.
-  Full wheel extraction was skipped. Resolve [NVIDIA terms](THIRD_PARTY.md#optional-windows-x64-acceleration),
+  Full wheel extraction was skipped. Resolve [NVIDIA terms](../../THIRD_PARTY.md#optional-windows-x64-acceleration),
   including app-managed extraction, DLL scope and the changing cuDNN link.
 - GitHub's private-vulnerability-reporting endpoint returned disabled.
   Maintainers need to enable and verify private reporting or publish a
-  monitored private address. Follow [SECURITY.md](SECURITY.md) meanwhile.
+  monitored private address. Follow [SECURITY.md](../../SECURITY.md) meanwhile.
 
 ## Contributor evidence
 
 The 181 tracked paths at the tag matched SOURCE.txt in a clean Windows x64
 worktree before installation. Reviewed lock sources, workspace paths, fixtures,
 SVG landscape and leaf, pinned ICO/PNG, system fonts and the previously
-recorded [reuse decision](RELEASE.md#candidate-scope). Targeted credential and
+recorded [reuse decision](README.md#candidate-scope). Targeted credential and
 absolute-path searches found no apparent secrets or personal paths. Tests
 use synthetic paths and generated inputs. Only the opt-in parity harness
 requires historical source. No old checkout is a build dependency. These
@@ -81,7 +116,7 @@ pnpm check
 ```
 
 Boundaries, four viewport tests, Svelte checks, build and 131 Rust tests
-passed with 18 opt-in skips. [Contributor CI](.github/workflows/check.yml)
+passed with 18 opt-in skips. [Contributor CI](../../.github/workflows/check.yml)
 runs the connected equivalent. The portable workflow additionally exercises
 the extracted package check on both systems. Local Windows debug packaging
 used a separate cached Lite model and isolated profile for startup, CPU
@@ -98,7 +133,7 @@ These hashes identify two private builds. Recompute them for any new build.
 | Weedout-0.1.1-windows-x64.zip | `0bd323b2b008c6e1e9536f899abc1e29c1ad3b2b6edbe7b1bff595edf439fc6a` |
 | Weedout-0.1.1-ubuntu-amd64.tar.gz | `da9fbe3e105c179f327bd95a64e24c87e2fe298ff8464722777c77821af9e255` |
 
-**Build and package checks passed.** Used the [local recipe](PACKAGING.md#build-and-rehearse-locally)
+**Build and package checks passed.** Used the [local recipe](README.md#build-and-rehearse-locally)
 with a clean LF export, Node 24.19.0, pnpm 11.20.0 and Rust 1.100.1.
 Source inventory passed on both revisions. After the frozen offline
 installation at `94ef1e1`, refreshed the two changed frontend files from
@@ -121,7 +156,7 @@ twice timed out waiting for “Release to open” with search focused. The
 Library accepted drags but Home alone rendered the prompt. A new desktop
 accessibility check reproduced the missing prompt, then passed after the
 fix. All eight UI suites and Svelte checks passed. The rebuilt tarball
-passed [the private X11 journey](apps/desktop/tests/linux-input.sh),
+passed [the private X11 journey](../../apps/desktop/tests/linux-input.sh),
 including text paste and image drops with search and tag fields focused.
 
 **Windows 11 Pro x64, build 26300.** Used MSVC 14.44.35207, SDK
@@ -187,7 +222,7 @@ In separate diagnostic runs, setting only
 Rendering or timing may matter. These samples do not establish the faulty
 component or justify changing production settings.
 
-The [private Linux journey](apps/desktop/README.md#ubuntu-native-input)
+The [private Linux journey](../../apps/desktop/README.md#ubuntu-native-input)
 now checks both shutdowns with a dedicated subreaper per launch. It waits
 for all adopted descendants and requires a web process exit. It cannot
 inspect children already reaped by another process. Two scratch replays
@@ -222,7 +257,7 @@ verification and publication remain separate.
 At `87f10a51fceb11287e5346ff15f1f3d4cf3eed10`, 314 distinct registry
 versions across both notice lists matched locked crate hashes and the
 selected license files (261 Windows and 289 native Linux). Filename
-matching missed source headers. The new [generator](scripts/notices.mjs)
+matching missed source headers. The new [generator](../../scripts/notices.mjs)
 pins futures-channel queue, image JPEG transform, tao keyboard and Linux
 memoffset raw-field notices. Review the final archives independently.
 These counts describe that earlier build only.
@@ -283,7 +318,7 @@ The libdbus-sys fingerprint selected pkg-config without vendoring.
 No D-Bus library was packaged. These checks leave the rights review open.
 
 **Updater passed at source level.** On both targets used the
-[controlled rehearsal](RELEASE.md#update-rehearsal) with the tagged
+[controlled rehearsal](README.md#update-rehearsal) with the tagged
 v0.1.0 Rust code, unchanged in this candidate. Three tests passed per OS.
 Each selected its own v0.1.1 archive, saved identical bytes, rejected
 one-bit damage, short and extra bytes without residue, reused a valid

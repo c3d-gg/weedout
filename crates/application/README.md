@@ -71,14 +71,13 @@ Silently discard `ProcessingError::Obsolete`. Only a current, successful
 result replaces the mask. Display other errors using their safe messages.
 The job shares the immutable original photo and holds no session lock.
 
-Run `cargo test --locked -p weedout-application` without models or a window.
 The offline tests substitute CPU inference and exercise the real missing-file
-path. See the processing crate for real-model checks.
+path. See [real-model checks](../processing/README.md).
 
 ## Edge edits
 
-Model processing applies Decontaminate to each new segmentation as its
-baseline. An externally supplied mask starts in Standard. The baseline is
+`ProcessingJob::run` applies Clean edges (Decontaminate) by default.
+Use `run_with_edge` to select the initial treatment. An externally supplied mask starts in Standard. The baseline is
 saved with the edits so reopening an untouched cutout keeps it uncorrected.
 Use `last_run()` for elapsed time and device details of the displayed run.
 Undo and redo restore this information. Reopened projects have no run timing.

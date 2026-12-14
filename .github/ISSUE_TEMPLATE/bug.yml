@@ -1,0 +1,46 @@
+name: Bug report
+description: Report a problem you can reproduce in Weedout.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This report is public. Use a sample image and remove personal information.
+        For vulnerabilities, follow the [security policy](https://github.com/c3d-gg/weedout/security/policy).
+  - type: input
+    id: version
+    attributes:
+      label: Weedout version or commit
+      description: Find the version under Settings → Updates.
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Operating system and version
+      placeholder: Windows 11 or Ubuntu 26.04
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: Start with a fresh launch and list the steps in order.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What did you expect, and what happened instead?
+      description: Include any relevant error message with personal paths removed.
+    validations:
+      required: true
+  - type: input
+    id: processing
+    attributes:
+      label: Model, edge mode and device
+      description: For cutout issues, include what Weedout showed, including any fallback reason.
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshots or short log excerpts
+      description: Remove personal photos, filenames, paths and credentials before attaching anything.

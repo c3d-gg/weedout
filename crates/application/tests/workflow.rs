@@ -1,4 +1,4 @@
-//! Opt-in release measurement. See PERFORMANCE.md for fixture and timing boundaries.
+//! Opt-in release measurement. See docs/release/verification.md#performance for fixture and timing boundaries.
 use image::{ImageFormat, RgbaImage};
 use std::{env, path::PathBuf, time::Instant};
 use weedout_application::{Device, Edge, Matting, Mode, Processor, SegmenterId, Session};
