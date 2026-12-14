@@ -6,7 +6,9 @@
   import About from './About.svelte';
   import logo from './weedout.svg?no-inline';
 
-  let { manageModels, home, disabled, goHome }: { manageModels: () => void; home: boolean; disabled: boolean; goHome: () => void } = $props();
+  let { manageModels, home, disabled, goHome, tour }: {
+    manageModels: () => void; home: boolean; disabled: boolean; goHome: () => void; tour: import('svelte').Snippet;
+  } = $props();
   let caption = $state<ReturnType<typeof getCurrentWindow>>();
   let maximized = $state(false);
   let label = $derived(maximized ? 'Restore' : 'Maximize');
@@ -51,6 +53,7 @@
       <span class="mr-2 flex items-center gap-2 text-xs text-muted max-sm:sr-only">
         <span class="size-1.5 rounded-full bg-accent"></span>Ready to import
       </span>
+      {@render tour()}
     {/if}
     <Dialog title="About Weedout">
       {#snippet trigger()}<Icon name="info" /><span class="max-sm:sr-only">Help</span>{/snippet}

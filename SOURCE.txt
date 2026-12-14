@@ -58,6 +58,7 @@ apps/desktop/src/Reference.svelte
 apps/desktop/src/preview.ts
 apps/desktop/src/references.json
 apps/desktop/src/Storage.svelte
+apps/desktop/src/Tour.svelte
 apps/desktop/src/stroke.ts
 apps/desktop/src/style.css
 apps/desktop/src/version.d.ts

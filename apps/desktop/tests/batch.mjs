@@ -29,7 +29,13 @@ try {
         if (command === 'plugin:event|listen') return 1;
         if (command === 'model_catalog') return Object.keys(sizes).map(id =>
           ({ id, label: id, purpose: id, refinement: id === 'matte', references: [], notice: '' }));
-        if (command === 'model_recommendation') return ['general', 12, 32, true];
+        if (command === 'model_recommendation') {
+          if (options.has('rescan')) {
+            options.delete('rescan');
+            throw 'Hardware unavailable';
+          }
+          return ['general', 12, 32, true];
+        }
         if (command === 'model_status') return ['https://example.org/' + args.model,
           sizes[args.model] * 1e6, options.get('installed') === args.model ? 'verified' : 'missing', false, 'digest'];
         if (command === 'nvidia_status') return options.has('unsupported') ? ['Unavailable', 0] : options.has('cuda') ? ['Verify', 2e9] : ['Install', 2e9];
@@ -52,8 +58,73 @@ try {
       },
     };
   });
-  await setup();
+  await page.goto(server.resolvedUrls.local[0]);
+  assert.ok(await button('Select image').isEnabled());
+  const tour = button('Quick tour');
+  await tour.press('Enter');
+  await page.getByText(/processed on this PC/).waitFor();
+  await button('Skip tour').press('Enter');
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Quick tour');
+  assert.deepEqual(await page.evaluate(() => window.transfers), []);
+  await page.reload();
+  assert.ok(await button('Select image').isEnabled());
+  assert.equal(await page.getByRole('dialog').count(), 0);
+  await tour.click();
+  await button('Next').press('Enter');
+  await page.getByText(/Recommended · General/).waitFor();
+  await choice('Portrait').check();
+  await button('Back').click();
+  await button('Next').click();
+  assert.ok(await choice('Portrait').isChecked());
+  await choice('Portrait').uncheck();
+  await button('Continue').press('Enter');
+  await page.getByText(/Compare.*Erase.*Restore/).waitFor();
+  await button('Get started').press('Enter');
+  await button('Select image').waitFor();
+  assert.deepEqual(await page.evaluate(() => window.transfers), []);
+
+  await page.goto(server.resolvedUrls.local[0] + '?installed=lite&fail=matte');
+  await button('Settings').click();
+  const replay = button('Replay tour');
+  await page.getByRole('dialog').getByRole('checkbox', { name: /Save imports/ }).check();
+  await replay.press('Enter');
+  await page.getByText(/Save imports is on/).waitFor();
+  await button('Next').click();
+  assert.ok(await choice('Light').isDisabled());
+  await choice('Fine detail / ViTMatte').check();
+  await button('Download selected').click();
+  await page.getByText(/Verification failed/).waitFor();
+  await page.getByText('Active model · Light').waitFor();
+  await button('Retry unfinished').click();
+  await page.getByText(/Download total.*0 MB/).waitFor();
+  await button('Continue').click();
+  await button('Get started').click();
+  await replay.waitFor();
+  assert.ok(await replay.evaluate(el => el === document.activeElement));
+  assert.ok(await page.getByRole('dialog').getByRole('checkbox', { name: /Save imports/ }).isChecked());
+  assert.deepEqual(await page.evaluate(() => window.transfers), ['matte', 'matte']);
+
   const names = ['General', 'Portrait', 'Light', 'Fine detail / ViTMatte', 'NVIDIA acceleration'];
+  await page.goto(server.resolvedUrls.local[0] + '?rescan');
+  await tour.click();
+  await button('Next').click();
+  await page.getByText(/Hardware check failed/).waitFor();
+  await choice('Portrait').check();
+  await button('Rescan').click();
+  await page.getByText(/Recommended · General/).waitFor();
+  assert.ok(await choice('Portrait').isChecked());
+  for (const name of names) await choice(name).check();
+  await page.getByText(/Download total.*4.20 GB/).waitFor();
+  await button('Download selected').click();
+  await page.getByText(/Downloading · 50%/).waitFor();
+  await page.evaluate(() => window.finish());
+  await page.getByText('Active model · General').waitFor();
+  await button('Continue').click();
+  await button('Get started').click();
+  assert.equal(await page.getByRole('combobox', { name: 'Removal model' }).inputValue(), 'general');
+  assert.deepEqual(await page.evaluate(() => window.transfers), ['general', 'portrait', 'lite', 'matte', 'nvidia']);
+
+  await setup();
   for (const name of names) await choice(name).check();
   await page.getByText(/Download total.*4.20 GB/).waitFor();
   await choice('Light').uncheck();
