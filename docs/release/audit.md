@@ -4,6 +4,148 @@
 [audit record](#published-v010). Keep the original packages for review only.
 Never rewrite history to satisfy the original [#24](https://github.com/c3d-gg/weedout/issues/24) gates.
 
+## v0.1.2 distribution decision
+
+**Hold publication.** This [#63](https://github.com/c3d-gg/weedout/issues/63)
+review covers [candidate 1b2648b661d60ddfcd9d6909e80a12d48729fefd](https://github.com/c3d-gg/weedout/commit/1b2648b661d60ddfcd9d6909e80a12d48729fefd)
+for [#54](https://github.com/c3d-gg/weedout/issues/54). The
+[portable rehearsal](https://github.com/c3d-gg/weedout/actions/runs/49410661095)
+used manual dispatch with `publish=false`. No tag or release was created.
+The workflow retains artifacts for three days. Recheck any rebuild.
+
+### Public downloads and credit
+
+On 14 December 2026 the anonymous [release list](https://api.github.com/repos/c3d-gg/weedout/releases)
+showed only v0.1.1. The v0.1.0 release endpoint returned 404 and its
+[source tag](https://github.com/c3d-gg/weedout/tree/v0.1.0) still resolved to
+`457b91f0ffccfd859ef5ac19083e9117c1521a2c`. See the [retirement record](#published-v010)
+for original hashes and the before/after comparison. Fresh v0.1.1 downloads
+matched GitHub's sizes and SHA-256 values. Both sidecars named the right
+archives and matched the archive hashes recorded under #58 below.
+
+| v0.1.1 file | Asset ID | Bytes | SHA-256 |
+| --- | ---: | ---: | --- |
+| Ubuntu tarball | 881938789 | 13674401 | `0dcdd07696d3ffbe2ba74a8c7e717aa33fea3bf7fcc751400b14a452640e1ffd` |
+| Ubuntu checksum | 881938788 | 100 | `37041151643447ab18ae7991174b9fcf84916a2f6e9731f0c08b4a923269243f` |
+| Windows ZIP | 881938790 | 10359956 | `aae2ae780907cfc0e232445bfb767f6b01907684e02dd13f57c39dc7aa7ddb3b` |
+| Windows checksum | 881938795 | 96 | `fcd715c68ce35a2aa80527dcbddd2667886ba21a6625cdaaf561076329c1c4f5` |
+
+GitHub's [rendered candidate README](https://github.com/c3d-gg/weedout/blob/1b2648b661d60ddfcd9d6909e80a12d48729fefd/README.md)
+thanked Daniel Gatis and the rembg contributors, linked rembg and named
+segmentation and edge refinement before Download. Both
+[Windows](https://github.com/c3d-gg/weedout/blob/1b2648b661d60ddfcd9d6909e80a12d48729fefd/corrections/v0.1.0/windows.md)
+and [Ubuntu](https://github.com/c3d-gg/weedout/blob/1b2648b661d60ddfcd9d6909e80a12d48729fefd/corrections/v0.1.0/ubuntu.md)
+returned HTTP 200 without credentials. All 13 raw files matched the
+[correction manifest](../../corrections/v0.1.0/SHA256SUMS).
+At `ff93521005c2a61bafe4c50343b2b93c6efa7985`, main lacked this credit
+and both correction paths returned 404.
+
+### Portable artifacts
+
+The [Windows Server 2025 job](https://github.com/c3d-gg/weedout/actions/runs/49410661095/job/152086243946)
+(image 20261207.335.1) and [Ubuntu 24.04 job](https://github.com/c3d-gg/weedout/actions/runs/49410661095/job/152086243358)
+(image 20261129.29.1, WebKitGTK 2.52.6) passed. Publication was skipped.
+Both used the [workflow toolchain](../../.github/workflows/package.yml)
+and locked release builds. These are the files inside the downloaded Actions artifacts.
+
+| File | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Weedout-0.1.2-windows-x64.zip | 10249897 | `7cdcb5708e6d3fa7c5e7b23d93bd7188f9d068d3c9712218ac290d083d2ee90d` |
+| Weedout-0.1.2-windows-x64.zip.sha256 | 96 | `1f20e1ee8af48b515716cbc33676028c23b67a2acaf137d13bcec0b3678ef5c4` |
+| Weedout-0.1.2-ubuntu-amd64.tar.gz | 13641466 | `9a5abcc0c5c2dac236d9bfcd02ddaaf03f9886cae9083c61c2f4e131f88c5556` |
+| Weedout-0.1.2-ubuntu-amd64.tar.gz.sha256 | 100 | `319f1c5f9de861ebb41c0174fde0030a314fba6ae89b53159c90d8586e57ef33` |
+
+The outer ZIPs matched GitHub's artifact digests (Windows 16818661513,
+Linux 16817792360). Each inner archive matched its sidecar and the
+installed smoke log. [Packaging](../../scripts/package.mjs) compared
+staged and extracted bytes, launched Home and preserved a neighboring
+file on removal. The [installed test](../../apps/desktop/src-tauri/tests/installed.rs)
+used the packaged CPU libraries and a separate SHA-256-verified Lite model.
+It restored and erased pixels, exported at 96 × 64 and reopened identical
+pixels. Automatic reported “NVIDIA acceleration is not installed.” on
+Windows and “This build has no GPU backend.” on Ubuntu.
+
+After download we repeated [notice and damaged-copy checks](../../scripts/notices.test.mjs)
+with `--fixtures` on each extraction. Each had 12 files, including nine
+documents, two CPU libraries and the executable. Neither included weights,
+wheels or NVIDIA libraries. Both ORT binaries and both ORT texts per target
+matched [Microsoft's pinned inputs](../../scripts/runtime.mjs). PE imports
+and ELF NEEDED entries agreed with the [native review](#native-dependencies).
+The [rembg notice](../../THIRD_PARTY.md#rembg) matched upstream. The
+[WebView2 NuGet package and x64 static loader](../../THIRD_PARTY.md#windows-x64-static-webview2-loader)
+matched their pinned digests. Both SDK texts matched after trimming
+line-end whitespace.
+
+Repeated the [embedded asset comparison](#embedded-assets-and-rust-notices).
+All four Brotli streams matched per executable, including Windows
+`index-BcnGA1F6.js` and Ubuntu `index-DuoPYL1g.js`. The Vite report
+matched. Comparing notice sections to the published v0.1.1 downloads
+found only two removals, zip 6.0.0 and zlib-rs 0.6.9. Cached crate hashes
+matched Cargo.lock for all 259 Windows and 287 Ubuntu entries.
+
+Both reports linked the same [five MPL versions](../../corrections/v0.1.0/source.md#mozilla-public-license-20).
+Fresh downloads matched Cargo.lock. No Weedout patches apply. The
+[Eigen ZIP and two patches](../../corrections/v0.1.0/source.md#eigen-source-for-onnx-runtime-1260)
+matched their SHA-256 values and applied in order in a disposable copy
+for the default recipe. Microsoft's resolved vcpkg inputs remain unknown.
+
+The [v0.1.1 updater rehearsal](README.md#update-rehearsal) passed all
+three tests on both Windows x64 and Ubuntu 26.04.1 under WSL2. Each
+selected its archive from simulated metadata, rejected damaged streams
+and preserved conflicting files. Ubuntu also rendered Home again in
+private Xvfb with a writable temporary directory. This startup check
+terminates the app and cannot establish a clean interactive shutdown.
+
+### Feature checks
+
+[Contributor checks](https://github.com/c3d-gg/weedout/actions/runs/49410661363)
+passed on Windows Server 2025. Local Windows x64 tests used synthetic data,
+isolated storage and a [browser suite](../testing.md#browser-suite) with
+simulated desktop commands.
+
+On Windows we also ran the [Models journeys](../../apps/desktop/tests/models.mjs)
+against a copy of the extracted release directory under the test harness's
+`debug` path. The unmodified release executable showed the Lite terms,
+cancelled and retried the live download, verified it, restarted offline
+and processed a synthetic image on CPU only. The default and
+`--offline-switch` runs covered damaged General repair offline, removal,
+missing models, unavailable Fine detail and retaining the cutout.
+The [window journey](../../apps/desktop/tests/window.mjs#L86) against the
+extracted executable initially saw `IsIconic` return false after Minimize.
+Two unchanged reruns passed controls and restart. Track the intermittent
+result with [#25](https://github.com/c3d-gg/weedout/issues/25).
+
+| Feature | Evidence and outcome |
+| --- | --- |
+| Lite, General and Portrait | [Catalog and author comparison](../../THIRD_PARTY.md#background-removal), [setup tests](../../crates/setup/tests/models.rs) and [batch UI](../../apps/desktop/tests/batch.mjs). Available after disclosure. Controlled transfers checked cancellation, corruption, retry and retention of the author notice. Only Lite ran inference in this rehearsal. |
+| Fine detail | [Conversion record](../../THIRD_PARTY.md#fine-detail), [setup](../../crates/setup/tests/models.rs) and [processing UI](../../apps/desktop/tests/processing.mjs). Acquisition and repair withheld before network or storage access. Verified local copies remain selectable. No real ViTMatte run. |
+| NVIDIA installation and repair | [File and agreement review](../../THIRD_PARTY.md#optional-windows-x64-acceleration), [verification tests](../../crates/acceleration/tests/install.rs) and [Settings](../../apps/desktop/tests/ui.mjs). Neither Settings nor batch setup offers acquisition. Missing and corrupt files remain untouched. No terms accepted, wheel extraction or hardware inference. |
+| CPU only and Automatic | [Windows real-model test](../../crates/application/tests/cpu.rs) loaded Lite on CPU and reused the session in Automatic with a missing NVIDIA directory. Workspace tests also covered failed CUDA inference and reporting the fallback after success. |
+
+### Decisions still required
+
+- **Release maintainer and counsel, both packages and prior recipients.**
+  Resolve the [Microsoft build inputs](#corresponding-source-and-outstanding-evidence)
+  and source delivery for each CPU runtime and the optional GPU runtime.
+  Decide how to notify earlier recipients and address omissions. Download
+  counts do not identify recipients.
+- **Maintainer, public guidance.** Integrate the corrections and credit,
+  then repeat the anonymous checks on the default branch. The versioned
+  links in the [draft notes](notes.md) require a future tag.
+- **Model maintainer and counsel.** Review training inputs and claims
+  separately for all three BiRefNet exports. Make no commercial-use
+  assurance. Keep Fine detail downloads off until checkpoint, conversion
+  and terms are documented and reviewed.
+- **Acceleration maintainer and counsel.** Keep NVIDIA installation and
+  repair off until CUDA and cuDNN terms, NVRTC variants, nvJitLink and
+  selective extraction are resolved. See the [alternatives and limits](../../THIRD_PARTY.md#optional-windows-x64-acceleration).
+- **Release maintainer and QA.** Complete the
+  [open checks](verification.md#open-checks), including clean systems,
+  physical input, Wayland shutdown, performance, private reporting and
+  [updates over HTTPS](README.md#update-rehearsal), or record which
+  limitations the maintainer accepts. Obtain separate
+  [authorization](README.md#publication-procedure) for the exact release commit.
+
 ## First release evidence
 
 1. **Partial before commit.** The [root review](https://github.com/c3d-gg/weedout/blob/800671595ef2d91e7cb12f21d568d0815aa48c45/RELEASE.md)
@@ -186,7 +328,7 @@ claiming clearance. Recheck changed inputs and final v0.1.2 packages.
 ## Candidate and remaining decisions
 
 The maintainer authorized shipping v0.1.1 as-is with the limitations
-disclosed in the [release notes](notes.md). Performance targets
+disclosed in the [v0.1.1 release notes](https://github.com/c3d-gg/weedout/releases/tag/v0.1.1). Performance targets
 remain unmet and third-party licensing review continues separately.
 
 See [verification](verification.md) for outstanding checks.
