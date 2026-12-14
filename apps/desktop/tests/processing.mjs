@@ -63,7 +63,12 @@ try {
   await panel.getByText(/Download Portrait/).waitFor({ state: 'hidden' });
   const edge = name => panel.getByRole('button', { name, exact: true });
   await edge('Soft edges').press('Enter');
-  const png = await page.evaluate(() => document.createElement('canvas').toDataURL().split(',')[1]);
+  const png = await page.evaluate(() => {
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.fillStyle = 'rgba(255,0,0,.5)';
+    ctx.fillRect(0, 0, 300, 150);
+    return ctx.canvas.toDataURL().split(',')[1];
+  });
   await page.locator('input[type=file]').setInputFiles({
     name: 'synthetic.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64'),
   });
@@ -94,10 +99,60 @@ try {
   }
   const image = await canvas.boundingBox();
   assert.ok(image.x + image.width <= (await panel.boundingBox()).x);
+  // A brush change must leave the photo in place, even in a scrolling panel.
+  await page.getByRole('button', { name: 'Mask', exact: true }).click();
+  const center = () => canvas.evaluate(el =>
+    [...el.getContext('2d').getImageData(el.width / 2, el.height / 2, 1, 1).data]);
+  for (const [background, zoom] of [['Checkerboard', '100%'], ['White', '125%']]) {
+    if (background === 'White') await canvas.press('=');
+    await page.getByRole('group', { name: 'Canvas controls' }).getByText(zoom).waitFor();
+    await panel.getByRole('group', { name: 'Preview background' }).getByRole('button', { name: background }).click();
+    await edge('Erase').click();
+    assert.deepEqual(await canvas.boundingBox(), image);
+    assert.deepEqual(await center(), [128, 128, 128, 255]);
+    await canvas.hover();
+    await page.mouse.down();
+    assert.deepEqual(await center(), [0, 0, 0, 255]);
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await page.mouse.up();
+    assert.deepEqual(await center(), [128, 128, 128, 255]);
+    await edge('Pan').click();
+  }
   await page.setViewportSize({ width: 320, height: 240 });
   assert.ok((await panel.boundingBox()).y >= (await canvas.boundingBox()).y + (await canvas.boundingBox()).height);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await save.click({ trial: true });
+  await panel.getByRole('group', { name: 'Preview background' }).getByRole('button', { name: 'Black' }).press('Space');
+  const tools = panel.getByRole('group', { name: 'Painting tools' });
+  await tools.getByRole('button', { name: 'Pan', pressed: true }).waitFor();
+  assert.ok(await panel.getByLabel('Diameter').isHidden());
+  await tools.getByRole('button', { name: 'Erase' }).press('Enter');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  const diameter = panel.getByLabel('Diameter');
+  assert.ok(await diameter.evaluate(el => el.matches(':focus-visible')));
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await diameter.getAttribute('aria-valuetext'), '65 source pixels');
+  await panel.getByText('Adjust mask', { exact: true }).press('Enter');
+  for (const [name, value, description] of [
+    ['Diameter', '65 source pixels', 'Brush width in the original image.'],
+    ['Hardness', '80%', 'Higher values give a firmer brush edge.'],
+    ['Sensitivity', '0%', 'Raise to keep more faint detail.'],
+    ['Expansion', '0 px', 'Drag left to shrink or right to expand.'],
+    ['Feather', '0 px', 'Soften the outline.'],
+  ]) {
+    const slider = panel.getByRole('slider', { name, exact: true });
+    assert.equal(await slider.getAttribute('aria-valuetext'), value);
+    await panel.getByText(description, { exact: true }).waitFor();
+    await slider.focus();
+    assert.ok(await slider.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === el;
+    }), name);
+  }
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await tools.getByRole('button', { name: 'Pan' }).press('Space');
+  assert.ok(await diameter.isHidden());
   await edge('Fine detail').press('Enter');
   await edge('Fine detail').and(page.locator('[aria-pressed=true]')).waitFor();
   await panel.getByLabel('Processing device').selectOption('cpu');

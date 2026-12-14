@@ -8,6 +8,7 @@
 </script>
 
 <script lang="ts">
+  import Adjustment from './Adjustment.svelte';
   import { openModels } from './Models.svelte';
   import { replacePreview } from './preview';
   import { Channel, invoke } from '@tauri-apps/api/core';
@@ -20,10 +21,10 @@
   } = $props();
 
   const sliders = [
-    { label: 'Sensitivity', min: -100, max: 100 },
-    { label: 'Expansion', min: -20, max: 20 },
-    { label: 'Feather', min: 0, max: 30 },
-  ];
+    { label: 'Sensitivity', hint: 'Raise to keep more faint detail.', unit: '%', min: -100, max: 100 },
+    { label: 'Expansion', hint: 'Drag left to shrink or right to expand.', unit: 'px', min: -20, max: 20 },
+    { label: 'Feather', hint: 'Soften the outline.', unit: 'px', min: 0, max: 30 },
+  ] as const;
 
   let completed = $state<string>();
   let failedResult = $state<string>();
@@ -145,16 +146,13 @@
 <svelte:window onblur={cancel} />
 <div class="text-center text-sm">
   <details>
-    <summary class="cursor-pointer text-muted">Adjust mask</summary>
-    <div class="flex flex-wrap items-center justify-center gap-2">
-      {#each sliders as {label, min, max}, i}
-        <label class="grid tabular-nums text-xs">
-          {label} {values[i]}
-          <input type="range" class="w-28" aria-label={label} {min} {max} disabled={disabled || refining || recovering || (pending && dragging !== i)}
-            value={values[i]} oninput={e => input(i, e.currentTarget.valueAsNumber)}
-            onchange={() => adjust(true)} onpointerup={() => adjust(true)}
-            onlostpointercapture={cancel} onpointercancel={cancel} onblur={cancel} />
-        </label>
+    <summary class="cursor-pointer text-left font-semibold">Adjust mask</summary>
+    <div class="mt-3 grid gap-3">
+      {#each sliders as slider, i}
+        <Adjustment {...slider} disabled={disabled || refining || recovering || (pending && dragging !== i)}
+          value={values[i]} oninput={e => input(i, e.currentTarget.valueAsNumber)}
+          onchange={() => adjust(true)} onpointerup={() => adjust(true)}
+          onlostpointercapture={cancel} onpointercancel={cancel} onblur={cancel} />
       {/each}
     </div>
   </details>

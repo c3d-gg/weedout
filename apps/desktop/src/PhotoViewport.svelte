@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Adjustment from './Adjustment.svelte';
   import { replacePreview } from './preview';
   import Edges, { modes } from './Edges.svelte';
   import Backdrop from './Backdrop.svelte';
@@ -8,8 +9,8 @@
   import { Button } from '@weedout/ui';
   import { divider, fit, fitScale, pan, zoomAt, resize, type View } from '@weedout/viewport';
 
-  let { replaceControl, reconciling = $bindable(false), recovery = $bindable(), metadata = $bindable(), adjusting = $bindable(false), cpu = "auto", original, displayed = $bindable(), result = $bindable(), name, photoId, editing = $bindable(false), disabled = false }:
-    { replaceControl?: Snippet; reconciling?: boolean; recovery?: string; metadata?: Cutout; adjusting?: boolean; cpu?: string; original: string; displayed?: string; result?: string; name: string; photoId?: number; editing?: boolean; disabled?: boolean } = $props();
+  let { externalControls = false, replaceControl, reconciling = $bindable(false), recovery = $bindable(), metadata = $bindable(), adjusting = $bindable(false), cpu = "auto", original, displayed = $bindable(), result = $bindable(), name, photoId, editing = $bindable(false), disabled = false }:
+    { externalControls?: boolean; replaceControl?: Snippet; reconciling?: boolean; recovery?: string; metadata?: Cutout; adjusting?: boolean; cpu?: string; original: string; displayed?: string; result?: string; name: string; photoId?: number; editing?: boolean; disabled?: boolean } = $props();
   let canvas: HTMLCanvasElement;
   let source = $state<HTMLImageElement>();
   let loaded = $state<HTMLImageElement>();
@@ -307,7 +308,39 @@
     drag.x = event.clientX;
     drag.y = event.clientY;
   }
+
+  // The editor renders these in Processing. Standalone viewports keep them inline.
+  export function controls() { return corrections; }
 </script>
+
+{#snippet corrections()}
+  {#if cutout}<Backdrop bind:backdrop />{/if}
+  {#if editState}
+    <div class="grid min-w-0 gap-2">
+      <div role="group" aria-label="Painting tools" class="views w-full">
+        {#each ['pan', 'erase', 'restore'] as mode}
+          <button class="flex-1" aria-pressed={tool === mode}
+            disabled={locked || !!drag} onclick={() => selectTool(mode as Tool)}>
+            {mode[0].toUpperCase() + mode.slice(1)}
+          </button>
+        {/each}
+      </div>
+      {#if brush}
+        <Adjustment label="Diameter" hint="Brush width in the original image." unit="px"
+          min="1" max="500" value={diameter} aria-valuetext={diameter + " source pixels"} disabled={locked || !!drag}
+          oninput={event => diameter = event.currentTarget.valueAsNumber} />
+        <Adjustment label="Hardness" hint="Higher values give a firmer brush edge." unit="%"
+          min="0" max="100" value={hardness} disabled={locked || !!drag}
+          oninput={event => hardness = event.currentTarget.valueAsNumber} />
+      {/if}
+      <Button variant="ghost" title="Clear brush corrections and reset sliders"
+        disabled={locked || !!drag || !editState.reset} onclick={() => commit('reset')}>Reset Mask</Button>
+    </div>
+  {/if}
+  {#if editState && photoId !== undefined}
+    <Edges bind:this={adjustments} {reconcile} bind:recovery run={editState.run} {photoId} {cpu} {pending} bind:adjusting bind:values bind:edge bind:result disabled={disabled || editing || !!drag} />
+  {/if}
+{/snippet}
 
 <svelte:window onresize={updateScale} onblur={() => cancel()} />
 <div class="viewport grid min-w-0 grid-rows-[auto_minmax(8rem,1fr)_auto_auto] gap-2">
@@ -377,43 +410,20 @@
     <Button variant="ghost" onclick={reset}>Fit</Button>
     {@render replaceControl?.()}
   </div>
-  <div class="flex flex-wrap items-center justify-center gap-1 text-sm">
-    {#if editState}
-      {#each ['pan', 'erase', 'restore'] as mode}
-        <Button variant={tool === mode ? 'default' : 'ghost'} aria-pressed={tool === mode}
-          disabled={locked || !!drag} onclick={() => selectTool(mode as Tool)}>
-          {mode[0].toUpperCase() + mode.slice(1)}
-        </Button>
-      {/each}
-      {#if brush}
-        <label class="flex items-center gap-1">Diameter
-          <input class="w-24" type="range" min="1" max="500" aria-valuetext={diameter + " source pixels"} bind:value={diameter} disabled={locked || !!drag} />
-          <span class="w-14 tabular-nums">{diameter} px</span>
-        </label>
-        <label class="flex items-center gap-1">Hardness
-          <input class="w-24" type="range" min="0" max="100" aria-valuetext={hardness + "%"} bind:value={hardness} disabled={locked || !!drag} />
-          <span class="w-12 tabular-nums">{hardness}%</span>
-        </label>
-      {/if}
-      <Button variant="ghost" title="Clear brush corrections and reset sliders"
-        disabled={locked || !!drag || !editState.reset} onclick={() => commit('reset')}>Reset Mask</Button>
-    {/if}
-    {#if cutout}<Backdrop bind:backdrop />{/if}
+  {#if !externalControls}{@render corrections()}{/if}
+  <div class="text-center text-sm">
     {#if error}<p role="alert" class="text-error">{error}</p>{/if}
     {#if failedPreview && failedPreview === result}
       <Button disabled={disabled || editing || adjusting} onclick={retryPreview}>Retry preview</Button>
     {/if}
   </div>
-  {#if editState && photoId !== undefined}
-    <Edges bind:this={adjustments} {reconcile} bind:recovery run={editState.run} {photoId} {cpu} {pending} bind:adjusting bind:values bind:edge bind:result disabled={disabled || editing || !!drag} />
-  {/if}
   {#if metadata && metadata.url === result}
     <p class="text-center text-xs text-muted">{metadata.width} × {metadata.height} px · {metadata.run ?? 'Saved cutout · ' + modes.find(([id]) => id === metadata?.edge)?.[1]}</p>
   {/if}
 </div>
 
 <style>
-  .viewport {
+  .viewport, :global(.editor-panel) {
     --checker: conic-gradient(#1e2524 25%, #384341 0 50%, #1e2524 0 75%, #384341 0);
   }
   .views, .tools {
