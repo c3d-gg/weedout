@@ -54,6 +54,8 @@ async function launch(offline) {
       await page.getByText(/Recommended · BiRefNet/).waitFor();
       await page.getByText(/github.com\/danielgatis\/rembg/).waitFor();
       await page.getByText(/224,005,088 bytes/).waitFor();
+      await page.getByText(/ZhengPeng.*MIT covers the weights/).waitFor();
+      await page.getByRole('link', { name: 'MIT for weights' }).waitFor();
       if (offline && (general || portrait)) {
         await page.getByText('Not installed').waitFor();
         await page.getByLabel('Model', { exact: true }).selectOption(selected);
@@ -66,7 +68,7 @@ async function launch(offline) {
           await page.getByText(/972,666,916 bytes/).waitFor();
           if (portrait) {
             await page.getByText(/People and headshots/).waitFor();
-            await page.getByText(/license coverage for the Portrait export/).waitFor();
+            await page.getByText(/MIT covers the weights/).waitFor();
             await page.getByRole('link', { name: 'rembg release' }).waitFor();
             assert.equal(await page.getByText(/DIS5K/).count(), 0);
             await page.getByText(/BiRefNet-portrait-epoch_150.onnx/).waitFor();

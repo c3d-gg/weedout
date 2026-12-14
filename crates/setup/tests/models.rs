@@ -3,6 +3,7 @@ use weedout_setup::{Model, Status};
 const FIXTURE: Model = Model {
     size: 3,
     sha256: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+    license: None,
 };
 
 #[test]
@@ -15,6 +16,42 @@ fn only_the_selected_file_with_verified_contents_is_ready() {
     assert_eq!(FIXTURE.status(&file), Status::Invalid);
     std::fs::write(&file, b"abc").unwrap();
     assert_eq!(FIXTURE.status(&file), Status::Verified);
+}
+
+#[test]
+fn verified_segmenters_retain_the_complete_author_notice() {
+    use weedout_setup::SegmenterId::{General, Lite, Portrait};
+    let dir = tempfile::tempdir().unwrap();
+    for id in [Lite, General, Portrait] {
+        let file = dir.path().join(id.filename());
+        let notice = file.with_extension("onnx.LICENSE.txt");
+        let model = Model {
+            size: 3,
+            sha256: FIXTURE.sha256,
+            ..id.release().0
+        };
+        let mut bad = model.begin(&file).unwrap();
+        bad.append(b"abd").unwrap();
+        assert!(bad.finish().is_err());
+        assert!(!notice.exists());
+        let mut transfer = model.begin(&file).unwrap();
+        transfer.append(b"abc").unwrap();
+        transfer.finish().unwrap();
+        assert_eq!(model.status(&file), Status::Verified);
+        let text = std::fs::read_to_string(notice)
+            .unwrap()
+            .replace("\r\n", "\n");
+        use sha2::{Digest, Sha256};
+        // Upstream LICENSE blob 485921e8271834871ff2baafb892b79ef6a75e75.
+        assert_eq!(
+            Sha256::digest(text.as_bytes())
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect::<String>(),
+            "92a7089e0915fc32bc40067560b398f1e6a7a5958abd7d04eda393629a5acefb"
+        );
+        assert!(text.contains("Copyright (c) 2024 ZhengPeng"));
+    }
 }
 
 #[test]
@@ -55,6 +92,7 @@ fn cancelled_setup_does_not_start_a_transfer() {
         }));
     assert_eq!(result, Err("Download cancelled."));
     assert_eq!(weedout_setup::LITE.status(&file), Status::Missing);
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
 }
 #[test]
 fn invalid_optional_weight_cannot_replace_an_install() {
@@ -86,7 +124,16 @@ fn general_has_its_own_verified_release_and_install_path() {
     );
     assert_eq!(General.filename(), "birefnet-general.onnx");
     assert_eq!(Lite.filename(), "birefnet-general-lite.onnx");
-    assert_eq!(Lite.release().0.size, 224_005_088);
+    let (lite, source) = Lite.release();
+    assert_eq!(lite.size, 224_005_088);
+    assert_eq!(
+        lite.sha256,
+        "5600024376f572a557870a5eb0afb1e5961636bef4e1e22132025467d0f03333"
+    );
+    assert_eq!(
+        source,
+        "https://github.com/danielgatis/rembg/releases/download/v0.0.0/BiRefNet-general-bb_swin_v1_tiny-epoch_232.onnx"
+    );
 }
 
 #[test]
@@ -117,15 +164,31 @@ fn catalog_distinguishes_removal_from_refinement() {
         assert!(!entry.refinement);
         assert!(!entry.purpose.is_empty());
         assert!(!entry.notice.is_empty());
-        if id == SegmenterId::Portrait {
-            assert_eq!(entry.references, &["rembg release"]);
+        assert!(entry.notice.contains("ZhengPeng"));
+        assert!(entry.notice.contains("MIT"));
+        assert!(entry.notice.contains("training data"));
+        for link in [
+            "BiRefNet v1",
+            "MIT for weights",
+            "MIT notice",
+            "rembg release",
+        ] {
+            assert!(entry.references.contains(&link));
         }
     }
-    assert!(
-        entries
-            .iter()
-            .any(|e| e.refinement && matches!(e.id, Asset::Matte))
-    );
+    let matte = entries
+        .iter()
+        .find(|e| matches!(e.id, Asset::Matte))
+        .unwrap();
+    assert!(matte.refinement);
+    for term in [
+        "Hust Vision Lab",
+        "Daniel Gatis",
+        "Apache-2.0",
+        "conversion rights remain unresolved",
+    ] {
+        assert!(matte.notice.contains(term));
+    }
 }
 
 #[test]
