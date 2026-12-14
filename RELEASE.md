@@ -1,8 +1,8 @@
 # Portable releases
 
-Publication pending review for v0.1.1
+Publication approved for v0.1.1
 
-**v0.1.0 is public. Keep v0.1.1 private pending review.** Preserve
+**v0.1.0 is public.** Preserve
 the first commit, tag and public artifacts. Never rewrite history to
 satisfy the original [#24](https://github.com/c3d-gg/weedout/issues/24) gates.
 
@@ -32,6 +32,10 @@ satisfy the original [#24](https://github.com/c3d-gg/weedout/issues/24) gates.
    current against live metadata verifies only the same-version case.
 
 ## v0.1.1 decisions
+
+The maintainer authorized shipping v0.1.1 as-is with the limitations
+disclosed in the [release notes](RELEASE-NOTES.md). Performance targets
+remain unmet and third-party licensing review continues separately.
 
 Keep the [six tickets](https://github.com/c3d-gg/weedout/issues/52)
 open until verified or explicitly resolved by the maintainer.
