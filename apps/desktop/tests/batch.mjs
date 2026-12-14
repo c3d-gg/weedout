@@ -52,7 +52,7 @@ try {
         if (command === 'library_entries') return [];
         if (command === 'plugin:event|listen') return 1;
         if (command === 'model_catalog') return Object.keys(sizes).map(id =>
-          ({ id, label: id, purpose: id, refinement: id === 'matte', references: [], notice: '' }));
+          ({ id, label: id, purpose: id, refinement: id === 'matte', references: id === 'general' ? ['MIT for weights'] : [], notice: id === 'general' ? 'MIT covers the weights.' : '' }));
         if (command === 'model_recommendation') {
           if (options.has('slowAdvice')) {
             if (window.attempts) await new Promise(resolve => window.releaseAdvice = resolve);
@@ -65,7 +65,7 @@ try {
           return ['general', 12, 32, true];
         }
         if (command === 'model_status') return ['https://example.org/' + args.model,
-          sizes[args.model] * 1e6, downloaded.has(args.model) || options.get('installed') === args.model ? 'verified' : 'missing', false, 'digest'];
+          sizes[args.model] * 1e6, downloaded.has(args.model) || options.get('installed') === args.model ? 'verified' : 'missing', false, args.model === 'general' ? 'general-digest' : 'digest'];
         if (command === 'nvidia_status') return options.has('unsupported') ? ['Unavailable', 0] : options.has('cuda') ? ['Verify', 2e9] : ['Install', 2e9];
         if (command === 'cancel_model') {
           if (options.has('earlyCancel')) {
@@ -243,6 +243,11 @@ try {
   assert.deepEqual(await page.evaluate(() => window.transfers), []);
 
   await setup();
+  await page.getByText('MIT covers the weights.', { exact: true }).waitFor();
+  assert.equal(await page.getByRole('link', { name: 'MIT for weights' }).getAttribute('href'),
+    'https://github.com/ZhengPeng7/BiRefNet/issues/316#issuecomment-5120372022');
+  await page.getByText(/970,000,000 bytes.*SHA-256.*general-digest/).waitFor();
+  assert.deepEqual(await page.evaluate(() => window.transfers), []);
   for (const name of names) await choice(name).check();
   await page.getByText(/Download total.*4.16 GB/).waitFor();
   await choice('Light').uncheck();

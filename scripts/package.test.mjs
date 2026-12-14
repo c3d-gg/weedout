@@ -31,6 +31,7 @@ try {
   reject(notes + '\n[More](' + project + 'v2.3.40/README.md)', /Stale release notes tag/);
   reject(notes + '\n' + project + 'v1.0.0/AUDIT.md', /Stale release notes tag/);
   reject(notes + '\n[Old](https://github.com/C3D-GG/Weedout/blob/v2.3.3/README.md)', /Stale release notes tag/);
+  reject(notes, /BiRefNet-LICENSE/);
 } finally {
   rmSync(cwd, { recursive: true, force: true });
 }

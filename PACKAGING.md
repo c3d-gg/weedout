@@ -47,8 +47,9 @@ Runtime v1.26.0 GitHub release. The packager needs only its own platform's
 archive and verifies SHA-256 before extracting the two libraries, MIT
 license and ThirdPartyNotices.txt. The explicit model flag downloads
 224,005,088 bytes from the rembg v0.0.0 BiRefNet General Lite release
-into `target/package/lite.onnx`. The smoke test verifies SHA-256 before
-use. See THIRD_PARTY.md for unresolved redistribution questions.
+into `target/package/lite.onnx`. The packager keeps ZhengPeng’s MIT notice beside
+that file and verifies SHA-256 before use. Review the [model catalog](THIRD_PARTY.md#model-downloads)
+for the author export, weight terms and separate training data questions.
 
 To repeat offline with the dependencies and downloads cached, disconnect
 the test machine, set `CARGO_NET_OFFLINE=true` and run
