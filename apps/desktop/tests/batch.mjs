@@ -121,8 +121,19 @@ try {
   await page.getByText('Active model · General').waitFor();
   await button('Continue').click();
   await button('Get started').click();
-  assert.equal(await page.getByRole('combobox', { name: 'Removal model' }).inputValue(), 'general');
+  assert.equal(await page.getByRole('combobox', { name: 'Next model' }).inputValue(), 'general');
   assert.deepEqual(await page.evaluate(() => window.transfers), ['general', 'portrait', 'lite', 'matte', 'nvidia']);
+
+  await page.goto(server.resolvedUrls.local[0] + '?installed=general&model=portrait');
+  await button('Settings').click();
+  await replay.click();
+  await button('Next').click();
+  await choice('General').waitFor();
+  await button('Skip tour').click();
+  await replay.waitFor();
+  await page.keyboard.press('Escape');
+  assert.equal(await page.getByRole('combobox', { name: 'Next model' }).inputValue(), 'portrait');
+  assert.deepEqual(await page.evaluate(() => window.transfers), []);
 
   await setup();
   for (const name of names) await choice(name).check();

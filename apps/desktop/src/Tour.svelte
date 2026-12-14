@@ -65,7 +65,7 @@
       {/if}
       {#if visited}
         <div hidden={step !== 2}>
-          <BatchSetup bind:model {device} {loadCatalog} oncontinue={() => show(3)} />
+          <BatchSetup tour bind:model {device} {loadCatalog} oncontinue={() => show(3)} />
         </div>
       {/if}
       <div class="mt-4 flex items-center justify-between">

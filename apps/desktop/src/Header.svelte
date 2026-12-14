@@ -53,7 +53,6 @@
       <span class="mr-2 flex items-center gap-2 text-xs text-muted max-sm:sr-only">
         <span class="size-1.5 rounded-full bg-accent"></span>Ready to import
       </span>
-      {@render tour()}
     {/if}
     <Dialog title="About Weedout">
       {#snippet trigger()}<Icon name="info" /><span class="max-sm:sr-only">Help</span>{/snippet}
@@ -62,6 +61,7 @@
     <Button variant="ghost" aria-keyshortcuts="Control+M" aria-label="Manage models" title="Manage models (Ctrl+M)" onclick={manageModels}>
       <span><span class="max-sm:sr-only">Manage</span> models</span>
     </Button>
+    {#if home}{@render tour()}{/if}
   </div>
   {#if caption}
     <div class="caption">
