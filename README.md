@@ -11,6 +11,11 @@ the local model on CPU or optional NVIDIA hardware.
 See [offline processing](apps/desktop/README.md#offline-processing)
 for setup and verification.
 
+Thank you to Daniel Gatis and the rembg contributors for
+[rembg](https://github.com/danielgatis/rembg), Weedout’s biggest inspiration.
+It shaped how Weedout uses segmentation to separate the subject from the
+background and edge refinement to preserve fine details like hair.
+
 ## Download
 
 Get the Windows x64 ZIP or Ubuntu amd64 tarball from
@@ -19,6 +24,13 @@ Get the Windows x64 ZIP or Ubuntu amd64 tarball from
 are separate. Before downloading weights, review the [model catalog](THIRD_PARTY.md#model-downloads)
 for sources, terms and verification details. In **Settings → Updates**, check for a newer version or opt into
 startup checks and verified downloads. Portable updates require manual extraction.
+
+We retired the v0.1.0 downloads because the packages lacked dependency notices
+and source instructions. If you already have a copy, use the
+[archive checksums](AUDIT.md#published-v010) to identify your build.
+Get the missing notices and source instructions for
+[Windows x64](corrections/v0.1.0/windows.md) or
+[Ubuntu amd64](corrections/v0.1.0/ubuntu.md) without upgrading or downloading the app again.
 
 ## Build and check
 

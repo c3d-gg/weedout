@@ -1,3 +1,4 @@
+.gitattributes
 .github/workflows/check.yml
 .github/workflows/package.yml
 .gitignore
@@ -101,6 +102,20 @@ AUDIT.md
 Cargo.lock
 Cargo.toml
 CONTRIBUTING.md
+corrections/v0.1.0/frontend.txt
+corrections/v0.1.0/headers.txt
+corrections/v0.1.0/rembg.txt
+corrections/v0.1.0/rust-a-i.txt
+corrections/v0.1.0/rust-j-s.txt
+corrections/v0.1.0/rust-t-z.txt
+corrections/v0.1.0/rust-ubuntu.txt
+corrections/v0.1.0/rust-windows.txt
+corrections/v0.1.0/SHA256SUMS
+corrections/v0.1.0/source.md
+corrections/v0.1.0/ubuntu.md
+corrections/v0.1.0/webview2-license.txt
+corrections/v0.1.0/webview2-notice.txt
+corrections/v0.1.0/windows.md
 crates/acceleration/Cargo.toml
 crates/acceleration/README.md
 crates/acceleration/src/cuda.json
