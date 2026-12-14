@@ -55,6 +55,20 @@
 
   let picker: HTMLInputElement;
   let photo = $state<{ id: number; url: string; metadata?: Cutout; recovery?: string; result?: string; displayed?: string; name: string; saved: boolean; editing: boolean; reconciling: boolean; running: boolean }>();
+  let libraryOpen = $state(false);
+  let libraryTrigger = '';
+  function openLibrary(event: MouseEvent) {
+    libraryTrigger = (event.currentTarget as HTMLElement).id;
+    error = '';
+    libraryOpen = true;
+  }
+  async function closeLibrary() {
+    libraryOpen = false;
+    error = '';
+    await tick();
+    (document.getElementById(libraryTrigger) ?? document.getElementById('library'))?.focus();
+  }
+
   let home = $state(true);
   let dragging = $state(false);
   let adjusting = $state(false);
@@ -85,6 +99,16 @@
       entries = [];
       libraryError = 'Can’t read Library. Check storage and permissions.';
     }
+  }
+
+  async function removeSaved(id: string) {
+    const detached = await invoke<boolean>('remove_project', { id });
+    if (detached && photo) {
+      ++check;
+      photo.saved = false;
+      status = ['empty', ''];
+    }
+    await refreshLibrary();
   }
 
   let check = 0;
@@ -206,7 +230,7 @@
   function canImport() {
     // Track both Svelte dependencies even while a dialog is open.
     const opening = busy;
-    return home && !opening && !notice.open && !document.querySelector('[role="dialog"]');
+    return home && !opening && !notice.open && !document.querySelector('[role="dialog"], dialog[open]');
   }
 
   function shortcut(event: KeyboardEvent) {
@@ -257,6 +281,7 @@
   }
 
   async function navigate(toHome: boolean) {
+    libraryOpen = false;
     home = toHome;
     error = '';
     await tick();
@@ -366,7 +391,10 @@
 {/if}
 <input hidden type="file" accept="image/jpeg,image/png,image/webp" bind:this={picker}
   onchange={() => { open(picker.files); picker.value = ''; }} />
-{#if home}
+{#if home && libraryOpen}
+  <Library {entries} {busy} {replace} refresh={refreshLibrary} back={closeLibrary} remove={removeSaved}
+    message={libraryError || error} select={() => picker.click()} {retain} />
+{:else if home}
   <main class="mx-auto grid min-h-[calc(100dvh-88px)] max-w-6xl content-center items-center gap-8 px-5 py-8 md:grid-cols-2 md:gap-12 md:px-12">
     <section class="mx-auto grid min-w-0 w-full max-w-md gap-5">
       <div>
@@ -396,6 +424,7 @@
       </div>
       <div class="flex flex-wrap justify-center gap-1">
         <Storage refresh={refreshLibrary} />
+        <Button id="library" disabled={busy} variant="ghost" onclick={openLibrary}>Library{entries.length ? ' (' + entries.length + ')' : ''}</Button>
       </div>
       {#if fallback}
         <p role="status" class="text-xs text-muted">Preferred model unavailable. New photos use {fallback.label}. Choose another in Models.</p>
@@ -406,7 +435,12 @@
     {#if libraryError}
       <p role="alert" class="text-error">{libraryError} <button class="underline" onclick={refreshLibrary}>Retry</button></p>
     {:else if entries.length}
-      <Library {entries} {busy} {replace} refresh={refreshLibrary} />
+      <section aria-label="Recent imports" class="grid gap-2">
+        {#each entries.slice(0, 5) as entry (entry.id)}
+          <Button variant="ghost" disabled={busy} onclick={() => replace(entry)}>{entry.name}</Button>
+        {/each}
+        <Button id="view-library" variant="ghost" disabled={busy} onclick={openLibrary}>View library →</Button>
+      </section>
     {:else}
       <Comparison />
     {/if}

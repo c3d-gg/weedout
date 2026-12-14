@@ -151,6 +151,9 @@ try {
     await focused(button('Library storage'));
     await press('Library (1)');
     const search = page.getByLabel('Search filenames');
+    await focused(search);
+    await page.getByRole('heading', { name: 'Library', exact: true }).waitFor();
+    assert.equal(await button('Open photo').count(), 0);
     await search.fill('missing');
     await press('Clear filters');
     await focused(search);
@@ -166,6 +169,8 @@ try {
     await tags.press('Enter');
     await button('Coast').waitFor();
     await focused(button('Tags for sun.png'));
+    await press('Back to Home');
+    await focused(button('Library (1)'));
     const modal = page.getByRole('dialog');
     const fits = async () => assert.ok(await page.evaluate(() =>
       document.documentElement.scrollWidth <= innerWidth &&
@@ -369,6 +374,8 @@ try {
       await modal.getByRole('alert').filter({ hasText: /try closing again/i }).waitFor();
       await focused(button('Keep editing'));
     };
+    await press('View library →');
+    await focused(search);
     await press('sun.png');
     await closeDuringReplace();
     await fits();
@@ -376,6 +383,9 @@ try {
     await modal.waitFor({ state: 'hidden' });
     await button('sun.png').and(page.locator(':enabled')).waitFor();
     await focused(button('sun.png'));
+    await press('Back to Home');
+    await focused(button('View library →'));
+    await button('Resume edit sun.png').waitFor();
     const chooser = page.waitForEvent('filechooser');
     await page.keyboard.press('Control+o');
     await (await chooser).setFiles([]);

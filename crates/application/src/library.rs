@@ -337,11 +337,92 @@ impl Library {
                     entry.favorite = labels.favorite;
                     entry.tags = labels.tags;
                 }
-                entries.push(entry);
+                entries.push((file.metadata()?.modified()?, entry));
             }
         }
-        entries.sort_by_key(|e| std::cmp::Reverse(e.imported_us));
-        Ok(entries)
+        entries.sort_by_key(|(saved, entry)| std::cmp::Reverse((*saved, entry.imported_us)));
+        Ok(entries.into_iter().map(|(_, entry)| entry).collect())
+    }
+
+    /// Return whether the active document became private. Keep the saved edit
+    /// intact on failure, including when another writer has a pending save.
+    pub fn remove(&self, id: &str, active: Option<&mut Session>) -> io::Result<bool> {
+        self.verify()?;
+        let key = Uuid::parse_str(id).map_err(|_| invalid())?;
+        let path = self.0.join(format!("{key}.weedout"));
+        let current = active.filter(|s| s.storage.as_ref().is_some_and(|st| st.path == path));
+        if current
+            .as_ref()
+            .is_some_and(|s| s.close_decision() != super::CloseDecision::Safe)
+        {
+            return Err(io::ErrorKind::WouldBlock.into());
+        }
+        let lock = File::options()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(path.with_extension("weedout.lock"))?;
+        lock.lock()?;
+        self.verify()?;
+        if !path.symlink_metadata()?.is_file() {
+            return Err(invalid());
+        }
+        let header = read_header(&mut File::open(&path)?, id)?;
+        if current
+            .as_ref()
+            .is_some_and(|s| s.revision() != header.entry.revision)
+        {
+            return Err(io::ErrorKind::AlreadyExists.into());
+        }
+        let labels = self.labels(id).is_ok_and(|labels| labels.is_some());
+        fs::remove_file(&path)?;
+        // After the project is gone, an orphaned sidecar cannot restore it.
+        if labels {
+            let _ = fs::remove_file(path.with_extension("labels"));
+        }
+        if let Some(session) = current {
+            session.storage = None;
+            return Ok(true);
+        }
+        Ok(false)
+    }
+
+    /// Sample the planar source directly. Never load a full document for a gallery tile.
+    pub fn thumbnail(&self, id: &str) -> io::Result<Vec<u8>> {
+        self.verify()?;
+        let key = Uuid::parse_str(id).map_err(|_| invalid())?;
+        let path = self.0.join(format!("{key}.weedout"));
+        if !path.symlink_metadata()?.is_file() {
+            return Err(invalid());
+        }
+        let mut file = File::open(path)?;
+        let header = read_header(&mut file, id)?;
+        let (w, h) = (u64::from(header.width), u64::from(header.height));
+        let longest = w.max(h).max(320);
+        let (tw, th) = ((w * 320 / longest).max(1), (h * 320 / longest).max(1));
+        let mut pixels = image::RgbaImage::from_pixel(tw as u32, th as u32, image::Rgba([255; 4]));
+        let mut source = io::BufReader::new(file);
+        for (channels, offset) in [(3, 0), (1, 3)] {
+            if offset == 3 && !header.source_alpha {
+                break;
+            }
+            let mut position = 0;
+            for (x, y, pixel) in pixels.enumerate_pixels_mut() {
+                let sx = (2 * u64::from(x) + 1) * w / (2 * tw);
+                let sy = (2 * u64::from(y) + 1) * h / (2 * th);
+                let start = (sy * w + sx) * channels;
+                source.seek_relative((start - position) as i64)?;
+                source.read_exact(&mut pixel.0[offset..offset + channels as usize])?;
+                position = start + channels;
+            }
+            source.seek_relative((w * h * channels - position) as i64)?;
+        }
+        let mut png = io::Cursor::new(Vec::new());
+        pixels
+            .write_to(&mut png, image::ImageFormat::Png)
+            .map_err(io::Error::other)?;
+        Ok(png.into_inner())
     }
 
     pub fn reopen(&self, id: &str) -> io::Result<Session> {

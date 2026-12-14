@@ -398,6 +398,8 @@ fn main() {
             library::save_status,
             library::close_document,
             library::library_entries,
+            library::library_thumbnail,
+            library::remove_project,
             library::organize_project,
             library::library_location,
             library::pick_library_folder,

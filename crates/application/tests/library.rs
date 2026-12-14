@@ -254,7 +254,7 @@ fn offline_cleanup_foreground_and_original_are_both_preserved() {
 }
 
 #[test]
-fn recent_imports_keep_their_order_after_editing_an_older_photo() {
+fn saving_an_older_photo_moves_it_to_the_front_after_restart() {
     let dir = tempfile::tempdir().unwrap();
     let lib = Library::new(dir.path());
     for name in ["first", "second", "third"] {
@@ -272,7 +272,7 @@ fn recent_imports_keep_their_order_after_editing_an_older_photo() {
     let fresh = Library::new(dir.path()).entries().unwrap();
     assert_eq!(
         fresh.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(),
-        ["third", "second", "first"]
+        ["first", "third", "second"]
     );
     assert!(fresh[0].imported_us > 0);
 }
@@ -488,4 +488,53 @@ fn locked_project_does_not_hide_readable_neighbors_or_directory_errors() {
     assert_eq!(library.entries().unwrap().len(), 2);
     dir.close().unwrap();
     assert!(library.entries().is_err());
+}
+
+#[test]
+fn library_thumbnail_is_a_bounded_png_of_the_saved_source_without_models() {
+    let dir = tempfile::tempdir().unwrap();
+    let lib = Library::new(dir.path());
+    let pixel = image::Rgba([13, 20, 77, 81]);
+    let mut session = lib
+        .import("photo", image::RgbaImage::from_pixel(2048, 1024, pixel))
+        .unwrap();
+    let done = session.start_save().unwrap().write();
+    session.complete_save(done);
+    let id = &lib.entries().unwrap()[0].id;
+    let bytes = lib.thumbnail(id).unwrap();
+    let png = image::load_from_memory_with_format(&bytes, image::ImageFormat::Png)
+        .unwrap()
+        .into_rgba8();
+    assert_eq!(png.dimensions(), (320, 160));
+    assert_eq!(png[(20, 30)], pixel);
+    assert!(lib.thumbnail("../other").is_err());
+}
+
+#[test]
+fn removal_preserves_original_and_detaches_the_open_edit_only_on_success() {
+    let dir = tempfile::tempdir().unwrap();
+    let lib = Library::new(dir.path());
+    let original = dir.path().join("sun.png");
+    std::fs::write(&original, b"original").unwrap();
+    let mut session = lib.import("sun.png", RgbImage::new(3, 2)).unwrap();
+    let done = session.start_save().unwrap().write();
+    session.complete_save(done);
+    let id = &lib.entries().unwrap()[0].id;
+    lib.organize(id, true, vec!["Sky".into()]).unwrap();
+    assert!(lib.remove("../sun.png", None).is_err());
+    session.apply_mask(GrayImage::new(3, 2));
+    let pending = session.start_save().unwrap();
+    assert!(lib.remove(id, Some(&mut session)).is_err());
+    assert!(lib.reopen(id).is_ok());
+    session.complete_save(pending.write());
+    assert!(lib.remove(id, Some(&mut session)).unwrap());
+    assert!(Library::new(dir.path()).entries().unwrap().is_empty());
+    assert!(!dir.path().join(format!("{id}.labels")).exists());
+    assert_eq!(std::fs::read(original).unwrap(), b"original");
+    assert_eq!(session.close_decision(), ConfirmDiscard);
+    assert!(session.start_save().is_none());
+    assert_eq!(
+        session.start_export().unwrap().pixels().dimensions(),
+        (3, 2)
+    );
 }
