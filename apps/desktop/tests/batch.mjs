@@ -92,6 +92,12 @@ try {
   await button('Continue').click();
   await page.getByText('New photos · lite').waitFor();
   assert.deepEqual(await page.evaluate(() => window.transfers), ['general']);
+  await setup({ installed: 'general' });
+  await page.getByText('Active model · General').waitFor();
+  await button('Continue').click();
+  await page.getByText('New photos · general').waitFor();
+  assert.deepEqual(await page.evaluate(() => window.transfers), []);
+
   await setup({ interrupt: true });
   for (const name of ['Portrait', 'Light', 'Fine detail / ViTMatte']) await choice(name).check();
   await submit.click();
@@ -121,11 +127,12 @@ try {
   await submit.click();
   await page.getByText(/Downloading · 50%/).waitFor();
   await page.keyboard.press('Escape');
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
   await button('Settings').click();
   await page.getByText(/Offline setup in progress/).waitFor();
   await page.keyboard.press('Escape');
-  await button('Settings').waitFor();
-    await page.keyboard.press('Control+m');
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  await page.keyboard.press('Control+m');
   await page.getByText(/Downloading · 50%/).waitFor();
   await page.evaluate(() => window.finish());
   await page.getByText(/Download total.*0 MB/).waitFor();

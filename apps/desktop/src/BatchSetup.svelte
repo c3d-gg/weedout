@@ -11,7 +11,7 @@
   };
   type Item = {
     id: string; entry?: Entry; source: string; size: number; status: string;
-    verified?: boolean; blocked?: boolean; selected?: boolean; unfinished?: boolean;
+    verified?: boolean; blocked?: boolean; selected?: boolean; unfinished?: boolean; installedHere?: boolean;
   };
   // Keep transfers observable across dialog dismissal and reopening.
   let items = $state<Item[]>([]);
@@ -65,7 +65,16 @@
     return { id, entry, source: '', size: 0, blocked: true, status: 'Check failed. Rescan to retry.' };
   }
 
+  function chooseInstalled(original: string, selections: Item[]) {
+    if (original !== model) return;
+    const installed = (item: Item) => item.verified && item.entry && !item.entry.refinement;
+    const next = items.find(item => item.id === advice?.[0] && installed(item))
+      ?? selections.find(installed);
+    if (next && next.id !== original) model = next.id;
+  }
+
   async function scan() {
+    const original = model;
     scanning = true;
     const [catalog, recommendation] = await Promise.all([
       loadCatalog().catch(() => []),
@@ -75,6 +84,7 @@
     if (!mounted || current) return;
     items = checked;
     advice = recommendation;
+    if (!active) chooseInstalled(original, []);
     cancelError = '';
     scanning = false;
   }
@@ -101,6 +111,7 @@
     const queue = selected;
     const original = model;
     const preserve = !!active;
+    void tick().then(() => cancelButton?.focus());
     for (const item of queue) item.status = 'Queued';
     for (const item of queue) {
       if (cancelling) {
@@ -109,7 +120,6 @@
         continue;
       }
       current = item.id;
-      void tick().then(() => cancelButton?.focus());
       received = 0;
       const progress = new Channel<number>();
       progress.onmessage = bytes => { if (current === item.id) received = bytes; };
@@ -117,6 +127,7 @@
         if (item.id === 'nvidia') await invoke('install_nvidia', { progress, acceptedTerms: true });
         else await invoke('download_model', { progress, model: item.id });
         item.verified = true;
+        item.installedHere = true;
         item.selected = false;
         item.status = 'Verified';
       } catch (error) {
@@ -128,12 +139,7 @@
     offlineSetup.running = false;
     cancelling = false;
     if (!mounted) return;
-    if (!preserve && original === model) {
-      const installed = (item: Item) => item.verified && item.entry && !item.entry.refinement;
-      const next = items.find(item => item.id === advice?.[0] && installed(item))
-        ?? queue.find(installed);
-      if (next) model = next.id;
-    }
+    if (!preserve) chooseInstalled(original, queue);
     await tick();
     continueButton?.focus();
   }
@@ -144,8 +150,9 @@
     <p role="status">Checking this PC…</p>
   {:else}
     {#if advice}
-      <p>Recommended · {names[advice[0]]} · {advice[1]} threads · {advice[2] ?? 'Unknown'} GiB RAM ·
-        {device === 'cpu' ? 'CPU only' : advice[3] ? 'NVIDIA eligible, CUDA unconfirmed' : 'No eligible GPU detected'}</p>
+      <p>Recommended · {names[advice[0]]} · {advice[1] || 'Unknown'} threads · {advice[2] ?? 'Unknown'} GiB RAM ·
+        {device === 'cpu' ? 'CPU only' : advice[3] ? 'NVIDIA eligible, CUDA unconfirmed' : 'No eligible GPU detected'}.
+        {advice[0] === 'general' ? 'Enough memory and processing power for the full model.' : 'Light needs less memory and processing power.'}</p>
     {:else}
       <p>Hardware check failed. Rescan to retry.</p>
     {/if}
@@ -155,7 +162,7 @@
         {#each items.filter(item => (item.id === 'nvidia' || item.id === 'matte') === extras) as item (item.id)}
           <div class="grid min-w-0 gap-1 rounded-lg border border-line p-3">
             <label class="flex items-center gap-2 font-medium">
-              <input type="checkbox" disabled={!!current || item.blocked || item.verified} bind:checked={item.selected} />
+              <input class="accent-accent" type="checkbox" disabled={!!current || item.blocked || item.verified} bind:checked={item.selected} />
               {names[item.id]}
             </label>
             <p class="text-xs">{descriptions[item.id]}</p>
@@ -163,7 +170,7 @@
               <progress class="w-full" aria-label={names[item.id]} value={received} max={item.size}></progress>
               <p role="status">{received >= item.size ? 'Verifying…' : 'Downloading · ' + Math.floor(100 * received / item.size) + '%'}</p>
             {:else}
-              <p><span>{item.status}</span>{item.size ? ' · ' + size(item.size) : ''}</p>
+              <p class:text-error={item.unfinished && !item.verified}><span>{item.status}</span>{item.size ? ' · ' + size(item.size) : ''}</p>
             {/if}
             <p class="break-all text-xs text-muted">{item.source}</p>
             {#if item.entry}
@@ -184,7 +191,7 @@
     {/if}
     <p aria-live="polite">Download total · up to {size(total)}</p>
     <p>Installed model storage · {size(storage)}</p>
-    <p>Active model · {active ? names[active.id] : 'None verified'}</p>
+    <p aria-live="polite">Active model · {active ? names[active.id] : 'None verified'}</p>
     {#if selected.some(item => item.id === 'nvidia')}
       <p>Allow 5 GB free. Review the CUDA 12.9 and cuDNN 9.29 agreements and supplements.
         By choosing {submitLabel} with NVIDIA acceleration checked, you accept both agreements.</p>
@@ -199,8 +206,7 @@
       <Button bind:ref={cancelButton} disabled={cancelling} onclick={cancel}>{cancelling ? 'Cancelling…' : 'Cancel downloads'}</Button>
     {/if}
     <Button bind:ref={continueButton} disabled={!!current} onclick={() => {
-      const recommended = items.find(item => item.id === advice?.[0] && item.verified);
-      if (!active && recommended) model = recommended.id;
+      if (!active) chooseInstalled(model, items.filter(item => item.installedHere));
       oncontinue();
     }}>Continue</Button>
     <Button variant="ghost" disabled={!!current} onclick={scan}>Rescan</Button>
