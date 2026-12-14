@@ -144,6 +144,7 @@ crates/setup/Cargo.toml
 crates/setup/src/lib.rs
 crates/setup/tests/models.rs
 crates/setup/tests/portrait.rs
+IMPORT-CHECKS.md
 LICENSE
 package.json
 PACKAGING.md
