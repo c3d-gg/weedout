@@ -74,8 +74,8 @@ try {
           const id = args.model ?? 'nvidia';
           window.transfers.push(id);
           const first = window.transfers.filter(value => value === id).length === 1;
-          if (options.has('interrupt') && first && id === 'lite') {
-            window.progress({ index: 0, message: 220e6 });
+          if (options.has('interrupt') && first && id === (options.get('interrupt') === 'portrait' ? 'portrait' : 'lite')) {
+            window.progress({ index: 0, message: sizes[id] * 1e6 });
             await new Promise((_, reject) => window.cancel = () => reject('Download cancelled.'));
           }
           if (first && id === options.get('fail')) throw 'Verification failed.';
@@ -136,6 +136,7 @@ try {
   await page.getByText(/Automatic will fall back to CPU/).waitFor();
   await button('Manage Fine detail').click();
   await button('Remove matte').click();
+  await page.getByText(/cannot download a replacement/).waitFor();
   await button('Confirm removal').click();
   await page.getByText(/Fine detail removed/).waitFor();
   await page.keyboard.press('Escape');
@@ -171,7 +172,7 @@ try {
   await button('Select image').waitFor();
   assert.deepEqual(await page.evaluate(() => window.transfers), []);
 
-  await page.goto(server.resolvedUrls.local[0] + '?installed=lite&fail=matte');
+  await page.goto(server.resolvedUrls.local[0] + '?installed=lite&fail=portrait');
   await button('Settings').click();
   const replay = button('Replay tour');
   await page.getByRole('dialog').getByRole('checkbox', { name: /Save imports/ }).check();
@@ -179,7 +180,9 @@ try {
   await page.getByText(/Save imports is on/).waitFor();
   await button('Next').click();
   assert.ok(await choice('Light').isDisabled());
-  await choice('Fine detail / ViTMatte').check();
+  assert.ok(await choice('Fine detail / ViTMatte').isDisabled());
+  await page.getByText(/conversion rights are under review/).waitFor();
+  await choice('Portrait').check();
   await button('Download selected').click();
   await page.getByText(/Verification failed/).waitFor();
   await page.getByText('Active model · Light').waitFor();
@@ -190,9 +193,9 @@ try {
   await replay.waitFor();
   assert.ok(await replay.evaluate(el => el === document.activeElement));
   assert.ok(await page.getByRole('dialog').getByRole('checkbox', { name: /Save imports/ }).isChecked());
-  assert.deepEqual(await page.evaluate(() => window.transfers), ['matte', 'matte']);
+  assert.deepEqual(await page.evaluate(() => window.transfers), ['portrait', 'portrait']);
 
-  const names = ['General', 'Portrait', 'Light', 'Fine detail / ViTMatte'];
+  const names = ['General', 'Portrait', 'Light'];
   await page.goto(server.resolvedUrls.local[0] + '?rescan');
   await tour.click();
   await button('Next').click();
@@ -202,7 +205,7 @@ try {
   await page.getByText(/Recommended · General/).waitFor();
   assert.ok(await choice('Portrait').isChecked());
   for (const name of names) await choice(name).check();
-  await page.getByText(/Download total.*2.20 GB/).waitFor();
+  await page.getByText(/Download total.*2.16 GB/).waitFor();
   const submit = button('Download selected');
   await submit.click();
   await page.getByText(/Downloading · 50%/).waitFor();
@@ -211,7 +214,7 @@ try {
   await button('Continue').click();
   await button('Get started').click();
   assert.equal(await page.getByRole('combobox', { name: 'Next model' }).inputValue(), 'general');
-  assert.deepEqual(await page.evaluate(() => window.transfers), ['general', 'portrait', 'lite', 'matte']);
+  assert.deepEqual(await page.evaluate(() => window.transfers), ['general', 'portrait', 'lite']);
 
   await page.goto(server.resolvedUrls.local[0] + '?installed=general&model=portrait');
   await button('Settings').click();
@@ -226,9 +229,9 @@ try {
 
   await setup();
   for (const name of names) await choice(name).check();
-  await page.getByText(/Download total.*2.20 GB/).waitFor();
+  await page.getByText(/Download total.*2.16 GB/).waitFor();
   await choice('Light').uncheck();
-  await page.getByText(/Download total.*1.98 GB/).waitFor();
+  await page.getByText(/Download total.*1.94 GB/).waitFor();
   await page.getByText(/example.org\/portrait/).waitFor();
   assert.equal(await page.getByText(/PyPI/).count(), 0);
   await page.getByText(/installed model storage.*0 MB/i).waitFor();
@@ -237,7 +240,7 @@ try {
   await page.getByText(/Downloading · 50%/).waitFor();
   await page.evaluate(() => window.finish());
   await page.getByText('Active model · General').waitFor();
-  assert.deepEqual(await page.evaluate(() => window.transfers), ['general', 'portrait', 'lite', 'matte']);
+  assert.deepEqual(await page.evaluate(() => window.transfers), ['general', 'portrait', 'lite']);
   await page.getByText(/Download total.*0 MB/).waitFor();
   await button('Continue').click();
   await page.getByText('New photos · general').waitFor();
@@ -245,9 +248,8 @@ try {
   await setup();
   assert.ok(await choice('NVIDIA acceleration').isDisabled());
   await page.getByText(/Automatic NVIDIA installation and repair/).waitFor();
-  await choice('Fine detail / ViTMatte').check();
+  assert.ok(await choice('Fine detail / ViTMatte').isDisabled());
   await page.getByText(/Extras alone cannot remove backgrounds/).waitFor();
-  await choice('Fine detail / ViTMatte').uncheck();
   await button('Continue').click();
   assert.deepEqual(await page.evaluate(() => window.transfers), []);
 
@@ -275,33 +277,35 @@ try {
   await button('Cancel downloads').click();
   await page.getByText('Download cancelled.').waitFor();
 
-  await setup({ interrupt: true });
-  for (const name of ['Portrait', 'Light', 'Fine detail / ViTMatte']) await choice(name).check();
+  await setup({ interrupt: 'portrait' });
+  for (const name of ['General', 'Portrait', 'Light']) await choice(name).check();
   await submit.click();
+  await page.waitForFunction(() => !!window.finish);
+  await page.evaluate(() => window.finish());
   await page.getByText('Verifying…').waitFor();
   await button('Cancel downloads').click();
   await page.getByText('Download cancelled.').waitFor();
   await page.getByText('Cancelled before download').waitFor();
-  await page.getByText('Active model · Portrait').waitFor();
-  assert.deepEqual(await page.evaluate(() => window.transfers), ['portrait', 'lite']);
+  await page.getByText('Active model · General').waitFor();
+  assert.deepEqual(await page.evaluate(() => window.transfers), ['general', 'portrait']);
   await button('Retry unfinished').click();
   await page.getByText(/Download total.*0 MB/).waitFor();
-  assert.deepEqual(await page.evaluate(() => window.transfers), ['portrait', 'lite', 'lite', 'matte']);
+  assert.deepEqual(await page.evaluate(() => window.transfers), ['general', 'portrait', 'portrait', 'lite']);
 
   await page.keyboard.press('Escape');
   await page.getByRole('dialog').waitFor({ state: 'hidden' });
   const panel = page.getByRole('complementary', { name: 'Processing' });
-  await panel.getByText(/People and hair/).waitFor();
-  assert.equal(await panel.getByText(/Download Portrait/).count(), 0);
+  await panel.getByText(/Objects, pets and scenes/).waitFor();
+  assert.equal(await panel.getByText(/Download General/).count(), 0);
 
-  await setup({ fail: 'matte' });
-  for (const name of ['Portrait', 'Fine detail / ViTMatte']) await choice(name).check();
+  await setup({ fail: 'lite' });
+  for (const name of ['Portrait', 'Light']) await choice(name).check();
   await submit.click();
   await page.getByText('Verification failed.', { exact: false }).waitFor();
   await page.getByText('Active model · Portrait').waitFor();
   await button('Retry unfinished').click();
   await page.getByText(/Download total.*0 MB/).waitFor();
-  assert.deepEqual(await page.evaluate(() => window.transfers), ['portrait', 'matte', 'matte']);
+  assert.deepEqual(await page.evaluate(() => window.transfers), ['portrait', 'lite', 'lite']);
   await button('Continue').click();
   await page.getByText('New photos · portrait').waitFor();
 

@@ -552,7 +552,7 @@ try {
   await page.waitForFunction(() => window.settings[2] === 5);
   await page.getByRole('button', {name:'Fine detail',exact:true}).click();
   await page.getByText(/Check ViTMatte/).waitFor();
-  assert.ok(await page.getByRole('button', { name: 'Set up ViTMatte' }).isVisible());
+  assert.ok(await page.getByRole('button', { name: 'View ViTMatte status' }).isVisible());
   await save.click({ trial: true });
   assert.ok(await page.getByText(/300 × 150.*35 ms total/).isVisible());
   assert.ok(await page.getByRole('button', { name: 'Standard', exact: true }).getAttribute('title').then(text => text?.includes('source colors')));

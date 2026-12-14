@@ -79,10 +79,8 @@
       {/each}
     </div>
     <p>{modes.find(([id]) => id === edge)?.[2]}</p>
-    {#if matte?.info?.[2] === 'missing'}
-      <p>Download ViTMatte in Manage models.</p>
-    {:else if matte?.info && matte.info[2] !== 'verified'}
-      <p>Check ViTMatte in Manage models.</p>
+    {#if matte?.info && matte.info[2] !== 'verified'}
+      <p>Fine detail needs a verified local copy of ViTMatte. Use Standard or Clean edges to continue without it.</p>
     {/if}
   </div>
   {@render children?.()}

@@ -10,6 +10,7 @@ try {
   await page.addInitScript(() => {
     window.isTauri = true;
     window.requests = [];
+    window.matteStatus = 'missing';
     window.__TAURI_INTERNALS__ = {
       transformCallback: () => 1,
       invoke: async (command, args, options) => {
@@ -31,7 +32,7 @@ try {
             return 'PNG saved.';
           case 'model_catalog': return ['general', 'portrait', 'lite', 'matte'].map(id =>
             ({ id, label: id, refinement: id === 'matte', references: [] }));
-          case 'model_status': return ['https://example.invalid', 10, (args.model === 'portrait' && !window.downloaded || args.model === 'matte' && window.failMatte) ? 'missing' : 'verified', false, '0'.repeat(64)];
+          case 'model_status': return ['https://example.invalid', 10, args.model === 'matte' ? window.matteStatus : args.model === 'portrait' && !window.downloaded ? 'missing' : 'verified', false, '0'.repeat(64)];
           case 'download_model': window.downloaded = true; return;
           case 'nvidia_status': return ['Unavailable', 0];
           case 'open_photo':
@@ -39,7 +40,7 @@ try {
             return window.png = args;
           case 'process_photo':
             window.requests.push([args.model, args.edge, args.cpu]);
-            if (window.failMatte) throw { message: 'Check the refinement weights.', recovery: 'matte' };
+            if (window.matteStatus !== 'verified' && args.edge === 'matte') throw { message: 'Check the refinement weights.', recovery: 'matte' };
             window.candidate = args;
             return true;
           case 'processing_preview': return window.png;
@@ -91,6 +92,8 @@ try {
   assert.ok(await panel.getByRole('button', { name: 'Manage models' }).evaluate(el => el === document.activeElement));
   await panel.getByText(/Download Portrait/).waitFor({ state: 'hidden' });
   const edge = name => panel.getByRole('button', { name, exact: true });
+  await edge('Fine detail').press('Enter');
+  await panel.getByText(/Use Standard or Clean edges/).waitFor();
   await edge('Soft edges').press('Enter');
   const png = await page.evaluate(() => {
     const ctx = document.createElement('canvas').getContext('2d');
@@ -107,6 +110,7 @@ try {
     if (id !== 'portrait') await model.selectOption(id);
     expected.push([id, 'alpha', false]);
     await panel.getByText('Showing · ' + id + ' · CPU fallback · CUDA unavailable').waitFor();
+    if (id === 'portrait') await page.evaluate(() => window.matteStatus = 'verified');
     for (const [name, value] of [['Standard', 'standard'], ['Clean edges', 'clean'], ['Fine detail', 'matte'], ['Soft edges', 'alpha']]) {
       await edge(name).press('Enter');
       await edge(name).and(page.locator('[aria-pressed=true]')).waitFor();
@@ -185,7 +189,7 @@ try {
   await edge('Fine detail').press('Enter');
   await edge('Fine detail').and(page.locator('[aria-pressed=true]')).waitFor();
   await panel.getByLabel('Processing device').selectOption('cpu');
-  await page.evaluate(() => window.failMatte = true);
+  await page.evaluate(() => window.matteStatus = 'missing');
   await model.selectOption('general');
   await panel.getByRole('alert').filter({ hasText: /Check the refinement weights/ }).waitFor();
   await panel.getByText('Showing · lite · CPU fallback · CUDA unavailable').waitFor();
@@ -194,10 +198,16 @@ try {
   const modal = page.getByRole('dialog');
   await modal.getByText('Not installed', { exact: true }).waitFor();
   assert.equal(await modal.getByLabel('Model', { exact: true }).inputValue(), 'matte');
+  assert.equal(await modal.getByRole('button', { name: /^(Download|Repair|Retry)$/ }).count(), 0);
+  await modal.getByText(/conversion rights are under review/).waitFor();
+  await page.evaluate(() => window.matteStatus = 'invalid');
+  await modal.getByRole('button', { name: 'Rescan', exact: true }).click();
+  await modal.getByText('Invalid size or SHA-256').waitFor();
+  assert.equal(await modal.getByRole('button', { name: 'Repair', exact: true }).count(), 0);
   await modal.getByRole('button', { name: 'Close' }).press('Enter');
   await modal.waitFor({ state: 'hidden' });
-  await panel.getByText(/Download ViTMatte/).waitFor();
-  await page.evaluate(() => window.failMatte = false);
+  await panel.getByText(/Use Standard or Clean edges/).waitFor();
+  await page.evaluate(() => window.matteStatus = 'verified');
   await edge('Retry').press('Enter');
   await panel.getByText('Showing · general · CPU only').waitFor();
   assert.deepEqual(await page.evaluate(() => window.requests.at(-1)), ['general', 'matte', true]);

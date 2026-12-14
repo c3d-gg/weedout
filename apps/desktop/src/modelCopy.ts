@@ -1,3 +1,5 @@
+export const matteAvailability = 'ViTMatte downloads and repairs are unavailable while conversion rights are under review. Verified local copies still work.';
+
 export const names: Record<string, string> = {
   general: 'General', portrait: 'Portrait', lite: 'Light',
   matte: 'Fine detail / ViTMatte', nvidia: 'NVIDIA acceleration',

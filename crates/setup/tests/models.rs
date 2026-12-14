@@ -168,3 +168,26 @@ fn model_directory_and_lite_override_resolve_every_catalog_entry() {
         root.join("birefnet-general-lite.onnx")
     );
 }
+
+#[test]
+fn fine_detail_is_withheld_before_storage_or_network_access() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("existing");
+    std::fs::write(&file, b"previous").unwrap();
+    // A file as the parent prevents a real transfer even if the policy regresses.
+    let path = file.join("vitmatte.onnx");
+    let (_cancel, cancelled) = tokio::sync::mpsc::channel(1);
+    let result = tokio::runtime::Builder::new_current_thread()
+        .build()
+        .unwrap()
+        .block_on(weedout_setup::download(
+            weedout_setup::Asset::Matte,
+            &path,
+            cancelled,
+            |_| panic!("unexpected transfer"),
+        ));
+    assert_eq!(
+        result,
+        Err("ViTMatte downloads are unavailable while conversion rights are under review.")
+    );
+}

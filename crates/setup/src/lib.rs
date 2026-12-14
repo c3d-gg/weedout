@@ -249,7 +249,10 @@ pub async fn download(
     const NETWORK: &str = "Download interrupted. Check your connection and retry.";
     const STORAGE: &str = "Cannot save the model. Check free space and folder permissions.";
     const INVALID: &str = "Size or SHA-256 verification failed. Retry the download.";
-    let (model, source) = asset.release();
+    let Asset::Segmenter(id) = asset else {
+        return Err("ViTMatte downloads are unavailable while conversion rights are under review.");
+    };
+    let (model, source) = id.release();
     let transfer = async {
         let mut download = model.begin(path).map_err(|_| STORAGE)?;
         let client = reqwest::Client::builder()
