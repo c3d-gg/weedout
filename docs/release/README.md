@@ -25,6 +25,7 @@ GPU, system ONNX installation or personal files are needed.
 
 ```sh
 node scripts/source.mjs
+node scripts/notices.test.mjs --inputs
 pnpm install --frozen-lockfile
 pnpm -r build
 node scripts/package.test.mjs
@@ -95,8 +96,26 @@ cutout and closing. A successful export can precede a shutdown crash.
    notices and source obligations separately for each binary. Include
    the project MIT license, rembg, shadcn-svelte, PyMatting, both ONNX notices
    and `DEPENDENCIES.txt`. Run `node scripts/notices.test.mjs <extracted-folder>`
-   to repeat the attribution check against the extracted archive.
+   from the matching checkout to repeat the attribution check against
+   the extracted archive. Append `--fixtures` to also test damaged copies.
    The source attribution index alone cannot clear binary distribution.
+
+## Reviewing a notice failure
+
+Contributor CI checks both lockfiles and the reviewed source and SDK
+sections of `THIRD_PARTY.md` offline. Both portable jobs check the
+extracted files and exercise omissions, stale links, changed versions,
+weights and NVIDIA libraries on a temporary copy before upload.
+Publication depends on both jobs passing.
+
+Compare a changed report with the [distribution audit](audit.md) on
+its native target. After removal of ZIP extraction the Windows and Ubuntu
+reports dropped only `zip` and `zlib-rs`, leaving 259 and 287 Rust entries.
+Check the dependency graph, complete upstream texts, source downloads,
+checksums and patches before revising the [reviewed hashes](../../scripts/notices.test.mjs).
+The checks normalize CRLF to LF and ignore the desktop version line in
+`Cargo.lock`. Review even prose changes within pinned sections. Record
+live source verification and licensing decisions separately in the audit.
 
 ## Update rehearsal
 
