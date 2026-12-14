@@ -1,7 +1,9 @@
 """Native X11 regression for the portable app. Run via linux-input.sh only."""
 import base64
+import ctypes
 import os
 from pathlib import Path
+import signal
 import subprocess as sp
 import sys
 import time
@@ -13,6 +15,51 @@ if (os.getenv("DISPLAY") != ":157" or not Path("/tmp/.X11-unix/X157").is_socket(
         or os.readlink("/proc/self/ns/net") == os.getenv("OUTNET", os.readlink("/proc/self/ns/net"))
         or not Path("/test/app/weedout").is_file()):
     sys.exit("Private Xvfb required")
+
+
+def supervise():
+    # Adopt orphaned WebKit helpers in a process with no other children.
+    # The driver bounds the entire shutdown, including late helper exits.
+    PR_SET_CHILD_SUBREAPER = 36
+    libc = ctypes.CDLL(None, use_errno=True)
+    if libc.prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) != 0:
+        raise OSError(ctypes.get_errno(), "Cannot monitor Weedout descendants")
+    status = sp.call(["/test/app/weedout"], cwd="/test/app")
+    print("Weedout exit", status)
+    failed = status != 0
+    web_seen = False
+    while True:
+        try:
+            child = os.waitid(os.P_ALL, 0, os.WEXITED | os.WNOWAIT)
+        except ChildProcessError:
+            break
+        # Read comm before reaping. Linux can truncate it to 15 characters.
+        name = Path(f"/proc/{child.si_pid}/comm").read_text().strip()
+        code = os.waitstatus_to_exitcode(os.waitpid(child.si_pid, 0)[1])
+        print(name, "exit", signal.Signals(-code).name if code < 0 else code)
+        # The picker leaves sandbox wrappers that are killed on teardown
+        # even when Weedout and both WebKit processes exit cleanly.
+        if name == "bwrap" and code == -signal.SIGKILL:
+            continue
+        web_seen |= name.startswith("WebKitWebProces")
+        failed |= code != 0
+    if not web_seen:
+        sys.exit("No WebKit web process exit observed")
+    sys.exit(int(failed))
+
+
+if sys.argv[1:] == ["supervise"]:
+    supervise()
+
+
+def launch():
+    return sp.Popen([sys.executable, "-u", "input.py", "supervise"])
+
+
+def check_shutdown(app):
+    if app.wait(timeout=10) != 0:
+        raise AssertionError("Weedout or helper shutdown failed")
+
 
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
@@ -145,7 +192,7 @@ with open("home/large.png", "wb") as file:
     file.truncate(64 * 1024 * 1024 + 1)
 sp.Popen([sys.executable, "input.py", "source"])
 find("Drag PNG")
-app = sp.Popen(["/test/app/weedout"], cwd="/test/app")
+app = launch()
 find("Select image")
 win = xd("search", "--onlyvisible", "--name", "^Weedout$").splitlines()[0]
 xd("windowactivate", win)
@@ -193,10 +240,10 @@ check_editor("Pasted photo")
 print("Home drop and paste passed")
 key("alt+F4")
 hit("Discard")
-assert app.wait(timeout=5) == 0
+check_shutdown(app)
 print("Private replacement and close guards passed")
 
-app = sp.Popen(["/test/app/weedout"], cwd="/test/app")
+app = launch()
 hit("Save new photos")
 sp.run(["setxkbmap", "-layout", "ru,us"], check=True)
 time.sleep(.4)
@@ -277,5 +324,5 @@ for count, control in [(6, "Search filenames"), (7, "Tags for drop.png")]:
     find(f"Library ({count})")
     print(control, "text paste and focused drop passed")
 key("alt+F4")
-assert app.wait(timeout=5) == 0
+check_shutdown(app)
 print("Picker and retention passed")

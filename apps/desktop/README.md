@@ -88,6 +88,13 @@ Run the shell wrapper only. It drives a synthetic GTK source, Ctrl+V,
 the file picker, invalid inputs, Library saves and private close choices.
 It needs no model. It does not cover Wayland or clipboard export.
 
+Each launch has its own Linux child subreaper. After closing the window,
+the journey waits up to ten seconds for Weedout and its adopted descendants.
+A nonzero exit, signal, timeout or missing WebKit web process exit fails the
+journey. The only exception is SIGKILL from a `bwrap` sandbox wrapper at
+teardown, which is logged. Check both shutdowns. A single clean run cannot rule
+out an intermittent crash. Repeat the shell command with the same build.
+
 ## Windows header and placement
 
 Drag the empty header or the Weedout wordmark to move the window.

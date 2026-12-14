@@ -164,6 +164,44 @@ run 3 and SIGSEGV on runs 4 and 5 in the web process. This predates the
 candidate here. The cause and impact on clean Ubuntu remain unresolved.
 Do not treat the foreground exit code alone as a clean shutdown.
 
+**Shutdown isolation · #52 and #22.** Rechecked the same v0.1.1 tarball
+from a fresh extraction in private WSL X11. One of five matching exports
+ended in a web process SIGSEGV. Skipping export still reproduced it.
+Open the synthetic saved cutout without models, wait for “Run again”,
+then close with Alt+F4. In ten launches Weedout and the network helper
+returned zero, but the web process had three SIGABRT and three SIGSEGV
+exits. Twelve closes from empty Home were clean.
+
+Standalone GTK 3 WebKit2 controls under the same overlay had 15 clean
+closes each with plain HTML and with a canvas drawing the synthetic PNG.
+These controls omit Tauri and most editor activity. Reversing dependency
+overlay priority still gave five web process crashes in ten reopens.
+Replacing overlays with individual read-only mounts of host libraries
+and missing extracted dependencies gave two clean sets of ten reopens.
+WebKit, Mesa EGL/GLX and software DRI file hashes matched the reversed
+overlay. The mount layout and available files also changed, so this
+does not isolate OverlayFS or represent a stock Ubuntu installation.
+In separate diagnostic runs, setting only
+`WEBKIT_DISABLE_COMPOSITING_MODE=1` or only
+`WEBKIT_DISABLE_DMABUF_RENDERER=1` gave ten clean reopens each.
+Rendering or timing may matter. These samples do not establish the faulty
+component or justify changing production settings.
+
+The [private Linux journey](apps/desktop/README.md#ubuntu-native-input)
+now checks both shutdowns with a dedicated subreaper per launch. It waits
+for all adopted descendants and requires a web process exit. It cannot
+inspect children already reaped by another process. Two scratch replays
+failed on reopens four and six with `Weedout exit 0` and
+`WebKitWebProces exit SIGSEGV`. The full input journey also caught
+SIGSEGV in **both** Weedout and the web process on the second close
+after the focused tag drop. On a repeat, only two `bwrap` wrappers
+received SIGKILL while Weedout and both WebKit helpers exited cleanly.
+The journey logs that specific wrapper signal without failing on it.
+The final full journey passed with default settings and again with
+compositing disabled for diagnosis. Both recorded clean Weedout, web
+and network exits on both closes.
+Keep shutdown open pending a clean Ubuntu comparison and crash traces.
+
 **Preservation.** On each platform, extracted the verified v0.1.0 release
 and candidate side by side in scratch space. Removed only the candidate
 folder after testing. Rechecked SHA-256 for the 11 older program files,
