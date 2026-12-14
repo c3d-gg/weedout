@@ -295,6 +295,23 @@ impl Workspace {
 use weedout_application::{Library, Save};
 
 impl Workspace {
+    pub fn save_to_library(
+        &mut self,
+        photo_id: u32,
+        library: &Library,
+        name: &str,
+    ) -> Result<(), &'static str> {
+        let session = self
+            .active
+            .as_mut()
+            .filter(|_| self.photo_id == photo_id)
+            .ok_or("Photo changed. Try again.")?;
+        if !library.attach(session, name) {
+            return Err("Check the current save or finish editing and try again.");
+        }
+        Ok(())
+    }
+
     pub fn remove_project(&mut self, library: &Library, id: &str) -> Result<bool, &'static str> {
         library
             .remove(id, self.active.as_mut())

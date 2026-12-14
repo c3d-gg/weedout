@@ -270,6 +270,8 @@ try {
         if (command === 'export_photo') {
           window.lastExport = bytes;
           if (window.delay) await new Promise(resolve => window.resumeExport = resolve);
+          if (bytes.copy && window.denyCopy)
+            throw 'Couldn’t copy. Retry when the clipboard is available or save a PNG.';
           if (bytes.copy) return 'Copied image.';
           if (!window.cancelled) {
             window.cancelled = true;
@@ -348,6 +350,27 @@ try {
   await page.getByRole('button', { name: 'Erase' }).waitFor();
   assert.deepEqual(await page.evaluate(() => window.commands), ['open_photo', 'process_photo', 'processing_preview', 'accept_processing', 'edit_state']);
   await checkBackdrop(page);
+  const output = page.getByRole('img', { name: 'PNG preview' });
+  const background = page.getByLabel('Export background');
+  await background.selectOption('solid');
+  await page.getByLabel('Background color').fill('#0000ff');
+  await page.getByRole('button', { name: 'White', exact: true }).click();
+  for (const view of ['Compare', 'Mask']) {
+    await page.getByRole('button', { name: view, exact: true }).click();
+    const shot = await output.screenshot({ animations: 'disabled' });
+    const pixel = await page.evaluate(async data => {
+      const image = new Image();
+      image.src = 'data:image/png;base64,' + data;
+      await image.decode();
+      const ctx = document.createElement('canvas').getContext('2d');
+      ctx.drawImage(image, 0, 0);
+      return [...ctx.getImageData(image.width / 2, image.height / 2, 1, 1).data];
+    }, shot.toString('base64'));
+    assert.ok(pixel[0] >= 127 && pixel[0] <= 129 && pixel[1] === 0 &&
+      pixel[2] >= 126 && pixel[2] <= 128 && pixel[3] === 255, String(pixel));
+  }
+  await background.selectOption('transparent');
+  await page.getByRole('button', { name: 'Compare', exact: true }).click();
   const next = page.getByRole('combobox', { name: 'Next model' });
   const initial = await next.inputValue();
   const other = initial === 'general' ? 'lite' : 'general';
@@ -467,6 +490,8 @@ try {
   await page.evaluate(() => window.delay = true);
   await save.click();
   await page.waitForFunction(() => window.resumeExport);
+  await page.getByText('Saving PNG…').waitFor();
+  assert.equal(await page.getByText('PNG saved.').count(), 0);
   assert.ok(await reset.isDisabled());
   assert.ok(await rerun.isDisabled());
   await page.evaluate(() => { window.delay = false; window.resumeExport(); });
@@ -476,9 +501,14 @@ try {
   await save.click();
   await page.getByRole('alert').filter({ hasText: 'another folder' }).waitFor();
   await page.getByRole('button', { name: 'Mask', exact: true }).click();
-  await save.click();
+  await page.keyboard.press('Control+s');
   await page.getByText('PNG saved.').waitFor();
   assert.deepEqual(await page.evaluate(() => window.lastExport), { photoId: 1, copy: false, background: null });
+  await page.evaluate(() => window.denyCopy = true);
+  await page.getByRole('button', { name: 'Copy image' }).click();
+  await page.getByRole('alert').filter({ hasText: 'clipboard is available' }).waitFor();
+  assert.equal(await page.getByText(/Copied image/).count(), 0);
+  await page.evaluate(() => window.denyCopy = false);
   await page.getByRole('button', { name: 'Cutout', exact: true }).click();
   await page.getByLabel('Preview HEX').fill('#abcdef');
   await save.click();
@@ -486,6 +516,7 @@ try {
   await page.getByRole('button', { name: 'Copy image' }).click();
   assert.deepEqual(await page.evaluate(() => window.lastExport), { photoId: 1, copy: true, background: null });
   await page.getByLabel('Export background').selectOption('solid');
+  assert.equal(await page.getByText(/Copied image/).count(), 0);
   await page.getByLabel('Background color').fill('#123456');
   await save.click();
   assert.deepEqual(await page.evaluate(() => window.lastExport), { photoId: 1, copy: false, background: [18, 52, 86] });

@@ -25,8 +25,12 @@ try {
             if (args.event === 'tauri://resize' && location.search === '?maximized')
               throw new Error('Resize events unavailable');
             if (args.event === 'tauri://resize') resized = callbacks[args.handler - 1];
+            if (args.event === 'save-changed') window.saveChanged = callbacks[args.handler - 1];
             return args.handler;
-          case 'library_entries': return location.search === '?recent'
+          case 'library_entries':
+            window.reads = (window.reads || 0) + 1;
+            if (window.persisted) return [{ id: 'saved', name: 'private.png', favorite: false, tags: [], imported_us: 1 }];
+            return location.search === '?recent'
             ? ['updated', 'two', 'three', 'four', 'five', 'six'].map((id, i) =>
                 ({ id, name: id + '.png', favorite: false, tags: [], imported_us: i + 1 }))
             : [];
@@ -41,7 +45,12 @@ try {
             ctx.fillRect(110, 40, 80, 70);
             return (await new Promise(done => canvas.toBlob(done))).arrayBuffer();
           }
-          case 'save_status': return ['safe', ''];
+          case 'save_to_library':
+            window.request = args;
+            window.statusPair = ['saving', 'Saving to Library…'];
+            return;
+          case 'retry_save': window.statusPair = ['saving', 'Saving to Library…']; return;
+          case 'save_status': return window.statusPair || ['safe', ''];
           case 'result_preview': return new ArrayBuffer(0);
           case 'open_photo': {
             const input = new Blob([args]);
@@ -117,6 +126,27 @@ try {
   assert.equal(await page.getByRole('group', { name: 'Recent images' }).count(), 0);
   await page.getByRole('button', { name: /Resume edit Private photo/ }).press('Enter');
   await page.getByRole('img', { name: 'private.png' }).waitFor();
+  const reads = await page.evaluate(() => window.reads);
+  await page.getByRole('button', { name: 'Save to Library', exact: true }).press('Enter');
+  await page.getByText('Saving to Library…').waitFor();
+  assert.deepEqual(await page.evaluate(() => window.request), { photoId: 1, name: 'private.png' });
+  await page.evaluate(() => {
+    window.statusPair = ['failed', 'Library unavailable. Reconnect storage and retry.'];
+    window.saveChanged({ payload: null });
+  });
+  await page.getByRole('button', { name: 'Retry save' }).click();
+  await page.getByText('Saving to Library…').waitFor();
+  assert.equal(await page.evaluate(() => window.reads), reads);
+  assert.equal(await page.getByText('Saved to Library').count(), 0);
+  await page.evaluate(() => {
+    window.persisted = true;
+    window.statusPair = ['safe', 'Saved to Library'];
+    window.saveChanged({ payload: null });
+  });
+  await page.getByText('Saved to Library').waitFor();
+  await button('← Home').click();
+  await page.getByRole('group', { name: 'Recent images' }).getByRole('button', { name: 'private.png' }).waitFor();
+  assert.equal(await page.getByRole('checkbox', { name: /Save new photos/ }).isChecked(), false);
   for (const [event, format] of [['paste', 'jpeg'], ['drop', 'webp']]) {
     await page.reload();
     await select.evaluate(async (el, [event, format]) => {

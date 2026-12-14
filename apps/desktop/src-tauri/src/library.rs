@@ -27,6 +27,31 @@ pub async fn save_status(
 }
 
 #[tauri::command]
+pub async fn save_to_library(
+    workspace: tauri::State<'_, State>,
+    library: tauri::State<'_, Library>,
+    window: tauri::Window,
+    photo_id: u32,
+    name: String,
+) -> Result<(), &'static str> {
+    let library = library.inner().clone();
+    let state = workspace.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let selected = library
+            .selected()
+            .map_err(|_| "Check Library settings and try saving again.")?;
+        state
+            .lock()
+            .map_err(|_| FAILED)?
+            .save_to_library(photo_id, &selected, &name)?;
+        schedule(state, window);
+        Ok(())
+    })
+    .await
+    .map_err(|_| FAILED)?
+}
+
+#[tauri::command]
 pub async fn retry_save(
     workspace: tauri::State<'_, State>,
     window: tauri::Window,

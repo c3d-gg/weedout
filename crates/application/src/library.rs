@@ -287,6 +287,18 @@ impl Library {
 
     pub fn import(&self, name: &str, photo: impl Into<DynamicImage>) -> Option<Session> {
         let mut session = Session::open_image(photo.into())?;
+        self.attach(&mut session, name).then_some(session)
+    }
+
+    /// Start retaining this session without replacing its document or undo history.
+    pub fn attach(&self, session: &mut Session, name: &str) -> bool {
+        if session.storage.is_some()
+            || session.preview.is_some()
+            || session.processing_current()
+            || session.exporting.upgrade().is_some()
+        {
+            return false;
+        }
         let id = Uuid::new_v4().to_string();
         session.storage = Some(Storage {
             library: self.clone(),
@@ -306,7 +318,7 @@ impl Library {
             writing: Default::default(),
             saved: None,
         });
-        Some(session)
+        true
     }
 
     pub fn entries(&self) -> io::Result<Vec<Entry>> {

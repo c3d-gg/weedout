@@ -406,6 +406,7 @@ fn main() {
             input_linux::release_input,
             open_reference,
             library::document_status,
+            library::save_to_library,
             library::retry_save,
             library::save_status,
             library::close_document,

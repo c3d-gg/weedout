@@ -54,6 +54,52 @@ fn private_work_never_enters_library_and_discard_cannot_interrupt_export() {
 }
 
 #[test]
+fn explicitly_saved_private_cutout_reopens_and_exports_offline() {
+    let dir = tempfile::tempdir().unwrap();
+    let lib = Library::new(dir.path());
+    let mut bytes = Cursor::new(Vec::new());
+    image::RgbaImage::from_pixel(4, 3, image::Rgba([255, 0, 0, 128]))
+        .write_to(&mut bytes, ImageFormat::Png)
+        .unwrap();
+    let mut w = Workspace::default();
+    w.open(1, bytes.get_ref()).unwrap();
+    let mut worker = Processor::with_loader(|| Ok(Synthetic(255)));
+    let done = w.start(1, Mode::Cpu).unwrap().run(&mut worker, |_| {});
+    w.finish(done).unwrap();
+    drop(worker);
+    assert!(w.save_to_library(2, &lib, "wrong.png").is_err());
+    assert!(w.next_save().is_none());
+    w.save_to_library(1, &lib, "red.png").unwrap();
+    assert!(w.save_to_library(1, &lib, "duplicate.png").is_err());
+    let save = w.next_save().unwrap();
+    assert_eq!(w.status().0, "saving");
+    assert!(lib.entries().unwrap().is_empty());
+    w.saved(save.write());
+    assert_eq!(w.status().0, "safe");
+    drop(w);
+
+    let entries = lib.entries().unwrap();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].name, "red.png");
+    let mut offline = Workspace::default();
+    offline.reopen(3, &lib, &entries[0].id, false).unwrap();
+    for (name, background, pixel) in [
+        ("alpha.png", None, [255, 0, 0, 128]),
+        ("solid.png", Some([0, 0, 255]), [128, 0, 127, 255]),
+    ] {
+        let path = dir.path().join(name);
+        let mut job = offline.start_export(3).unwrap();
+        if let Some(rgb) = background {
+            job = job.on_background(rgb);
+        }
+        offline.finish_export(job.write(&path)).unwrap();
+        assert_eq!(image::open(path).unwrap().into_rgba8()[(0, 0)].0, pixel);
+    }
+    offline.adjust(3, [10, 0, 0], true).unwrap();
+    assert!(offline.next_save().is_some());
+}
+
+#[test]
 fn failed_save_blocks_replacement_until_retry_or_explicit_discard() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("storage");

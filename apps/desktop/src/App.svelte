@@ -119,6 +119,23 @@
   }
 
   let check = 0;
+  async function saveToLibrary() {
+    if (!photo || photo.saved || busy) return;
+    busy = true;
+    error = '';
+    try {
+      await invoke('save_to_library', { photoId: photo.id, name: photo.name });
+      photo.saved = true;
+      status = ['saving', 'Saving to Library…'];
+      // The worker may already have emitted its completion event.
+      void checkSave();
+    } catch (reason) {
+      error = typeof reason === 'string' ? reason : 'Couldn’t start saving. Try again.';
+    } finally {
+      busy = false;
+    }
+  }
+
   async function checkSave(retry = false) {
     if (!photo?.saved) return;
     const request = ++check;
@@ -481,7 +498,7 @@
         <div class="editor-panel">
           {#if photo.result}
             <fieldset disabled={openingPhoto || photo.running || photo.editing || adjusting || photo.displayed !== photo.result} class="min-w-0 shrink-0 rounded-2xl border border-line bg-panel p-2 md:order-last">
-              <Export photoId={photo.id} bind:busy={exporting} />
+              <Export photoId={photo.id} result={photo.result} bind:busy={exporting} />
             </fieldset>
           {/if}
           {#if previewFailed}
@@ -509,10 +526,15 @@
     {/snippet}
   </Models>
   {#if !home && photo}
-    <p class="flex min-w-0 flex-wrap justify-center flex-1 gap-x-3 px-2 text-xs">
+    <div class="flex min-w-0 flex-wrap items-center justify-center flex-1 gap-x-3 px-2 text-xs">
       {#if error}<span role="alert" class="text-error">{error}</span>{/if}
       <span class="truncate">{photo.name}</span>{@render saveState()}
-    </p>
+      {#if !photo.saved}
+        <button class="text-lavender underline underline-offset-2 disabled:opacity-50"
+          disabled={busy || exporting || adjusting || photo.editing || photo.running || photo.reconciling}
+          onclick={saveToLibrary}>Save to Library</button>
+      {/if}
+    </div>
   {/if}
   {#if home}
     <Storage refresh={refreshLibrary} />
