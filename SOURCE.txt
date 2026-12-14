@@ -185,3 +185,4 @@ scripts/startup.py
 SECURITY.md
 SOURCE.txt
 THIRD_PARTY.md
+WINDOW-CHECKS.md
