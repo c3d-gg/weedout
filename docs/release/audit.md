@@ -66,6 +66,123 @@ absent from the packages. The new archive check failed against both downloads.
 Existing users can get checksummed notices and source instructions for
 [Windows](../../corrections/v0.1.0/windows.md) and [Ubuntu](../../corrections/v0.1.0/ubuntu.md).
 
+## Published v0.1.1 dependency verification · #58
+
+On 14 December 2026 we matched the [release](https://github.com/c3d-gg/weedout/releases/tag/v0.1.1)
+digests and compared all 12 files in each archive against the extracted
+copies. Use tag `bf20dbff85950fa889767d88405e9aba83581918` for this check.
+Earlier private builds below have different hashes.
+
+| Archive | SHA-256 |
+| --- | --- |
+| Weedout-0.1.1-windows-x64.zip | `aae2ae780907cfc0e232445bfb767f6b01907684e02dd13f57c39dc7aa7ddb3b` |
+| Weedout-0.1.1-ubuntu-amd64.tar.gz | `0dcdd07696d3ffbe2ba74a8c7e717aa33fea3bf7fcc751400b14a452640e1ffd` |
+
+Both contain the same file roles as v0.1.0 plus `DEPENDENCIES.txt`.
+Neither includes standalone models, GPU libraries or wheels. Both passed
+the tagged `node scripts/notices.test.mjs <extracted-directory>`. Use
+the current test on new packages because it also requires rembg credit.
+
+### Embedded assets and Rust notices
+
+1. Run `pnpm install --frozen-lockfile` and `pnpm -r build` with Node 24
+   and pnpm 11.20.0. We used Windows checkouts with CRLF for the ZIP and
+   LF for the tarball. Compress each `apps/desktop/dist/assets` file with
+   brotli 9.1.5 `BrotliCompress`, default parameters except quality 9,
+   as in tauri-codegen 2.8.1. All four byte sequences occurred in each
+   respective executable, including both SVGs, `index-Cq0sgEk8.css` and
+   `index-CQ2zou5O.js` (Windows) or `index-wz6YfOlE.js` (Ubuntu).
+   The Vite report covers @tauri-apps/api, bits-ui, clsx, inline-style-parser,
+   runed, style-to-object, svelte-toolbelt, svelte and tabbable. The report
+   and Tailwind CSS 4.3.5 license matched both packages. Vite and the
+   Tailwind compiler run at build time. Tauri also supplies initialization
+   scripts through the Rust crate, outside the Vite report.
+2. On each native host run `cargo tree --locked -p weedout --features custom-protocol --target "$target" --edges normal --prefix none`.
+   Compare unique registry name/version pairs with the source links, then
+   run `node scripts/notices.mjs <win32-or-linux> <empty-directory>`.
+   The complete reports matched after CRLF normalization. Windows
+   (`x86_64-pc-windows-msvc`) had 261 entries and Ubuntu
+   (`x86_64-unknown-linux-gnu`) had 289. Targeting Linux from Windows
+   adds winapi-util, windows-link and windows-sys via host dependencies.
+   With `--edges normal,no-proc-macro` the counts were 202 and 226.
+   Of the five MPL entries only option-ext remained on both graphs.
+   Preserve all five because generators can contribute output.
+3. For each of the 314 distinct versions we hashed the cached `.crate`
+   against the tagged Cargo.lock and matched recursively collected license,
+   copying, copyright, notice and unlicense texts to its section. This
+   includes brotli and dpi combined terms, ICU compiled normalization and
+   property data notices and Unicode terms. web_atoms builds name and
+   entity tables through host tools. Its inclusion in the full graph
+   cannot prove the tables survived linking. The tagged tests cover the
+   additional queue, JPEG, keyboard and Ubuntu raw-field headers.
+   The [supplemental credits](../../THIRD_PARTY.md#additional-source-credits-for-both-platforms)
+   preserve dated BSD lines missing from the root texts and credits from
+   scripts and macros. The image doc macro attaches README documentation
+   to an empty extern block. The uuid wasm RNG and keyboard-types
+   documentation diagrams were outside these native targets.
+
+### Native dependencies
+
+Inspect PE imports (including delay imports) and ELF `DT_NEEDED` for
+each executable and both adjacent libraries, for example with `objdump -p`
+and `readelf -d`. Weedout loads ORT by path. Both CPU libraries and the
+two ORT texts on each platform matched the corresponding entries from
+the [pinned Microsoft archives](../../scripts/runtime.mjs) byte for byte.
+
+- Windows imports system and Universal CRT functions. ORT also imports
+  MSVCP140, MSVCP140_1, VCRUNTIME140 and VCRUNTIME140_1 across the pair.
+  Visual C++ and the WebView2 Runtime are prerequisites. The executable
+  contains UTF-16 WebView2 channel identifiers. The MSVC crate requests
+  the static loader and its x64 library matched the [SDK digest](../../THIRD_PARTY.md#windows-x64-static-webview2-loader).
+  Both packages contained the complete SDK LICENSE and NOTICE after
+  whitespace normalization. No SDK tools or separate loader DLL shipped.
+- Ubuntu imports system GTK 3, WebKitGTK and JavaScriptCore 4.1,
+  libsoup 3, GLib/GIO, Cairo, OpenSSL 3 and D-Bus 1, among others.
+  ORT uses system C and C++ runtime libraries. The libdbus-sys vendor
+  COPYING files in the report do not imply a bundled D-Bus library.
+  ELF symbols include the JPEG encoder and IJG transform. The Windows
+  symbol evidence below concerns a private build.
+
+### Corresponding source and outstanding evidence
+
+On both reports take the five URLs immediately below MPL-2.0 headings.
+Use `curl -fLsS -o source.crate "$url"`, then `sha256sum source.crate`
+and compare with the name/version checksum in the tagged Cargo.lock.
+All five downloads passed without authentication. The exact links and
+digests are also in the [source table](../../corrections/v0.1.0/source.md#mozilla-public-license-20)
+for the identical versions of cssparser, cssparser-macros, dtoa-short,
+option-ext and selectors. Weedout applies no crate patches.
+
+We verified the [Eigen downloads and patch order](../../THIRD_PARTY.md#eigen-source-for-onnx-runtime-1260).
+The GitHub ZIP passed both hashes. Both patches matched the ORT tag and
+applied cleanly in order, changing RandomImpl.h and the ZVector Complex,
+MathFunctions and PacketMath headers. The [patch hashes](../../corrections/v0.1.0/source.md#eigen-source-for-onnx-runtime-1260)
+also match. GitLab returned HTTP 403 for the port's archive URL. Its API
+tarball (SHA-256 `734d6e706b5c8a547ea8899ef2ada46ca73252b36c19d883ee29f9f028b8142e`)
+matched the unpatched ZIP by relative path and file content. This checks
+source access but leaves the port's specific archive SHA-512 unverified.
+
+Both CPU archives record `8c546c37b43caaca1fa25db430dab94b901cf277`
+in GIT_COMMIT_ID, matching ORT v1.26.0. The optional Windows cp312 GPU
+wheel matched the [manifest](../../crates/acceleration/src/cuda.json), including
+all three selected DLLs and both notices. Search each runtime's printable
+strings for `ORT Build Info` and `vcpkg`. All three report `8c546c37b4`.
+The evidence agrees with the following Azure build templates.
+
+| ORT 1.26.0 runtime | Binary evidence | Template requesting vcpkg |
+| --- | --- | --- |
+| Windows CPU | RelWithDebInfo, vcpkg_installed protobuf headers | [win-ci](https://github.com/microsoft/onnxruntime/blob/v1.26.0/tools/ci_build/github/azure-pipelines/templates/win-ci.yml#L184-L187) |
+| Linux CPU | Release, vcpkg buildtrees for ONNX | [c-api-linux-cpu](https://github.com/microsoft/onnxruntime/blob/v1.26.0/tools/ci_build/github/azure-pipelines/templates/c-api-linux-cpu.yml#L84) |
+| Windows GPU | Release, vcpkg_installed protobuf headers in onnxruntime.dll | [py-win-gpu](https://github.com/microsoft/onnxruntime/blob/v1.26.0/tools/ci_build/github/azure-pipelines/stages/py-win-gpu-stage.yml#L126-L127) |
+
+**Open for the release maintainer under #63.** Obtain Microsoft's resolved
+Eigen port, source digest and patch record for each build, including the
+CUDA provider. Other dependencies' paths cannot establish Eigen selection.
+The overlay labels itself 3.4.0 but fetches the revision above. No patch
+list appears in its portfile. Seek counsel on source delivery to v0.1.0
+and v0.1.1 recipients and any release using these same inputs before
+claiming clearance. Recheck changed inputs and final v0.1.2 packages.
+
 ## Candidate and remaining decisions
 
 The maintainer authorized shipping v0.1.1 as-is with the limitations
@@ -74,16 +191,6 @@ remain unmet and third-party licensing review continues separately.
 
 See [verification](verification.md) for outstanding checks.
 
-- [Dependency notices](../../THIRD_PARTY.md#dependency-review) cover Vite's nine
-  JavaScript packages, Tailwind CSS and the locked normal Rust graph. The
-  Windows-hosted audit collected 261 registry crates for MSVC and 292 for
-  Linux including host dependencies. Compare the native Linux build before
-  release. Confirm MPL source availability, combined terms, nested notices
-  and any code incorporated by generators or native libraries independently.
-- MSVC webview2-com-sys 0.39.1 links WebView2LoaderStatic. Review the
-  Microsoft SDK loader terms separately from Bill Avery's Rust bindings.
-  Check the system WebView2 and VC++ prerequisites, Ubuntu WebKitGTK, GTK,
-  D-Bus and OpenSSL linkage and ONNX component obligations on the final binaries.
 - The [model catalog](../../THIRD_PARTY.md#model-downloads) records the
   verified BiRefNet author exports and MIT weight terms. Review training
   data separately. ViTMatte downloads and repairs remain disabled pending

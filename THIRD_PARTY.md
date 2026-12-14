@@ -64,6 +64,16 @@ these repository roots at the revisions recorded in .cargo_vcs_info.json.
 For selectors and clipboard-win the standard MPL-2.0 and Boost 1.0 texts
 come from cssparser and error-code respectively.
 
+### Rust source for portable builds
+
+In `DEPENDENCIES.txt`, find the name and version, then download the URL
+on the next line. Each .crate file is a gzip-compressed tar archive.
+Compare its SHA-256 with the matching `checksum` in the release tag's
+`Cargo.lock` and extract with `tar -xzf source.crate`. Weedout applies
+no changes to the five MPL-2.0 crates in v0.1.1 (cssparser 0.38.0,
+cssparser-macros 0.7.1, dtoa-short 0.3.5, option-ext 0.2.0 and
+selectors 0.41.0). The cssparser section includes the full MPL text.
+
 ### Inline source notices
 
 The filename scan misses notices inside Rust files. [Packaging](scripts/notices.mjs)
@@ -78,13 +88,40 @@ and comment boundaries together on upgrades.
 | Both | tao 0.38.0 `src/keyboard.rs` | winit and Tauri credits, changes to the two 2017 W3C UI Events documents, titles, URIs, license and short notice for `Key` and `KeyCode` |
 | Ubuntu | memoffset 0.9.1 `src/raw_field.rs` | 2020 Gilad Naaman and Ralf Jung MIT notice in addition to the 2017 root notice |
 
-These are source findings. The image JPEG encoder calls `transform::fdct`,
-while decoding uses `zune_jpeg`. JPEG import alone does not show that the
-encoder survives linking. Check both final executables and their accompanying
-files after packaging. Other open questions include host-only proc macros
-(`schemars_derive`), wasm-only credits in `uuid`, keyboard-types diagrams,
-system versus vendored libdbus, and dated headers in moxcms and pxfm.
-The scan cannot establish coverage of generated data or embedded binaries.
+### Additional source credits for both platforms
+
+Read these together with the complete license texts in the named sections
+of `DEPENDENCIES.txt`. These credits also supplement the v0.1.1 packages.
+
+- Tauri 2.13.1 initialization scripts (MIT or Apache-2.0) — Copyright 2019-2024 Tauri Programme within The Commons Conservancy.
+- web_atoms 0.3.0 table generation (MIT or Apache-2.0) — Copyright 2014-2017 The html5ever Project Developers.
+- image 0.25.10 adapts the [doc-comment](https://github.com/GuillaumeGomez/doc-comment)
+  macro (MIT) — Copyright (c) 2018 Guillaume Gomez.
+- schemars_derive 0.8.22 uses a regex helper at compile time
+  (`src/regex_syntax.rs`, MIT) — Copyright (c) 2014 The Rust Project Developers.
+
+The following source headers supplement the BSD three-clause conditions
+and disclaimer in the moxcms 0.8.2 and pxfm 0.2.1 sections. Dates follow
+the source, including the December 2026 header.
+
+```text
+moxcms 0.8.2
+Copyright 2024 (c) the Radzivon Bartoshyk. All rights reserved.
+Copyright (c) Radzivon Bartoshyk 2/2025. All rights reserved.
+Copyright (c) Radzivon Bartoshyk 3/2025. All rights reserved.
+Copyright (c) Radzivon Bartoshyk 5/2025. All rights reserved.
+Copyright (c) Radzivon Bartoshyk 12/2025. All rights reserved.
+
+moxcms 0.8.2 and pxfm 0.2.1
+Copyright (c) Radzivon Bartoshyk 4/2025. All rights reserved.
+Copyright (c) Radzivon Bartoshyk 6/2025. All rights reserved.
+Copyright (c) Radzivon Bartoshyk 7/2025. All rights reserved.
+Copyright (c) Radzivon Bartoshyk 8/2025. All rights reserved.
+
+pxfm 0.2.1
+Copyright (c) Radzivon Bartoshyk 9/2025. All rights reserved.
+Copyright (c) Radzivon Bartoshyk 12/2026. All rights reserved.
+```
 
 ### Windows x64 static WebView2 loader
 
@@ -322,19 +359,37 @@ and `ORT-ThirdPartyNotices.txt` in the final package.
 ## Eigen source for ONNX Runtime 1.26.0
 
 The [ONNX Runtime notices](https://github.com/microsoft/onnxruntime/blob/v1.26.0/ThirdPartyNotices.txt)
-list Eigen under the Mozilla Public License 2.0. To obtain the source used by
-the [default build recipe](https://github.com/microsoft/onnxruntime/blob/v1.26.0/cmake/external/eigen.cmake),
-download the [Eigen source ZIP](https://github.com/eigen-mirror/eigen/archive/1d8b82b0740839c0de7f1242a3585e3390ff5f33/eigen-1d8b82b0740839c0de7f1242a3585e3390ff5f33.zip)
-pinned in the [dependency manifest](https://github.com/microsoft/onnxruntime/blob/v1.26.0/cmake/deps.txt)
-(SHA-1 `05b19b49e6fbb91246be711d801160528c135e34`). Extract it and apply
-[s390x-build.patch](https://raw.githubusercontent.com/microsoft/onnxruntime/v1.26.0/cmake/patches/eigen/s390x-build.patch)
-then [s390x-build-werror.patch](https://raw.githubusercontent.com/microsoft/onnxruntime/v1.26.0/cmake/patches/eigen/s390x-build-werror.patch)
-from the Eigen source root using `patch --binary --ignore-whitespace -p1` for each.
+include Eigen under MPL 2.0. Both published build recipes pin Eigen
+`1d8b82b0740839c0de7f1242a3585e3390ff5f33`. Obtain the source from the
+[Eigen source ZIP](https://github.com/eigen-mirror/eigen/archive/1d8b82b0740839c0de7f1242a3585e3390ff5f33/eigen-1d8b82b0740839c0de7f1242a3585e3390ff5f33.zip)
+(SHA-256 `6a60d76351f97132669daeeb721d6bf14b008101883ad2d687a3201c5c461eb0`)
+or [GitLab source archive](https://gitlab.com/api/v4/projects/libeigen%2Feigen/repository/archive.tar.gz?sha=1d8b82b0740839c0de7f1242a3585e3390ff5f33).
+The 1,891 files matched byte for byte after removing the archive root.
+Weedout makes no changes to these libraries.
 
-The [vcpkg build](https://github.com/microsoft/onnxruntime/blob/v1.26.0/cmake/external/onnxruntime_external_deps.cmake)
-can use an external Eigen package. The default recipe does not establish
-which Eigen sources Microsoft used or which code the Windows and Linux CPU
-binaries or optional Windows GPU wheel contain.
+**Likely release route for Windows and Linux CPU and the optional Windows GPU wheel.**
+Extract the source without applying either patch below. Microsoft's
+[vcpkg configuration](https://github.com/microsoft/onnxruntime/blob/v1.26.0/cmake/vcpkg-configuration.json)
+selects the [Eigen port](https://github.com/microsoft/onnxruntime/blob/v1.26.0/cmake/vcpkg-ports/eigen3/portfile.cmake).
+It lists no source patches. It adjusts the installed CMake target check and
+copies headers into the include directory. The three runtime binaries report
+commit `8c546c37b4` and contain vcpkg paths for other dependencies.
+The [build switch](https://github.com/microsoft/onnxruntime/blob/v1.26.0/cmake/external/onnxruntime_external_deps.cmake#L557-L561)
+and release templates support this interpretation. We lack a per-build
+record confirming the exact Eigen headers and modifications for each binary.
+
+**Default FetchContent route.** The
+[dependency manifest](https://github.com/microsoft/onnxruntime/blob/v1.26.0/cmake/deps.txt)
+pins the ZIP above by SHA-1 `05b19b49e6fbb91246be711d801160528c135e34`.
+To reproduce the [default build recipe](https://github.com/microsoft/onnxruntime/blob/v1.26.0/cmake/external/eigen.cmake),
+download [s390x-build.patch](https://raw.githubusercontent.com/microsoft/onnxruntime/v1.26.0/cmake/patches/eigen/s390x-build.patch)
+and [s390x-build-werror.patch](https://raw.githubusercontent.com/microsoft/onnxruntime/v1.26.0/cmake/patches/eigen/s390x-build-werror.patch).
+Save them beside the extracted directory. From inside that directory run
+
+```sh
+patch --binary --ignore-whitespace -p1 < ../s390x-build.patch
+patch --binary --ignore-whitespace -p1 < ../s390x-build-werror.patch
+```
 
 ## Optional Windows x64 acceleration
 
