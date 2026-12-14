@@ -5,18 +5,19 @@
   import { invoke, isTauri } from '@tauri-apps/api/core';
   import { onMount, tick } from 'svelte';
   import { Button } from '@weedout/ui';
-  import { PhotoViewport } from '../index';
+  import PhotoViewport from './PhotoViewport.svelte';
   import Models, { openModels, type Entry as ModelEntry } from './Models.svelte';
   import Header from './Header.svelte';
   import Export from './Export.svelte';
   import Storage from './Storage.svelte';
-  import Preferences from './Preferences.svelte';
+  import Preferences, { type UpdateService } from './Preferences.svelte';
   import ProcessingPanel from './ProcessingPanel.svelte';
   import Processing from './Processing.svelte';
   import Library, { type Entry } from './Library.svelte';
   import Recent from './Recent.svelte';
   import illustration from './landscape.svg?no-inline';
 
+  let { updates }: { updates?: UpdateService } = $props();
   let viewport = $state<ReturnType<typeof PhotoViewport>>();
   let defaultEdge = $state('clean');
   let preferences: ReturnType<typeof Preferences>;
@@ -482,7 +483,7 @@
 <footer class="bottom-0 z-20 flex min-h-12 flex-wrap items-center bg-stage px-3" class:sticky={!home}>
   <Models recovery={home ? undefined : photo?.recovery} {loadCatalog} bind:model={() => model, chooseModel} {device}>
     {#snippet children(models)}
-      <Preferences bind:this={preferences} bind:retain {busy} bind:device {models} />
+      <Preferences bind:this={preferences} bind:retain {busy} bind:device {models} {updates} />
     {/snippet}
   </Models>
   {#if home}

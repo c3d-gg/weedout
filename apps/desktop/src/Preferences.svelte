@@ -1,9 +1,23 @@
+<script module lang="ts">
+  export type UpdateService = {
+    check(): Promise<{ status: 'current' | 'offline' } | { status: 'available'; version: string }>;
+    // Only expose this when the platform persists opt-in, verifies packages
+    // and applies them before a later launch. The editor cannot install.
+    automatic?: {
+      enabled: boolean;
+      setEnabled(enabled: boolean): Promise<void>;
+      prepareForNextLaunch(version: string): Promise<'deferred' | 'verificationFailed'>;
+    };
+  };
+</script>
+
 <script lang="ts">
   import { Button, DialogPrimitive as Dialog, Icon, Tabs } from '@weedout/ui';
   import Acceleration from './Acceleration.svelte';
-  import type { Snippet } from 'svelte';
+  import { onMount, untrack, type Snippet } from 'svelte';
 
-  let { device = $bindable(), retain = $bindable(), busy, models }: {
+  let { device = $bindable(), retain = $bindable(), busy, models, updates }: {
+    updates?: UpdateService;
     device: string; retain: boolean; busy: boolean; models: Snippet;
   } = $props();
   let open = $state(false);
@@ -23,6 +37,60 @@
   }
 
   let tab = $state('General');
+  let checking = $state(false);
+  let automatic = $state(untrack(() => updates?.automatic?.enabled === true));
+  let saving = $state(false);
+  let preferenceError = $state('');
+  async function changeAutomatic(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    input.checked = automatic;
+    if (!updates?.automatic || checking || saving) return;
+    saving = true;
+    preferenceError = '';
+    try {
+      await updates.automatic.setEnabled(!automatic);
+      automatic = !automatic;
+    } catch {
+      preferenceError = 'Could not save automatic updates. Try again.';
+    } finally {
+      saving = false;
+    }
+  }
+  let startup = $state(localStorage.getItem('updates.startup') === 'true');
+  $effect(() => localStorage.setItem('updates.startup', String(startup)));
+  onMount(() => { if (startup) void check(); });
+  let last = $state(localStorage.getItem('updates.last.' + __VERSION__) || 'Never');
+  async function check() {
+    if (!updates || checking || saving) return;
+    checking = true;
+    try {
+      const result = await updates.check();
+      switch (result.status) {
+        case 'current': last = 'Weedout is up to date.'; break;
+        case 'offline': last = 'Offline. Reconnect and try again.'; break;
+        case 'available': {
+          last = `Weedout ${result.version} is available.`;
+          if (automatic && updates.automatic) {
+            try {
+              const outcome = await updates.automatic.prepareForNextLaunch(result.version);
+              last += outcome === 'deferred'
+                ? ' Verified and prepared for the next launch.'
+                : ' Verification failed. Update blocked.';
+            } catch {
+              last += ' Could not prepare the update. Try again.';
+            }
+          }
+          break;
+        }
+        default: last = 'Check failed. Try again.';
+      }
+    } catch {
+      last = 'Check failed. Try again.';
+    } finally {
+      checking = false;
+    }
+    localStorage.setItem('updates.last.' + __VERSION__, last);
+  }
   let preload = $state(localStorage.getItem('processing.preload') === 'true');
   $effect(() => localStorage.setItem('processing.preload', String(preload)));
 </script>
@@ -73,8 +141,23 @@
         </Tabs.Content>
         <Tabs.Content value="Models" class="overflow-auto p-1">{#if tab === 'Models'}{@render models()}{/if}</Tabs.Content>
         <Tabs.Content value="Updates" class="overflow-auto p-1">
-          <p class="font-semibold">Weedout {__VERSION__}</p>
-          <p class="mt-1 text-muted">Update checks are unavailable in this build.</p>
+          <div class="grid gap-4">
+            <p class="font-semibold">Weedout {__VERSION__}</p>
+            {#if !updates}
+              <p class="text-muted">Update checks are unavailable in this build. No update service is configured.</p>
+            {/if}
+            <p role="status">Last check: {last}</p>
+            <Button disabled={!updates || checking || saving} onclick={check}>{checking ? 'Checking…' : 'Check now'}</Button>
+            <label><input type="checkbox" bind:checked={startup} disabled={!updates} /> Check for updates at startup</label>
+            <div>
+              <label><input type="checkbox" checked={automatic} onchange={changeAutomatic}
+                disabled={!updates?.automatic || checking || saving} /> Install updates automatically</label>
+              <p class="text-muted">{updates?.automatic
+                ? 'After a check, download and verify updates for the next launch. Editing stays uninterrupted.'
+                : 'Automatic installation is unavailable in this build.'}</p>
+              {#if preferenceError}<p role="alert" class="text-error">{preferenceError}</p>{/if}
+            </div>
+          </div>
         </Tabs.Content>
       </Tabs.Root>
     </Dialog.Content>
