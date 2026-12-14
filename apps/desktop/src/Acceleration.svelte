@@ -20,12 +20,13 @@
   let reviewing = $state(false);
   let setupButton = $state<HTMLButtonElement>();
   let cancelButton = $state<HTMLButtonElement>();
+  const modelSetup = $derived(offlineSetup.running || offlineSetup.single);
   $effect(() => {
-    if (!offlineSetup.running) untrack(checkSupport);
+    if (!modelSetup) untrack(checkSupport);
   });
 
   export function rescan() {
-    if (busy || offlineSetup.running) return;
+    if (busy || modelSetup) return;
     error = '';
     checkSupport();
   }
@@ -55,7 +56,7 @@
   }
 
   async function acceptAndInstall() {
-    if (offlineSetup.running || busy || !reviewing) return;
+    if (modelSetup || busy || !reviewing) return;
     reviewing = false;
     busy = true;
     error = '';
@@ -91,6 +92,7 @@
   <h3 class="font-semibold">Optional NVIDIA acceleration</h3>
   <div role="status" class="grid gap-2 border-t border-line pt-3">
     {#if offlineSetup.running}Offline setup in progress. Open Models to manage downloads.
+    {:else if offlineSetup.single}Model download in progress. Open Models to view progress or cancel.
     {:else if action === 'Checking'}Checking NVIDIA support…
     {:else if action === 'Unknown'}NVIDIA status unknown.
     {:else if action === 'Unavailable'}Optional CUDA setup requires a supported NVIDIA GPU and driver on Windows x64.

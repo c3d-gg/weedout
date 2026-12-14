@@ -77,11 +77,7 @@ fn remove_files(
     let worker = app.state::<super::Worker>();
     let matting = app.state::<std::sync::Arc<Mutex<weedout_application::Matting>>>();
     const BUSY: &str = "Files in use. Wait for processing and setup to finish, then retry.";
-    let _cuda = super::acceleration::DOWNLOAD.try_lock().map_err(|_| BUSY)?;
-    let transfer = models.cancel.try_lock().map_err(|_| BUSY)?;
-    if transfer.is_some() {
-        return Err(BUSY);
-    }
+    let _transfer = super::acceleration::DOWNLOAD.try_lock().map_err(|_| BUSY)?;
     let mut processor = worker.try_lock().map_err(|_| BUSY)?;
     let mut matte = matting.try_lock().map_err(|_| BUSY)?;
     models.storage(&setup).remove(component, expected)
@@ -132,6 +128,10 @@ pub async fn download_model(
     if models.external(model) {
         return Err("Clear WEEDOUT_WEIGHTS and restart before downloading.");
     }
+    // Share the transfer slot with NVIDIA setup and removal until verification finishes.
+    let _transfer = super::acceleration::DOWNLOAD
+        .try_lock()
+        .map_err(|_| "Setup or removal is already running.")?;
     let (sender, receiver) = mpsc::channel(1);
     {
         let mut cancel = models.cancel.lock().unwrap();

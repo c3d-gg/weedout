@@ -339,6 +339,16 @@ try {
   await page.getByLabel('Model', { exact: true }).selectOption('general');
   await button('Download').click();
   await page.getByText(/Downloading · 50%/).waitFor();
+  const installGpu = button('Install NVIDIA acceleration');
+  const offered = [await installGpu.isVisible()];
+  await page.getByRole('tab', { name: 'General' }).click();
+  offered.push(await installGpu.isVisible());
+  assert.deepEqual(offered, [false, false], 'NVIDIA setup must wait on both Settings tabs');
+  await page.getByText(/Model download in progress/).waitFor();
+  await page.getByRole('tab', { name: 'Models' }).click();
+  await page.getByRole('progressbar', { name: 'Model download' }).waitFor();
+  assert.ok(await button('Cancel').isEnabled());
+  assert.deepEqual(await page.evaluate(() => window.transfers), ['general']);
   await page.keyboard.press('Escape');
   await tour.click();
   await button('Next').click();

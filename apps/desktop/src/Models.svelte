@@ -132,7 +132,7 @@
   }
 
   async function download() {
-    if (offlineSetup.running || running || scanning || removing) return;
+    if (checksDisabled) return;
     const id = selected;
     const details = info[id];
     if (!details || details[3] || verified(id)) return;
@@ -174,7 +174,7 @@
   }} class="mt-4 grid grid-cols-1 gap-3 text-sm">
     <Recommendation {advice} {device} label={advice ? label(advice[0]) : ''} />
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <p>{storage ? 'Installed · ' + size(Object.values(storage).reduce<number>((sum, bytes) => sum + (bytes ?? 0), 0)) : scanning ? 'Checking storage…' : 'Storage unavailable'}</p>
+      <p>{backgroundSetup ? 'Storage will refresh after setup.' : storage ? 'Installed · ' + size(Object.values(storage).reduce<number>((sum, bytes) => sum + (bytes ?? 0), 0)) : scanning ? 'Checking storage…' : 'Storage unavailable'}</p>
       <Button variant="ghost" disabled={checksDisabled} onclick={recheck}>Rescan</Button>
     </div>
     {#if storage && Object.values(storage).includes(null)}
@@ -184,7 +184,7 @@
     {#if !scanning && entries.length && entries.every(item => item.refinement || (info[item.id] && !verified(item.id)))}
       <p>Install a removal model to process new photos. Saved edits still work offline.</p>
     {/if}
-    <Button disabled={running || scanning || removing || accelerationBusy()} onclick={() => batch = true}>Set up offline use</Button>
+    <Button disabled={running || scanning || removing || accelerationBusy()} onclick={() => batch = true}>{offlineSetup.running ? 'View setup progress' : 'Set up offline use'}</Button>
     <h3 class="font-semibold">{entry?.refinement ? 'Fine detail / ViTMatte' : 'Background removal'}</h3>
     <p>New photos · {label(model)}</p>
     <select bind:this={selector} aria-label="Model" class="w-full rounded border border-line bg-panel p-2"
