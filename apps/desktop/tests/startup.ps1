@@ -24,7 +24,7 @@ try {
             [System.Windows.Automation.Condition]::TrueCondition
         )
         $names = $elements | ForEach-Object { $_.Current.Name }
-        if (($names -contains 'Local background removal') -and ($names -contains 'Minimize') -and
+        if (($names -contains 'Remove a background') -and ($names -contains 'Minimize') -and
             ($names -contains 'Maximize') -and ($names -contains 'Close')) {
             Write-Output 'Weedout rendered the launch screen.'
             return

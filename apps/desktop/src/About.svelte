@@ -15,7 +15,7 @@
   }
 </script>
 
-<p class="my-4 text-sm text-muted">A local photo editor for removing backgrounds. Your photos stay on this device.</p>
+<p class="my-4 text-sm text-muted">Select, drop or paste a photo, then choose Remove background. Refine the mask with Erase and Restore. Save a PNG or copy the result. Your photos stay on this device.</p>
 <div class="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
   <span class="font-mono text-sm select-all">{version}</span>
   <Button onclick={copyVersion} disabled={status === 'busy'} aria-busy={status === 'busy'}>

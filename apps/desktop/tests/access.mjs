@@ -258,7 +258,7 @@ try {
       await focused(button(title));
     }
     const animated = reducedMotion === 'no-preference';
-    const drop = page.getByText('Drop a photo here');
+    const drop = page.getByText('Drop an image');
     await drop.dispatchEvent('dragover');
     const release = page.getByText('Release to open');
     await release.waitFor();
@@ -374,7 +374,7 @@ try {
       await modal.getByRole('alert').filter({ hasText: /try closing again/i }).waitFor();
       await focused(button('Keep editing'));
     };
-    await press('View library →');
+    await press('View library');
     await focused(search);
     await press('sun.png');
     await closeDuringReplace();
@@ -384,7 +384,7 @@ try {
     await button('sun.png').and(page.locator(':enabled')).waitFor();
     await focused(button('sun.png'));
     await press('Back to Home');
-    await focused(button('View library →'));
+    await focused(button('View library'));
     await button('Resume edit sun.png').waitFor();
     const chooser = page.waitForEvent('filechooser');
     await page.keyboard.press('Control+o');

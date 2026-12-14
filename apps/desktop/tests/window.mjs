@@ -50,7 +50,7 @@ async function launch(run, journey) {
     page.setDefaultTimeout(6000);
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    await page.getByText('Local background removal').waitFor();
+    await page.getByText('Remove a background').waitFor();
     const button = name => page.getByRole('banner').getByRole('button', { name, exact: true });
     // MainWindowHandle can change to a helper window while the caption is minimized.
     const hwnd = Number(native(app.pid, 'if ($app.MainWindowTitle -ne "Weedout") { throw "Expected Weedout" }; $w'));

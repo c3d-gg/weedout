@@ -104,7 +104,7 @@ async function launch(offline) {
       await page.keyboard.press('Escape');
     }
     const chooser = page.waitForEvent('filechooser');
-    await button('Open photo').click();
+    await button('Select image').click();
     const bytes = await page.evaluate(async () => {
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('2d');
