@@ -279,6 +279,9 @@ no commercial-use assurance.
 
 ### Fine detail
 
+Weedout cannot download or repair ViTMatte while conversion rights remain
+unresolved. Verified local copies still work.
+
 - **ViTMatte Small**. [rembg asset 517615076](https://api.github.com/repos/danielgatis/rembg/releases/assets/517615076)
   is `vitmatte-small-distinctions-646.onnx` (114,423,212 bytes). GitHub reports SHA-256
   `d232841ac9d9657df3e62f6c92ed425ee25df18d337245cd8b903fc1ba183631`.

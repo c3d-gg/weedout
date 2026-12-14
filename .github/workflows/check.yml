@@ -16,6 +16,7 @@ jobs:
         with:
           node-version: 24.19.0
       - run: node scripts/source.mjs
+      - run: node scripts/source.test.mjs
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
       - run: rustup toolchain install 1.100.1 --profile minimal --component rustfmt
       - run: cargo fmt --all -- --check
