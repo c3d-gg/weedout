@@ -93,7 +93,7 @@ desktop command above. Each test uses temporary copies of the model files.
 | Script and flag | Required input | Coverage |
 | --- | --- | --- |
 | `home.mjs --inference` | `WEEDOUT_WEIGHTS` (Lite) | Retry after installation and replace a photo during processing |
-| `models.mjs --offline-switch` | `WEEDOUT_WEIGHTS` (Lite) | Missing alternatives, undo and changing edges after removing Lite |
+| `models.mjs --offline-switch` | `WEEDOUT_WEIGHTS` (Lite) | Checks missing alternatives and Undo while Lite is installed, then removes Lite and switches edge modes using cached segmentation. |
 | `models.mjs --offline-general` | `WEEDOUT_GENERAL` | General alone |
 | `models.mjs --offline-portrait` | `WEEDOUT_PORTRAIT` | Portrait alone and repair after corruption |
 | `models.mjs --download` | Network access for a real download | Cancellation, retry, verification and offline inference after restart |
