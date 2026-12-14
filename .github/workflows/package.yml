@@ -57,6 +57,13 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            RELEASE.md
+            RELEASE-NOTES.md
+          sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: portable-*
@@ -73,6 +80,11 @@ jobs:
           [[ ${#win[@]} == 1 && ${win[0]} =~ ^Weedout-([0-9]+\.[0-9]+\.[0-9]+)-windows-x64\.zip$ ]]
           version="${BASH_REMATCH[1]}"
           tag="v$version"
+          [[ "$(head -n 1 ../RELEASE-NOTES.md)" == "# Weedout $version" ]]
+          grep -Fxq "Publication approved for $tag" ../RELEASE.md || {
+            echo "Review release notes and obtain maintainer authorization per RELEASE.md."
+            exit 1
+          }
           linux="Weedout-$version-ubuntu-amd64.tar.gz"
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             [[ "$GITHUB_REF_NAME" == "$tag" ]]
@@ -88,5 +100,4 @@ jobs:
             sha256sum "$file" | diff - <(tr -d '\r' < "$file.sha256")
           done
           gh release create "$tag" "${win[0]}" "${win[0]}.sha256" "$linux" "$linux.sha256" \
-            --target "$GITHUB_SHA" --title "Weedout $version" --generate-notes \
-            --notes "Download the Windows x64 ZIP or Ubuntu amd64 tarball below. Extract the entire folder before launching Weedout. Models are downloaded separately in Settings. See [installation requirements](https://github.com/$GH_REPO/blob/$tag/PACKAGING.md)."
+            --target "$GITHUB_SHA" --title "Weedout $version" --notes-file ../RELEASE-NOTES.md

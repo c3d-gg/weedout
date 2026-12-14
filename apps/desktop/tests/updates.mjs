@@ -15,6 +15,20 @@ try {
     await page.getByRole('tab', { name: 'Updates' }).click();
   };
   const requests = () => page.evaluate(() => window.requests);
+  // Each navigation starts with one undoable correction. Keep this in the
+  // driver so it can also run against the unmodified tagged app and fixture.
+  await page.addInitScript(() => {
+    let edited = true;
+    window.editHistory = {
+      apply(action) {
+        edited = action === 'redo';
+      },
+      state() {
+        return { model: 'Light', device: 'CPU', corrected: edited, width: 300, height: 150,
+          undo: edited, redo: !edited, reset: edited, settings: [0, 0, 0], edge: 'standard' };
+      },
+    };
+  });
   await page.goto(server.resolvedUrls.local[0] + 'tests/fixtures/updates.html');
   await openUpdates();
   assert.deepEqual(await requests(), []);
@@ -75,7 +89,6 @@ try {
   // Exercise the production adapter using a synthetic Tauri bridge.
   await page.addInitScript(() => {
     let photo;
-    let edited = true;
     window.isTauri = true;
     window.requests = [];
     window.__TAURI_INTERNALS__ = {
@@ -90,11 +103,10 @@ try {
         if (command === 'process_photo' || command === 'accept_processing') return true;
         if (command === 'processing_preview') return photo;
         if (command === 'edit_photo') {
-          edited = args.action === 'redo';
+          window.editHistory.apply(args.action);
           return photo;
         }
-        if (command === 'edit_state') return { model: 'Light', device: 'CPU', corrected: edited,
-          width: 300, height: 150, undo: edited, redo: !edited, reset: edited, settings: [0, 0, 0], edge: 'standard' };
+        if (command === 'edit_state') return window.editHistory.state();
         if (command === 'check_update') {
           window.requests.push('check');
           return '2.0.0';

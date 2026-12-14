@@ -24,6 +24,11 @@ const docs = {
 };
 for (const file of Object.values(docs)) assert.ok(readFileSync(file).length, file);
 const version = readFileSync('apps/desktop/src-tauri/Cargo.toml', 'utf8').match(/^version = "(.+)"/m)[1];
+const notes = readFileSync('RELEASE-NOTES.md', 'utf8').split(/\r?\n/);
+assert.equal(notes[0], '# Weedout ' + version, 'Review release notes for ' + version);
+for (const heading of ['Installation', 'Tested behavior', 'Known limitations']) {
+  assert.ok(notes.includes('## ' + heading), 'Missing release notes section: ' + heading);
+}
 const name = 'Weedout-' + version + (windows ? '-windows-x64' : '-ubuntu-amd64') + (debug ? '-debug' : '');
 const out = resolve('target/package');
 mkdirSync(out, { recursive: true });

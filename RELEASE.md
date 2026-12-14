@@ -1,5 +1,7 @@
 # Portable releases
 
+Publication pending review for v0.1.1
+
 **v0.1.0 is public. Keep v0.1.1 private pending review.** Preserve
 the first commit, tag and public artifacts. Never rewrite history to
 satisfy the original [#24](https://github.com/c3d-gg/weedout/issues/24) gates.
@@ -83,7 +85,12 @@ Review paths, lockfiles, fixtures, binaries and notices. Run the
 Confirm the desktop Cargo version and lockfile agree. Use **Portable releases**
 with **Publish** unchecked for a rehearsal. Ordinary main pushes run CI.
 Record revision, OS, prerequisites, hashes, coverage and limitations.
-Obtain explicit maintainer authorization before tagging or publication.
+Review [release notes](RELEASE-NOTES.md) against the exact candidate,
+including versioned links, prerequisites, tested behavior and unresolved
+limitations. Obtain explicit maintainer authorization before tagging or
+publication. Only then replace the pending line above with the single line
+`Publication approved for vX.Y.Z` using the reviewed version and record
+the authorization. Reset to pending when preparing the next candidate.
 
 On approval use the reviewed main revision with **Publish** selected or
 push its matching stable vX.Y.Z tag. Both jobs build and test packages.

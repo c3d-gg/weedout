@@ -167,6 +167,7 @@ PERFORMANCE.md
 pnpm-lock.yaml
 pnpm-workspace.yaml
 README.md
+RELEASE-NOTES.md
 RELEASE.md
 scripts/boundaries.mjs
 scripts/boundaries.test.mjs

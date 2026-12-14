@@ -6,7 +6,6 @@
   import { App } from '../../index.ts';
   window.requests = [];
   const png = await new Promise(done => document.createElement('canvas').toBlob(done));
-  let edited = true;
   window.isTauri = true;
   window.__TAURI_INTERNALS__ = {
     transformCallback: () => 1,
@@ -19,10 +18,9 @@
         case 'reopen_project':
         case 'result_preview': return png.arrayBuffer();
         case 'edit_photo':
-          edited = args.action === 'redo';
+          window.editHistory.apply(args.action);
           return png.arrayBuffer();
-        case 'edit_state': return { model: 'Light', device: 'CPU', corrected: edited, width: 300,
-          height: 150, undo: edited, redo: !edited, reset: edited, settings: [0, 0, 0], edge: 'standard' };
+        case 'edit_state': return window.editHistory.state();
         default: throw new Error(command);
       }
     },

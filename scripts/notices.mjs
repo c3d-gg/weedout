@@ -30,22 +30,33 @@ const supplements = new Map([
   ['webview2-com-macros v0.8.1', 'webview2-rs'],
 ]);
 // Reviewed opening comments. Pin the entire source file before taking a line range.
-const headers = new Map([
-  ['tao v0.38.0', ['src/keyboard.rs', 74,
-    '15d617134e6bf5baf499c7e68bb29d5c268649ade44976bc3a22cb50580fc584']],
-  ['image v0.25.10', ['src/codecs/jpeg/transform.rs', 52,
-    '65490ae7ce990dda33044b4c52afc1bdcfa836b474a1b6a06c611af6e53a70db']],
-  ['futures-channel v0.3.34', ['src/mpsc/queue.rs', 26,
-    '22034085dc22050b708a37854e215fc7cbb16d65edc60370cb5d8f4b7faca18e']],
-]);
-if (platform === 'linux') {
-  headers.set('memoffset v0.9.1', ['src/raw_field.rs', 19,
-    '95a17510c77b11ecb68b170f724ca1c71517ff1476024bcba48c70ca712c21cc']);
-}
-for (const name of ['futures-channel', 'image', 'tao', 'memoffset']) {
-  const matches = key => key.startsWith(name + ' v');
-  assert.deepEqual([...selected].filter(matches), [...headers.keys()].filter(matches),
+const reviewedHeaders = {
+  'tao': {
+    version: '0.38.0', path: 'src/keyboard.rs', lines: 74,
+    digest: '15d617134e6bf5baf499c7e68bb29d5c268649ade44976bc3a22cb50580fc584',
+  },
+  'image': {
+    version: '0.25.10', path: 'src/codecs/jpeg/transform.rs', lines: 52,
+    digest: '65490ae7ce990dda33044b4c52afc1bdcfa836b474a1b6a06c611af6e53a70db',
+    acknowledgement: 'this software is based in part on the work of the Independent JPEG Group.',
+  },
+  'futures-channel': {
+    version: '0.3.34', path: 'src/mpsc/queue.rs', lines: 26,
+    digest: '22034085dc22050b708a37854e215fc7cbb16d65edc60370cb5d8f4b7faca18e',
+  },
+  'memoffset': {
+    version: '0.9.1', path: 'src/raw_field.rs', lines: 19, platform: 'linux',
+    digest: '95a17510c77b11ecb68b170f724ca1c71517ff1476024bcba48c70ca712c21cc',
+  },
+};
+const headers = new Map();
+for (const [name, header] of Object.entries(reviewedHeaders)) {
+  const key = name + ' v' + header.version;
+  const required = !header.platform || header.platform === platform;
+  const versions = [...selected].filter(entry => entry.startsWith(name + ' v'));
+  assert.deepEqual(versions, required ? [key] : [],
     'Review inline notices after dependency change: ' + name);
+  if (required) headers.set(key, header);
 }
 const sections = [
   read('apps/desktop/dist/.vite/license.md'),
@@ -65,14 +76,12 @@ for (const key of [...selected].sort()) {
     .map(entry => join(entry.parentPath, entry.name));
   const texts = files.sort().map(read);
   if (headers.has(key)) {
-    const [path, lines, digest] = headers.get(key);
+    const { path, lines, digest, acknowledgement } = headers.get(key);
     const source = readFileSync(join(dir, path));
     assert.equal(createHash('sha256').update(source).digest('hex'), digest,
       'Review changed notice source: ' + key + ' ' + path);
     texts.push(path + '\n' + source.toString('utf8').split(/\r?\n/, lines).join('\n'));
-    if (p.name === 'image') {
-      texts.push('this software is based in part on the work of the Independent JPEG Group.');
-    }
+    if (acknowledgement) texts.push(acknowledgement);
   }
   if (supplements.has(key)) texts.push(read('scripts/licenses/' + supplements.get(key) + '.txt'));
   // Reuse the complete standard license text shipped by another locked crate.
