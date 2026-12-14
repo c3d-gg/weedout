@@ -2,8 +2,9 @@
 
 Publication approved for v0.1.1
 
-**v0.1.0 is public.** Preserve
-the first commit, tag and public artifacts. Never rewrite history to
+**v0.1.0 downloads retired.** Preserve the first commit, source tag and
+[audit record](AUDIT.md#published-v010). Keep the original packages for
+review only. Never rewrite history to
 satisfy the original [#24](https://github.com/c3d-gg/weedout/issues/24) gates.
 
 ## First release evidence
@@ -19,7 +20,7 @@ satisfy the original [#24](https://github.com/c3d-gg/weedout/issues/24) gates.
    its SOURCE.txt. No Actions runs were found for that SHA. Exact-root
    fresh rebuild, CI and installed smoke remain unverified.
 3. **Publication verified.** The public MIT repository's lightweight
-   [v0.1.0 tag](https://github.com/c3d-gg/weedout/releases/tag/v0.1.0)
+   [v0.1.0 tag](https://github.com/c3d-gg/weedout/tree/v0.1.0)
    points to `457b91f0ffccfd859ef5ac19083e9117c1521a2c`, 129 commits
    beyond root. All 181 paths match its inventory. [Windows CI](https://github.com/c3d-gg/weedout/actions/runs/49367300573)
    and [dispatched packaging](https://github.com/c3d-gg/weedout/actions/runs/49367289825)

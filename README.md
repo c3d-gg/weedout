@@ -19,6 +19,10 @@ Get the Windows x64 ZIP or Ubuntu amd64 tarball from
 are separate. In **Settings → Updates**, check for a newer version or opt into
 startup checks and verified downloads. Portable updates require manual extraction.
 
+We retired the v0.1.0 downloads because the packages lacked dependency notices
+and source instructions. If you already have a copy, use the
+[archive checksums](AUDIT.md#published-v010) to identify your build.
+
 ## Build and check
 
 Install Node.js 24, pnpm 11.20.0, stable Rust for x64 MSVC (tested with
