@@ -12,6 +12,11 @@
     { manageModels: () => void; defaultEdge: string; refine: (mode: string) => void; catalog: Entry[]; recovery?: string; model: string; metadata?: Cutout; cpu: string; photoId: number; result?: string; running?: boolean; disabled?: boolean } = $props();
   // The manager sets a default for new photos. This editor owns its next request.
   let pendingEdge = $state(untrack(() => defaultEdge));
+  // Reconciliation temporarily clears metadata. Keep the last confirmed edge
+  // selected until the replacement preview and its edit state arrive.
+  $effect(() => {
+    if (metadata?.edge && metadata.url === result) pendingEdge = metadata.edge;
+  });
   const edge = $derived(metadata?.edge ?? pendingEdge);
   const initial = untrack(() => catalog.length ? model : 'lite');
   let requested = $state<string>();
