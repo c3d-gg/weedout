@@ -6,6 +6,9 @@ import { readdirSync, readFileSync } from 'node:fs';
 
 const expected = new Set(readFileSync('SOURCE.txt', 'utf8').trim().split(/\r?\n/));
 const assets = new Map([
+  ['site/share.jpg', 'fec49011dac96e4699fcb5d87e0c13c1bacf9de2a46595ee7f12eae1e35c1c1a'],
+  ['site/panda.webp', 'e7f6f1842431031f310253619ee94815dcdd5920453c70419d4da18024d52e25'],
+  ['site/cutout.webp', '4eef497406a589dce02c955cee27c0342669be872357c7b0e81be11f63c6ab93'],
   ['.github/readme/editor.webp', '683e11a8e9ce01fde35f1c4ddef154d1ac71f1dd30b57d13211500d0187959bc'],
   ['apps/desktop/src-tauri/icons/icon.ico', '34749a882f17148bee6a44db8ce7426111d55671f71d49f333aeba2c69f601c5'],
   ['apps/desktop/src-tauri/icons/icon.png', '0a9cf5d3c1a397636fe9054e50f388aeb5256bf3c35a03e69eb93bc1fe2f958d'],
