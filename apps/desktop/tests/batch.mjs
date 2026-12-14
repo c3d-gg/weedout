@@ -19,12 +19,24 @@ try {
   }
   await page.addInitScript(() => {
     const options = new URLSearchParams(location.search);
-    localStorage.setItem('processing.model', options.get('model') || 'lite');
+    if (!options.has('manage')) localStorage.setItem('processing.model', options.get('model') || 'lite');
+    let installed = ['lite', 'general'];
+    window.attempts = 0;
     window.transfers = [];
     window.__TAURI_INTERNALS__ = {
       transformCallback: callback => { window.progress = callback; return 1; },
       invoke: async (command, args) => {
         const sizes = { general: 970, portrait: 970, lite: 220, matte: 40 };
+        if (options.has('manage')) {
+          if (command === 'component_storage') return Object.fromEntries(installed.map(id => [id, sizes[id] * 1e6]));
+          if (command === 'remove_component') {
+            if (++window.attempts === 1) throw 'Files in use';
+            installed = installed.filter(id => id !== args.component);
+            return;
+          }
+          if (command === 'model_status') return ['source', sizes[args.model] * 1e6,
+            installed.includes(args.model) ? 'verified' : 'missing', false, 'digest'];
+        }
         if (command === 'library_entries') return [];
         if (command === 'plugin:event|listen') return 1;
         if (command === 'model_catalog') return Object.keys(sizes).map(id =>
@@ -52,6 +64,31 @@ try {
       },
     };
   });
+  await page.goto(server.resolvedUrls.local[0] + '?manage');
+  await page.getByRole('complementary', { name: 'Processing' }).getByRole('button', { name: 'Models' }).click();
+  await page.getByRole('tab', { name: 'Models', selected: true }).waitFor();
+  await page.getByText('Installed · 1.19 GB').waitFor();
+  await button('Verify').click();
+  await button('Remove lite').click();
+  await page.getByText(/Free up to 220 MB/).waitFor();
+  await button('Keep files').click();
+  assert.equal(await page.evaluate(() => window.attempts), 0);
+  await button('Remove lite').click();
+  await button('Confirm removal').click();
+  await page.getByRole('alert').filter({ hasText: 'Files in use' }).waitFor();
+  await page.getByText('New photos · lite').waitFor();
+  await button('Remove lite').click();
+  await button('Confirm removal').click();
+  await page.getByText('New photos · general').waitFor();
+  await page.getByText('Installed · 970 MB').waitFor();
+  await page.getByLabel('Model', { exact: true }).selectOption('general');
+  await button('Remove general').click();
+  await button('Confirm removal').click();
+  await page.getByText(/Install a removal model to process new photos/).waitFor();
+  await page.reload();
+  await button('Settings').waitFor();
+  assert.equal(await page.evaluate(() => localStorage.getItem('processing.model')), 'general');
+
   await setup();
   const names = ['General', 'Portrait', 'Light', 'Fine detail / ViTMatte', 'NVIDIA acceleration'];
   for (const name of names) await choice(name).check();

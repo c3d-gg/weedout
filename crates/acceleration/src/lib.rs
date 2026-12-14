@@ -57,6 +57,13 @@ pub fn size() -> u64 {
     PACKAGES.iter().map(|p| p.archive.size).sum()
 }
 
+/// Only the pinned extracted filenames belong to this installation.
+pub fn filenames() -> impl Iterator<Item = &'static str> {
+    PACKAGES
+        .iter()
+        .flat_map(|p| p.files.keys().map(String::as_str))
+}
+
 pub fn install<R: io::Read>(
     dir: &Path,
     accepted_terms: bool,

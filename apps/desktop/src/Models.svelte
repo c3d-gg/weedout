@@ -45,6 +45,42 @@
   let running = $state(false);
   let received = $state(0);
   let error = $state('');
+  let storage = $state<Record<string, number>>();
+  let confirming = $state('');
+  let removing = $state(false);
+  let notice = $state('');
+  const size = (bytes: number) => bytes >= 1e9 ? (bytes / 1e9).toFixed(2) + ' GB'
+    : bytes >= 1e6 ? +(bytes / 1e6).toFixed(1) + ' MB' : bytes.toLocaleString('en-US') + ' bytes';
+  async function refreshStorage() {
+    storage = await invoke<Record<string, number>>('component_storage').catch(() => undefined);
+  }
+  async function remove(id: string) {
+    if (removing || !storage || confirming !== id) return;
+    removing = true;
+    confirming = notice = error = '';
+    try {
+      await invoke('remove_component', { component: id, expected: storage[id] });
+      await scan();
+      acceleration?.rescan();
+      if (id === 'nvidia') notice = 'NVIDIA acceleration removed. Automatic will fall back to CPU.';
+      else if (id === 'matte') notice = 'Fine detail removed. Choose Standard for new cutouts.';
+      else {
+        const remaining = entries.filter(item => !item.refinement && verified(item.id));
+        const next = remaining.find(item => item.id === advice?.[0]) ?? remaining[0];
+        if (next && model === id) {
+          model = next.id;
+          notice = label(id) + ' removed. New photos now use ' + next.label + '.';
+        } else notice = label(id) + ' removed.';
+      }
+    } catch (reason) {
+      await scan();
+      error = typeof reason === 'string' ? reason : 'Removal failed. Verify the files and try again.';
+    } finally {
+      removing = false;
+      await tick();
+      selector?.focus();
+    }
+  }
   let failure = $state<{ id: string; message: string }>();
   const label = (id: string) => entries.find(item => item.id === id)?.label ?? id;
   const verified = (id: string) => info[id]?.[2] === 'verified';
@@ -59,6 +95,8 @@
       .catch(() => { if (probe === request) advice = null; });
     if (running || scanning) return;
     scanning = true;
+    confirming = '';
+    if (opening) notice = '';
     error = '';
     info = {};
     try {
@@ -66,9 +104,9 @@
       if (opening && recovery && entries.some(item => item.id === recovery)) selected = recovery;
       if (!entries.some(item => item.id === selected)) selected = model;
       if (!entries.some(item => item.id === selected)) selected = entries[0]?.id ?? '';
-      await Promise.all(entries.map(async ({ id }) => {
+      await Promise.all([refreshStorage(), ...entries.map(async ({ id }) => {
         info[id] = await invoke<Info>('model_status', { model: id }).catch(() => undefined);
-      }));
+      })]);
     } catch {
       entries = [];
       error = 'Could not load the catalog.';
@@ -100,6 +138,8 @@
     try {
       await invoke('download_model', { progress, model: id });
       details[2] = 'verified';
+      notice = '';
+      await refreshStorage();
     } catch (reason) {
       failure = { id, message: typeof reason === 'string' ? reason : 'Download interrupted.' };
     } finally {
@@ -118,19 +158,27 @@
     <BatchSetup bind:model {device} {loadCatalog} oncontinue={() => batch = false} />
   {:else}
   <section {@attach () => { void untrack(() => scan(true)); }} class="mt-4 grid grid-cols-1 gap-3 text-sm">
-    <Button disabled={running || scanning || accelerationBusy()} onclick={() => batch = true}>Set up offline use</Button>
-    <h3 class="font-semibold">Background removal</h3>
     {#if advice}
-      <p>Recommended · {label(advice[0])}</p>
+      <p><strong>Recommended · {label(advice[0])}</strong> · {advice[0] === 'general' ? 'Enough memory and processing power for General.' : 'Light uses less memory and processing power.'}</p>
       <p class="text-xs text-muted">{advice[1] || 'Unknown'} threads · {advice[2] === null ? 'Memory unknown' : advice[2] + ' GiB RAM'} ·
         {device === 'cpu' ? 'CPU only' : advice[3] ? 'NVIDIA eligible · CUDA unconfirmed' : 'No eligible GPU detected'}.
-        General needs 16 GiB and either 8 threads or an eligible GPU in Automatic for this recommendation. Otherwise we suggest Lite.</p>
+        The processing result shows which device actually ran.</p>
     {:else if advice === null}
       <p role="status">Hardware check failed. Rescan to retry the recommendation.</p>
     {/if}
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <p>{storage ? 'Installed · ' + size(Object.values(storage).reduce((sum, bytes) => sum + bytes, 0)) : 'Checking storage…'}</p>
+      <Button variant="ghost" disabled={running || scanning || removing || accelerationBusy()} onclick={recheck}>Rescan</Button>
+    </div>
+    {#if notice}<p role="status">{notice}</p>{/if}
+    {#if !scanning && entries.length && entries.every(item => item.refinement || (info[item.id] && !verified(item.id)))}
+      <p>Install a removal model to process new photos. Saved edits still work offline.</p>
+    {/if}
+    <Button disabled={running || scanning || removing || accelerationBusy()} onclick={() => batch = true}>Set up offline use</Button>
+    <h3 class="font-semibold">Background removal</h3>
     <p>New photos · {label(model)}</p>
     <select bind:this={selector} aria-label="Model" class="w-full rounded border border-line bg-panel p-2"
-      disabled={running} bind:value={selected} onchange={() => error = ''}>
+      disabled={running || removing} bind:value={selected} onchange={() => confirming = error = ''}>
       {#each groups as name, index}
         {@const members = entries.filter(item => group(item) === index)}
         {#if members.length}
@@ -151,7 +199,7 @@
     {#if info[selected]}
       {@const [source, size, status, external, digest] = info[selected]!}
       <p role="status">{labels[status]}</p>
-      <p>{(size / 1e6).toFixed(1)} MB · {size.toLocaleString('en-US')} bytes</p>
+      <p>Download · {(size / 1e6).toFixed(1)} MB · {size.toLocaleString('en-US')} bytes</p>
       <p class="break-all text-xs text-muted">{source}</p>
       <p class="break-all text-xs text-muted">SHA-256 · {digest}</p>
       {#if entry}
@@ -181,8 +229,27 @@
       <p role="alert" class="text-error">{failure.message}</p>
     {/if}
     {#if error && info[selected]}<p role="alert" class="text-error">{error}</p>{/if}
-    <Button variant="ghost" disabled={running || scanning} onclick={recheck}>Rescan</Button>
-    <Acceleration bind:this={acceleration} />
+    <Button variant="ghost" disabled={running || scanning || removing || accelerationBusy()} onclick={recheck}>Verify</Button>
+    {#if !info[selected]?.[3]}{@render removal(selected, label(selected))}{/if}
+    <h3 class="font-semibold">Optional extras</h3>
+    <Acceleration bind:this={acceleration} onchange={refreshStorage} />
+    {@render removal('nvidia', 'NVIDIA acceleration')}
   </section>
+  {/if}
+{/snippet}
+
+{#snippet removal(id: string, name: string)}
+  {#if storage?.[id] && !scanning}
+    {#if confirming === id}
+      <div class="grid gap-2 rounded-lg border border-line p-3">
+        <p>Remove {name}? Free up to {size(storage[id])}. Saved edits stay editable and exportable.</p>
+        <p>{id === 'nvidia' ? 'Automatic will use CPU.' : id === 'matte' ? 'Fine detail will require another download.'
+          : 'New cutouts will need another installed removal model or a download.'}</p>
+        <Button variant="ghost" onclick={() => confirming = ''}>Keep files</Button>
+        <Button disabled={running || accelerationBusy()} onclick={() => remove(id)}>Confirm removal</Button>
+      </div>
+    {:else}
+      <Button variant="ghost" disabled={running || removing || accelerationBusy()} onclick={() => confirming = id}>Remove {name}</Button>
+    {/if}
   {/if}
 {/snippet}
