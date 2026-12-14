@@ -3,14 +3,19 @@ param([string]$Executable = '.\target\debug\weedout.exe', [string]$ProfileRoot =
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
 
-$env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $ProfileRoot "smoke-$([guid]::NewGuid())"
+$parent = (Get-Item -LiteralPath $ProfileRoot).FullName
+$name = "smoke-$([guid]::NewGuid())"
+$profilePath = Join-Path $parent $name
+$env:WEBVIEW2_USER_DATA_FOLDER = $profilePath
 $env:WEEDOUT_WINDOW_DIR = Join-Path $env:WEBVIEW2_USER_DATA_FOLDER "settings"
 $env:WEEDOUT_MODEL_DIR = Join-Path $env:WEBVIEW2_USER_DATA_FOLDER "models"
 $env:WEEDOUT_CUDA_DIR = Join-Path $env:WEBVIEW2_USER_DATA_FOLDER "cuda"
 $env:WEEDOUT_LIBRARY_DIR = Join-Path $env:WEBVIEW2_USER_DATA_FOLDER "library"
 $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--disable-gpu --disable-background-networking --host-resolver-rules="MAP * ~NOTFOUND" --force-renderer-accessibility'
-$app = Start-Process -FilePath $Executable -PassThru
+$app = $null
+New-Item -ItemType Directory -Path $profilePath | Out-Null
 try {
+    $app = Start-Process -FilePath $Executable -PassThru
     $deadline = [DateTime]::UtcNow.AddSeconds(20)
     do {
         Start-Sleep -Milliseconds 250
@@ -32,11 +37,30 @@ try {
     } while ([DateTime]::UtcNow -lt $deadline)
     throw 'Weedout did not render Home and the window controls within 20 seconds.'
 } finally {
-    if (!$app.HasExited) {
-        $null = $app.CloseMainWindow()
-        if (!$app.WaitForExit(5000)) {
-            $app.Kill()
-            throw 'Weedout did not close normally.'
+    try {
+        if ($app -and !$app.HasExited) {
+            $null = $app.CloseMainWindow()
+            if (!$app.WaitForExit(5000)) {
+                $app.Kill()
+                $app.WaitForExit()
+                throw 'Weedout did not close normally.'
+            }
+        }
+    } finally {
+        # WebView2 may release its cache handles shortly after the host exits.
+        for ($attempt = 0; Test-Path -LiteralPath $profilePath; $attempt++) {
+            $folder = Get-Item -LiteralPath $profilePath -Force
+            if ($folder.FullName -ne (Join-Path $parent $name) -or
+                ($folder.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                throw 'Unexpected smoke profile path.'
+            }
+            try {
+                Remove-Item -LiteralPath $folder.FullName -Force -Recurse
+                break
+            } catch {
+                if ($attempt -ge 10) { throw }
+                Start-Sleep -Milliseconds 250
+            }
         }
     }
 }

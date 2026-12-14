@@ -17,6 +17,22 @@ Keep both lockfiles current. After the first install and
 Default checks use generated inputs, require no account, model, ONNX Runtime,
 GPU or interactive desktop, and leave hardware and native journeys opt-in.
 
+## Keeping local tests small
+
+Run checks in the same checkout when practical. Cargo reuses compiled dependencies
+in `target`. Test builds skip incremental compiler state to save space, so editing
+a crate can make its next test build slower. Development builds still use it.
+For sequential checks across temporary worktrees, set `CARGO_TARGET_DIR` to one
+absolute, reusable development cache path in the test shell. Use separate paths
+for concurrent builds that launch binaries. Avoid a new temporary target per run.
+The parity runner reuses a `parity-reference` cache and keeps evidence in Scratch.
+
+Home, window and startup journeys dispose of their own WebView profiles on exit,
+including failed assertions. A forced process termination can bypass cleanup.
+Use existing verified model and runtime paths for read-only tests. Keep writable
+fixtures isolated. Avoid blanket `cargo clean` here because `target/package`
+can also contain portable builds, offline assets and manual test profiles.
+
 ## Where to change behavior
 
 - Svelte in `apps/desktop` owns interaction and Canvas previews. Use public

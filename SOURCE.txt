@@ -80,6 +80,7 @@ apps/desktop/tests/fixtures/editor.mjs
 apps/desktop/tests/fixtures/mask.mjs
 apps/desktop/tests/fixtures/updates.html
 apps/desktop/tests/fixtures/viewport.html
+apps/desktop/tests/fixtures/profile.mjs
 apps/desktop/tests/gallery.mjs
 apps/desktop/tests/header.mjs
 apps/desktop/tests/home.mjs

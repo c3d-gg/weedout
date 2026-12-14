@@ -27,8 +27,11 @@ if ($Device -eq 'cuda') {
     $env:ORT_DYLIB_PATH = $null
 } elseif (!$env:ORT_DYLIB_PATH) { throw 'Supply a trusted CPU runtime' }
 # Prune the historical workspace lockfile to the two extracted crates, offline.
-cargo build --release --offline --manifest-path "$dest/Cargo.toml" -p bgremv-processing --example reference
-cargo run --release --offline --locked --manifest-path "$dest/Cargo.toml" -p bgremv-processing --example reference |
+# Keep the compiler cache separate from each run's evidence directory.
+$cache = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { 'target' }
+$referenceTarget = Join-Path $cache 'parity-reference'
+cargo build --release --offline --target-dir $referenceTarget --manifest-path "$dest/Cargo.toml" -p bgremv-processing --example reference
+cargo run --release --offline --locked --target-dir $referenceTarget --manifest-path "$dest/Cargo.toml" -p bgremv-processing --example reference |
     Tee-Object "$dest/reference.log"
 
 $runs = if ($Device -eq 'cpu') { 'cpu','fallback' } else { 'cuda' }

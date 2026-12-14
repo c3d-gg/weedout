@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
-import { readFile, mkdtemp, writeFile } from 'node:fs/promises';
+import { once } from 'node:events';
+import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { temporaryProfile } from './fixtures/profile.mjs';
 import { chromium } from 'playwright-core';
 
-const root = await mkdtemp(resolve('../../target/window-'));
+await using scratch = await temporaryProfile('window');
+const root = scratch.path;
 const library = resolve(root, 'library');
-const exe = resolve(process.argv[2] || '../../target/debug/weedout.exe');
+const exe = resolve(process.argv[2] || resolve(process.env.CARGO_TARGET_DIR || '../../target', 'debug/weedout.exe'));
 
 // Limit Win32 operations to the process just launched. All key presses use its own WebView.
 function native(pid, action, handle = 0) {
@@ -38,6 +41,7 @@ async function launch(run, journey) {
   }});
   let browser;
   try {
+    await once(app, 'spawn');
     let port;
     for (let i = 0; i < 150 && !port && app.exitCode === null; i++) {
       await delay(100);
@@ -59,8 +63,7 @@ async function launch(run, journey) {
     assert.equal(app.exitCode, 0);
     assert.deepEqual(errors, []);
   } finally {
-    await browser?.close();
-    app.kill();
+    try { await browser?.close(); } finally { app.kill(); }
   }
 }
 

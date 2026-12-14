@@ -1,21 +1,25 @@
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
-import { copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { once } from 'node:events';
+import { copyFile, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { temporaryProfile } from './fixtures/profile.mjs';
 import { chromium } from 'playwright-core';
 
-const target = resolve('../../target');
-const profile = await mkdtemp(resolve(target, 'home-'));
+const target = resolve(process.env.CARGO_TARGET_DIR || '../../target');
+await using scratch = await temporaryProfile('home');
+const profile = scratch.path;
 const weights = resolve(profile, 'missing.onnx');
 const app = spawn(resolve(target, 'debug/weedout.exe'), [], {
   env: {
-    ...process.env, WEEDOUT_MODEL_DIR: profile, WEEDOUT_LIBRARY_DIR: resolve(profile, 'library'), WEEDOUT_CUDA_DIR: resolve(profile, 'cuda'), WEEDOUT_WEIGHTS: weights, WEBVIEW2_USER_DATA_FOLDER: profile,
+    ...process.env, WEEDOUT_WINDOW_DIR: resolve(profile, 'settings'), WEEDOUT_MODEL_DIR: profile, WEEDOUT_LIBRARY_DIR: resolve(profile, 'library'), WEEDOUT_CUDA_DIR: resolve(profile, 'cuda'), WEEDOUT_WEIGHTS: weights, WEBVIEW2_USER_DATA_FOLDER: profile,
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=0 --disable-background-networking --host-resolver-rules="MAP * ~NOTFOUND"',
   },
 });
 let browser;
 try {
+  await once(app, 'spawn');
   const deadline = Date.now() + 15000;
   let port;
   while (!port && Date.now() < deadline && app.exitCode === null) {
@@ -272,8 +276,5 @@ try {
   for (let i=0; i<50 && app.exitCode===null; i++) await delay(100);
   assert.equal(app.exitCode,0);
 } finally {
-  await browser?.close();
-  app.kill();
-  await rm(resolve(profile, 'vitmatte.onnx'), {force:true});
-  await rm(weights, { force: true });
+  try { await browser?.close(); } finally { app.kill(); }
 }
