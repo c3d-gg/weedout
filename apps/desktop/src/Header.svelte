@@ -6,7 +6,9 @@
   import About from './About.svelte';
   import logo from './weedout.svg?no-inline';
 
-  let { manageModels, home, disabled, goHome }: { manageModels: () => void; home: boolean; disabled: boolean; goHome: () => void } = $props();
+  let { manageModels, home, disabled, goHome, tour }: {
+    manageModels: () => void; home: boolean; disabled: boolean; goHome: () => void; tour: import('svelte').Snippet;
+  } = $props();
   let caption = $state<ReturnType<typeof getCurrentWindow>>();
   let maximized = $state(false);
   let label = $derived(maximized ? 'Restore' : 'Maximize');
@@ -59,6 +61,7 @@
     <Button variant="ghost" aria-keyshortcuts="Control+M" aria-label="Manage models" title="Manage models (Ctrl+M)" onclick={manageModels}>
       <span><span class="max-sm:sr-only">Manage</span> models</span>
     </Button>
+    {#if home}{@render tour()}{/if}
   </div>
   {#if caption}
     <div class="caption">

@@ -8,6 +8,7 @@
   import PhotoViewport from './PhotoViewport.svelte';
   import Models, { openModels, type Entry as ModelEntry } from './Models.svelte';
   import Header from './Header.svelte';
+  import Tour from './Tour.svelte';
   import Export from './Export.svelte';
   import Storage from './Storage.svelte';
   import Preferences, { type UpdateService } from './Preferences.svelte';
@@ -392,7 +393,10 @@
   {:else}<span class="shrink-0 text-muted">Private · in memory only</span>{/if}
 {/snippet}
 
-<Header manageModels={() => preferences.manageModels()} {home} disabled={exporting || adjusting || !!photo?.editing} goHome={() => navigate(true)} />
+{#snippet tour(replay = false)}
+  <Tour {replay} {retain} {device} {loadCatalog} bind:model={() => model, chooseModel} />
+{/snippet}
+<Header {tour} manageModels={() => preferences.manageModels()} {home} disabled={exporting || adjusting || !!photo?.editing} goHome={() => navigate(true)} />
 {#if closeBlocked && !busy}
   <p role="alert" class="text-center">Weedout stayed open while opening a photo. Try closing again.</p>
 {/if}
@@ -487,7 +491,7 @@
       if (id !== 'matte') preloadStatus = '';
     }}>
     {#snippet children(models)}
-      <Preferences bind:this={preferences} bind:retain {busy} bind:device {models} {updates} />
+      <Preferences bind:this={preferences} bind:retain {busy} bind:device {models} {updates} {tour} />
     {/snippet}
   </Models>
   {#if home}

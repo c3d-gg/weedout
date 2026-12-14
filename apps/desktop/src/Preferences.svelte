@@ -16,7 +16,8 @@
   import Acceleration from './Acceleration.svelte';
   import { onMount, untrack, type Snippet } from 'svelte';
 
-  let { device = $bindable(), retain = $bindable(), busy, models, updates }: {
+  let { device = $bindable(), retain = $bindable(), busy, models, updates, tour }: {
+    tour?: Snippet<[boolean]>;
     updates?: UpdateService;
     device: string; retain: boolean; busy: boolean; models: Snippet;
   } = $props();
@@ -136,6 +137,7 @@
             <label><input type="checkbox" bind:checked={preload} /> Preload model at startup
               <span class="block text-muted">Uses more memory to speed up the first cutout.</span>
             </label>
+            {@render tour?.(true)}
             {#if tab === 'General'}<Acceleration />{/if}
           </div>
         </Tabs.Content>

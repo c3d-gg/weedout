@@ -32,7 +32,8 @@
   import { accelerationBusy, offlineSetup } from './Acceleration.svelte';
   import Reference from './Reference.svelte';
 
-  let { model = $bindable(), device, loadCatalog, oncontinue }: {
+  let { model = $bindable(), device, loadCatalog, oncontinue, tour = false }: {
+    tour?: boolean;
     model: string; device: string; loadCatalog: LoadCatalog; oncontinue: () => void;
   } = $props();
   let scanning = $state(!current);
@@ -75,7 +76,7 @@
     if (next && next.id !== original) model = next.id;
   }
 
-  async function scan() {
+  async function scan(rescan = false) {
     const original = model;
     scanning = true;
     const [catalog, recommendation] = await Promise.all([
@@ -84,9 +85,19 @@
     ]);
     const checked = await Promise.all(Object.keys(names).map(id => inspect(id, catalog.find(entry => entry.id === id))));
     if (!mounted || current) return;
+    if (rescan) {
+      for (const item of checked) {
+        const previous = items.find(other => other.id === item.id);
+        if (!item.verified && !item.blocked && previous?.selected) {
+          item.selected = true;
+          item.unfinished = previous.unfinished;
+        }
+      }
+    }
     items = checked;
     advice = recommendation;
-    if (!active) chooseInstalled(original, []);
+    // Browsing the tour must not replace a saved preference.
+    if (!tour && !active) chooseInstalled(original, []);
     cancelError = '';
     scanning = false;
   }
@@ -209,9 +220,9 @@
       <Button bind:ref={cancelButton} disabled={cancelling} onclick={cancel}>{cancelling ? 'Cancelling…' : 'Cancel downloads'}</Button>
     {/if}
     <Button bind:ref={continueButton} disabled={!!current} onclick={() => {
-      if (!active) chooseInstalled(model, items.filter(item => item.installedHere));
+      if (!tour && !active) chooseInstalled(model, items.filter(item => item.installedHere));
       oncontinue();
     }}>Continue</Button>
-    <Button variant="ghost" disabled={!!current} onclick={scan}>Rescan</Button>
+    <Button variant="ghost" disabled={!!current} onclick={() => scan(true)}>Rescan</Button>
   {/if}
 </section>
