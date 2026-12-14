@@ -153,6 +153,11 @@ try {
     await press('Library (1)');
     const search = page.getByLabel('Search filenames');
     await focused(search);
+    await search.dispatchEvent('dragover');
+    await page.getByText('Release to open').waitFor();
+    await search.dispatchEvent('dragleave');
+    await page.getByText('Release to open').waitFor({ state: 'hidden' });
+    await focused(search);
     await page.getByRole('heading', { name: 'Library', exact: true }).waitFor();
     assert.equal(await button('Open photo').count(), 0);
     await search.fill('missing');

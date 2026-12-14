@@ -457,6 +457,9 @@
 <input hidden type="file" accept="image/jpeg,image/png,image/webp" bind:this={picker}
   onchange={() => { open(picker.files); picker.value = ''; }} />
 {#if home && libraryOpen}
+  {#if dragging}
+    <p role="status" class="pointer-events-none fixed inset-x-0 top-14 z-30 mx-auto w-fit rounded-xl border border-accent bg-panel px-4 py-2 text-ink">Release to open</p>
+  {/if}
   <Library {entries} {busy} {replace} refresh={refreshLibrary} back={closeLibrary} remove={removeSaved}
     message={libraryError || error} select={() => picker.click()} {retain} />
 {:else if home}
