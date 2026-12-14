@@ -20,7 +20,7 @@ try {
   await page.addInitScript(() => {
     const options = new URLSearchParams(location.search);
     if (!options.has('manage')) localStorage.setItem('processing.model', options.get('model') || 'lite');
-    let installed = ['lite', 'general'];
+    let installed = options.has('extras') ? ['lite', 'matte', 'nvidia'] : ['lite', 'general'];
     window.attempts = 0;
     window.transfers = [];
     window.__TAURI_INTERNALS__ = {
@@ -28,9 +28,10 @@ try {
       invoke: async (command, args) => {
         const sizes = { general: 970, portrait: 970, lite: 220, matte: 40 };
         if (options.has('manage')) {
-          if (command === 'component_storage') return Object.fromEntries(installed.map(id => [id, sizes[id] * 1e6]));
+          if (command === 'component_storage') return installed.map(id => [id, id === 'nvidia' ? 3e9 : sizes[id] * 1e6]);
+          if (command === 'nvidia_status') return [installed.includes('nvidia') ? 'Verify' : 'Install', 2e9];
           if (command === 'remove_component') {
-            if (++window.attempts === 1) throw 'Files in use';
+            if (++window.attempts === 1 && !options.has('extras')) throw 'Files in use';
             installed = installed.filter(id => id !== args.component);
             return;
           }
@@ -88,6 +89,22 @@ try {
   await page.reload();
   await button('Settings').waitFor();
   assert.equal(await page.evaluate(() => localStorage.getItem('processing.model')), 'general');
+
+  await page.goto(server.resolvedUrls.local[0] + '?manage&extras');
+  await button('Fine detail').click();
+  await page.keyboard.press('Control+m');
+  await page.getByText('Installed · 3.26 GB').waitFor();
+  await button('Remove NVIDIA acceleration').click();
+  await page.getByText(/Free up to 3.00 GB/).waitFor();
+  await button('Confirm removal').click();
+  await page.getByText(/Automatic will fall back to CPU/).waitFor();
+  await button('Manage Fine detail').click();
+  await button('Remove matte').click();
+  await button('Confirm removal').click();
+  await page.getByText(/Fine detail removed/).waitFor();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Standard', pressed: true }).waitFor();
+  await page.getByText(/NVIDIA acceleration needs a download/).waitFor();
 
   await setup();
   const names = ['General', 'Portrait', 'Light', 'Fine detail / ViTMatte', 'NVIDIA acceleration'];

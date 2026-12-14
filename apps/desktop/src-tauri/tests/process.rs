@@ -402,6 +402,10 @@ fn lost_slider_release_does_not_block_export_close_or_undo() {
 
 #[test]
 fn brush_replays_in_order_after_adjustment_and_offline_reopen() {
+    let models = tempfile::tempdir().unwrap();
+    let lite = weedout_setup::Asset::Segmenter(weedout_setup::SegmenterId::Lite);
+    let paths = weedout_setup::ModelPaths::new(models.path(), None);
+    std::fs::write(paths.path(lite), b"synthetic").unwrap();
     let dir = tempfile::tempdir().unwrap();
     let library = weedout_application::Library::new(dir.path());
     let mut w = Workspace::default();
@@ -428,11 +432,19 @@ fn brush_replays_in_order_after_adjustment_and_offline_reopen() {
     assert_eq!(pixels[(31, 0)][3], 255);
     let done = w.next_save().unwrap().write();
     w.saved(done);
+    drop(w);
+    drop(library);
+    weedout::storage::Storage::new(models.path(), models.path(), None)
+        .remove(weedout::storage::Component::Model(lite), 9)
+        .unwrap();
+    let library = weedout_application::Library::new(dir.path());
     let mut offline = Workspace::default();
     offline
         .reopen(1, &library, &library.entries().unwrap()[0].id, false)
         .unwrap();
     assert_eq!(offline.start_export(1).unwrap().pixels(), &pixels);
+    offline.adjust(1, [0, 0, 0], true).unwrap();
+    assert_ne!(offline.start_export(1).unwrap().pixels(), &pixels);
 }
 
 #[test]

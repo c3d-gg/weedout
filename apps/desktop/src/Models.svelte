@@ -26,7 +26,10 @@
     verified: 'Verified · SHA-256', unreadable: 'Cannot read model. Check permissions.',
   };
   type Advice = [id: string, threads: number, memory: number | null, eligible: boolean];
-  let { model = $bindable(), device, loadCatalog, recovery, children }: { children: Snippet<[Snippet]>; recovery?: string; loadCatalog: LoadCatalog; model: string; device: string } = $props();
+  let { model = $bindable(), device, loadCatalog, recovery, children, onremoved }: {
+    children: Snippet<[Snippet]>; recovery?: string; loadCatalog: LoadCatalog;
+    model: string; device: string; onremoved: (id: string) => void;
+  } = $props();
   let selector = $state<HTMLSelectElement>();
   let cancel = $state<HTMLButtonElement>();
   let action = $state<HTMLButtonElement>();
@@ -41,14 +44,14 @@
   let running = $state(false);
   let received = $state(0);
   let error = $state('');
-  let storage = $state<Record<string, number>>();
+  let storage = $state<Record<string, number | null>>();
   let confirming = $state('');
   let removing = $state(false);
   let notice = $state('');
   const size = (bytes: number) => bytes >= 1e9 ? (bytes / 1e9).toFixed(2) + ' GB'
     : bytes >= 1e6 ? +(bytes / 1e6).toFixed(1) + ' MB' : bytes.toLocaleString('en-US') + ' bytes';
   async function refreshStorage() {
-    storage = await invoke<Record<string, number>>('component_storage').catch(() => undefined);
+    storage = await invoke<[string, number | null][]>('component_storage').then(Object.fromEntries).catch(() => undefined);
   }
   async function remove(id: string) {
     if (removing || !storage || confirming !== id) return;
@@ -56,10 +59,12 @@
     confirming = notice = error = '';
     try {
       await invoke('remove_component', { component: id, expected: storage[id] });
+      onremoved(id);
+      failure = undefined;
       await scan();
       acceleration?.rescan();
       if (id === 'nvidia') notice = 'NVIDIA acceleration removed. Automatic will fall back to CPU.';
-      else if (id === 'matte') notice = 'Fine detail removed. Choose Standard for new cutouts.';
+      else if (id === 'matte') notice = 'Fine detail removed. New photos set to Fine detail will use Standard.';
       else {
         const remaining = entries.filter(item => !item.refinement && verified(item.id));
         const next = remaining.find(item => item.id === advice?.[0]) ?? remaining[0];
@@ -163,15 +168,18 @@
       <p role="status">Hardware check failed. Rescan to retry the recommendation.</p>
     {/if}
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <p>{storage ? 'Installed · ' + size(Object.values(storage).reduce((sum, bytes) => sum + bytes, 0)) : 'Checking storage…'}</p>
+      <p>{storage ? 'Installed · ' + size(Object.values(storage).reduce<number>((sum, bytes) => sum + (bytes ?? 0), 0)) : scanning ? 'Checking storage…' : 'Storage unavailable'}</p>
       <Button variant="ghost" disabled={running || scanning || removing || accelerationBusy()} onclick={recheck}>Rescan</Button>
     </div>
+    {#if storage && Object.values(storage).includes(null)}
+      <p class="text-xs text-muted">External, shared or inaccessible files are excluded and cannot be removed here.</p>
+    {/if}
     {#if notice}<p role="status">{notice}</p>{/if}
     {#if !scanning && entries.length && entries.every(item => item.refinement || (info[item.id] && !verified(item.id)))}
       <p>Install a removal model to process new photos. Saved edits still work offline.</p>
     {/if}
     <Button disabled={running || scanning || removing || accelerationBusy()} onclick={() => batch = true}>Set up offline use</Button>
-    <h3 class="font-semibold">Background removal</h3>
+    <h3 class="font-semibold">{entry?.refinement ? 'Fine detail / ViTMatte' : 'Background removal'}</h3>
     <p>New photos · {label(model)}</p>
     <select bind:this={selector} aria-label="Model" class="w-full rounded border border-line bg-panel p-2"
       disabled={running || removing} bind:value={selected} onchange={() => confirming = error = ''}>
@@ -228,6 +236,13 @@
     <Button variant="ghost" disabled={running || scanning || removing || accelerationBusy()} onclick={recheck}>Verify</Button>
     {#if !info[selected]?.[3]}{@render removal(selected, label(selected))}{/if}
     <h3 class="font-semibold">Optional extras</h3>
+    {#if entries.some(item => item.id === 'matte')}
+      <Button variant="ghost" disabled={running || removing || scanning} onclick={() => {
+        selected = 'matte';
+        confirming = error = '';
+        selector?.focus();
+      }}>Manage Fine detail</Button>
+    {/if}
     <Acceleration bind:this={acceleration} onchange={refreshStorage} />
     {@render removal('nvidia', 'NVIDIA acceleration')}
   </section>

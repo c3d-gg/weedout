@@ -7,7 +7,7 @@ use tauri::ipc::Channel;
 use weedout_acceleration as cuda;
 
 pub struct Setup(pub PathBuf);
-static DOWNLOAD: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+pub(super) static DOWNLOAD: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 static CANCELLED: AtomicBool = AtomicBool::new(false);
 
 #[tauri::command]
