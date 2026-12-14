@@ -64,19 +64,31 @@
   let available = $state('');
   let downloading = $state(false);
   let message = $state('');
+  function packageError(error: unknown) {
+    if (error === 'missing') return 'No matching package for this copy. Check again later.';
+    if (error === 'unsupported') return 'Unknown or incompatible package format. Reinstall or extract a fresh copy for this platform.';
+    return '';
+  }
   async function download() {
     if (!updates?.download || !available || downloading) return;
     downloading = true;
     message = 'Downloading and verifying…';
     try {
       const name = await updates.download(available);
-      message = `Verified ${name} in Downloads. Close Weedout and extract the archive into a fresh folder.`;
+      let next;
+      if (name.endsWith('-setup.exe')) next = 'Run Weedout Setup from Downloads.';
+      else if (name.endsWith('.deb')) next = `Open a terminal in Downloads and run sudo apt install ./${name}`;
+      else if (name.endsWith('.zip')) next = 'Extract the entire ZIP into a fresh folder.';
+      else if (name.endsWith('.tar.gz')) next = 'Extract the entire tar.gz archive into a fresh folder.';
+      else throw 'unsupported';
+      message = `Verified ${name} in Downloads. Save your work and close Weedout. ${next}`;
       available = '';
     } catch (error) {
-      if (error === 'verification') message = 'Verification failed. Download discarded.';
+      if (error === 'verification') message = 'Verification failed. Download discarded. Please retry later.';
+      else if (error === 'read') message = 'Download interrupted. Check your connection and retry.';
       else if (error === 'exists') message = 'A different file with this name exists in Downloads. Move it and retry.';
       else if (error === 'changed') message = 'The latest release changed. Check again.';
-      else message = 'Download failed. Check your connection and Downloads folder, then retry.';
+      else message = packageError(error) || 'Download failed. Check your connection and Downloads folder, then retry.';
     } finally {
       downloading = false;
     }
@@ -89,8 +101,10 @@
     available = '';
     message = '';
     checking = true;
+    let shared = false;
     try {
       const result = await updates.check();
+      shared = result.status === 'current' || result.status === 'offline';
       switch (result.status) {
         case 'current': last = 'Weedout is up to date.'; break;
         case 'offline': last = 'Offline. Reconnect and try again.'; break;
@@ -114,12 +128,16 @@
         }
         default: last = 'Check failed. Try again.';
       }
-    } catch {
-      last = 'Check failed. Try again.';
+    } catch (error) {
+      last = packageError(error) || (error === 'verification'
+        ? 'Cannot verify the matching package. Check again later.'
+        : 'Check failed. Try again.');
     } finally {
       checking = false;
     }
-    localStorage.setItem('updates.last.' + __VERSION__, last);
+    // Other copies sharing this profile may have different packages available.
+    if (shared) localStorage.setItem('updates.last.' + __VERSION__, last);
+    else localStorage.removeItem('updates.last.' + __VERSION__);
   }
   let preload = $state(localStorage.getItem('processing.preload') === 'true');
   $effect(() => localStorage.setItem('processing.preload', String(preload)));
@@ -186,7 +204,7 @@
             <label><input type="checkbox" bind:checked={startup} disabled={!updates} /> Check for updates at startup</label>
             {#if updates?.download}
               <label><input type="checkbox" bind:checked={autoDownload} disabled={checking || downloading} /> Download updates automatically</label>
-              <p class="text-muted">Checks use GitHub Releases. After a check, save the verified portable archive to Downloads. Extract it yourself when ready.</p>
+              <p class="text-muted">Checks use GitHub Releases. Weedout verifies the matching package and saves it to Downloads. You decide when to install it.</p>
             {:else}
             <div>
               <label><input type="checkbox" checked={automatic} onchange={changeAutomatic}

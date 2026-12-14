@@ -15,8 +15,7 @@ try {
     await page.getByRole('tab', { name: 'Updates' }).click();
   };
   const requests = () => page.evaluate(() => window.requests);
-  // Each navigation starts with one undoable correction. Keep this in the
-  // driver so it can also run against the unmodified tagged app and fixture.
+  // Each navigation starts with one undoable correction.
   await page.addInitScript(() => {
     let edited = true;
     window.editHistory = {
@@ -109,13 +108,14 @@ try {
         if (command === 'edit_state') return window.editHistory.state();
         if (command === 'check_update') {
           window.requests.push('check');
+          if (sessionStorage.checkError) throw sessionStorage.checkError;
           return '2.0.0';
         }
         if (command === 'download_update') {
           window.requests.push('download ' + args.version);
           if (sessionStorage.holdDownload) await new Promise(done => window.finishDownload = done);
-          if (sessionStorage.invalid) throw 'verification';
-          return 'Weedout-2.0.0-windows-x64.zip';
+          if (sessionStorage.invalid) throw sessionStorage.invalid;
+          return 'Weedout-2.0.0-' + (sessionStorage.asset || 'windows-x64.zip');
         }
         if (command === 'library_entries' || command === 'model_catalog') return [];
         return null;
@@ -127,9 +127,16 @@ try {
   await openUpdates();
   assert.deepEqual(await requests(), []);
   await button('Check now').click();
-  await page.evaluate(() => sessionStorage.invalid = 'yes');
-  await button('Download Weedout 2.0.0').click();
-  await page.getByText(/Download discarded/).waitFor();
+  for (const [error, recovery] of [
+    ['verification', /Download discarded.*retry/i],
+    ['exists', /different file.*move.*retry/i],
+    ['read', /interrupted.*retry/i],
+  ]) {
+    await page.evaluate(code => sessionStorage.invalid = code, error);
+    await button('Download Weedout 2.0.0').click();
+    await page.getByText(recovery).waitFor();
+    assert.equal(await page.getByText(/Verified Weedout/).count(), 0);
+  }
   await page.evaluate(() => delete sessionStorage.invalid);
   await button('Download Weedout 2.0.0').click();
   await page.getByText(/Verified Weedout.*in Downloads/).waitFor();
@@ -142,10 +149,39 @@ try {
   await openUpdates();
   await page.getByText(/Verified Weedout.*in Downloads/).waitFor();
   assert.deepEqual(await requests(), ['check', 'download 2.0.0']);
+  // Switch copies without clearing the shared profile or either opt-in.
+  for (const [asset, instructions] of [
+    ['windows-x64-setup.exe', /run .*Setup/i],
+    ['windows-x64.zip', /extract .*ZIP .*fresh folder/i],
+    ['ubuntu-amd64.deb', /sudo apt install \.\/Weedout-2\.0\.0-ubuntu-amd64\.deb/],
+    ['ubuntu-amd64.tar.gz', /extract .*tar\.gz .*fresh folder/i],
+  ]) {
+    await page.evaluate(name => sessionStorage.asset = name, asset);
+    await page.reload();
+    await openUpdates();
+    const status = page.getByRole('status').filter({ hasText: 'Verified Weedout-2.0.0-' + asset });
+    await status.waitFor();
+    assert.match(await status.innerText(), /save your work and close Weedout/i);
+    assert.match(await status.innerText(), instructions);
+    assert.deepEqual(await requests(), ['check', 'download 2.0.0']);
+  }
+  for (const [error, recovery] of [
+    ['missing', /no matching package.*check again/i],
+    ['verification', /cannot verify.*check again/i],
+    ['unsupported', /package format.*reinstall/i],
+  ]) {
+    await page.evaluate(code => sessionStorage.checkError = code, error);
+    await page.reload();
+    await openUpdates();
+    await page.getByText(recovery).waitFor();
+    assert.deepEqual(await requests(), ['check']);
+    assert.equal(await button('Download Weedout 2.0.0').count(), 0);
+  }
+  await page.evaluate(() => delete sessionStorage.checkError);
   for (const invalid of [false, true]) {
     await page.evaluate(fail => {
       sessionStorage.holdDownload = 'yes';
-      if (fail) sessionStorage.invalid = 'yes';
+      if (fail) sessionStorage.invalid = 'verification';
       else delete sessionStorage.invalid;
     }, invalid);
     await page.reload();
