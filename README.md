@@ -27,6 +27,9 @@ startup checks and verified downloads. Portable updates require manual extractio
 We retired the v0.1.0 downloads because the packages lacked dependency notices
 and source instructions. If you already have a copy, use the
 [archive checksums](AUDIT.md#published-v010) to identify your build.
+Get the missing notices and source instructions for
+[Windows x64](corrections/v0.1.0/windows.md) or
+[Ubuntu amd64](corrections/v0.1.0/ubuntu.md) without upgrading or downloading the app again.
 
 ## Build and check
 

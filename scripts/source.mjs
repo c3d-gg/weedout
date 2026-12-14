@@ -36,4 +36,20 @@ function inspect(dir = '') {
 
 inspect();
 for (const path of expected) reject('Missing file', path);
+
+// Earlier recipients must be able to reach and verify the historical notices
+// from a source checkout, even after the original downloads are retired.
+const corrections = 'corrections/v0.1.0/';
+const readme = readFileSync('README.md', 'utf8');
+for (const platform of ['windows', 'ubuntu']) {
+  const path = corrections + platform + '.md';
+  if (!readme.includes('](' + path + ')')) reject('Missing download guidance', path);
+}
+const files = readdirSync(corrections).filter(name => name !== 'SHA256SUMS');
+const manifest = readFileSync(corrections + 'SHA256SUMS', 'utf8').trim().split('\n');
+for (const name of files) {
+  const digest = createHash('sha256').update(readFileSync(corrections + name)).digest('hex');
+  if (!manifest.includes(digest + '  ' + name)) reject('Missing or stale correction checksum', name);
+}
+if (manifest.length !== files.length) reject('Unexpected checksum count', corrections);
 if (!process.exitCode) console.log('Source inventory matches SOURCE.txt');
