@@ -74,7 +74,7 @@ try {
       assert.deepEqual(await marker(), green);
       await page.mouse.move(box.x + x, box.y + y);
       await page.mouse.wheel(0, -400);
-      await page.getByText(/^(?!100%)\d+%$/).waitFor();
+      await page.getByRole('group', { name: 'Canvas controls' }).getByText(/^(?!100%)\d+%$/).waitFor();
       assert.deepEqual(await marker(), green);
       await canvas.press('ArrowRight');
       assert.deepEqual(await marker(), red);
@@ -252,7 +252,7 @@ try {
     const feather = page.getByLabel('Feather');
     const waitForColor = channel => page.waitForFunction(channel => {
       const canvas = document.querySelector('canvas');
-      return canvas.getContext('2d').getImageData(canvas.width * .6, canvas.height / 2, 1, 1).data[channel] === 255;
+      return canvas.getContext('2d').getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data[channel] === 255;
     }, channel);
     await feather.evaluate(async (el, failure) => {
       const [draft, committed] = await Promise.all(Array.from(document.images, async img =>

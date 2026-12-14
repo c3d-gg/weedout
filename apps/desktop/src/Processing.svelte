@@ -1,14 +1,14 @@
 <script lang="ts">
   import ProcessingPanel from './ProcessingPanel.svelte';
-  import { untrack } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import { replacePreview } from './preview';
   import type { Entry } from './Models.svelte';
   import type { Cutout } from './stroke';
   import { Button } from '@weedout/ui';
   import { Channel, invoke } from '@tauri-apps/api/core';
 
-  let { manageModels, defaultEdge, refine, catalog, recovery = $bindable(), model = $bindable(), metadata, cpu = $bindable(), photoId, result = $bindable(), running = $bindable(false), disabled = false }:
-    { manageModels: () => void; defaultEdge: string; refine: (mode: string) => void; catalog: Entry[]; recovery?: string; model: string; metadata?: Cutout; cpu: string; photoId: number; result?: string; running?: boolean; disabled?: boolean } = $props();
+  let { controls, manageModels, defaultEdge, refine, catalog, recovery = $bindable(), model = $bindable(), metadata, cpu = $bindable(), photoId, result = $bindable(), running = $bindable(false), disabled = false }:
+    { controls?: Snippet; manageModels: () => void; defaultEdge: string; refine: (mode: string) => void; catalog: Entry[]; recovery?: string; model: string; metadata?: Cutout; cpu: string; photoId: number; result?: string; running?: boolean; disabled?: boolean } = $props();
   // The manager sets a default for new photos. This editor owns its next request.
   let pendingEdge = $state(untrack(() => defaultEdge));
   // Reconciliation temporarily clears metadata. Keep the last confirmed edge
@@ -155,4 +155,5 @@
     {:else if visible && !failed}<span class="complete">Cutout ready</span>{/if}
   </div>
   {#if failed}<p class="text-center text-error" role="alert">{error}</p>{/if}
+  {@render controls?.()}
 </ProcessingPanel>

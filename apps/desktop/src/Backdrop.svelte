@@ -17,8 +17,8 @@
   }
 </script>
 
-<div role="group" aria-label="Preview background" class="flex flex-wrap items-center gap-2 px-2">
-  <span class="text-xs text-muted">Preview</span>
+<div role="group" aria-label="Preview background" class="flex flex-wrap items-center gap-2">
+  <span class="w-full font-semibold">Preview background</span>
   {#each Object.entries(colors) as [name, color]}
     <button type="button" title={name} aria-label={name} aria-pressed={backdrop === color}
       class="size-6 rounded border border-muted focus-visible:outline-offset-4 aria-pressed:border-stage aria-pressed:ring-2 aria-pressed:ring-accent"
