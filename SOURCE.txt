@@ -97,6 +97,7 @@ apps/desktop/tests/viewport.mjs
 apps/desktop/tests/window.mjs
 apps/desktop/tsconfig.json
 apps/desktop/vite.config.ts
+AUDIT.md
 Cargo.lock
 Cargo.toml
 CONTRIBUTING.md
@@ -168,6 +169,11 @@ README.md
 RELEASE.md
 scripts/boundaries.mjs
 scripts/boundaries.test.mjs
+scripts/licenses/dlopen2.txt
+scripts/licenses/rust-alloc-no-stdlib.txt
+scripts/licenses/webview2-rs.txt
+scripts/notices.mjs
+scripts/notices.test.mjs
 scripts/package.mjs
 scripts/parity/memory.ps1
 scripts/parity/reference.rs

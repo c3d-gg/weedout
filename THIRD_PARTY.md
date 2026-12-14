@@ -13,6 +13,27 @@ notices with the relevant code and include them in binary distributions.
 
 ## Dependency review
 
+In portable builds open `DEPENDENCIES.txt` beside the executable for
+frontend and Rust notices and exact crates.io source downloads. Also see
+`LICENSE.shadcn-svelte.md`, `UI-README.md`, `PyMatting-LICENSE`, `ORT-LICENSE`
+and `ORT-ThirdPartyNotices.txt`. Other relative source paths refer to the
+[repository](https://github.com/c3d-gg/weedout) at the matching release tag.
+
+Vite generates the JavaScript report during the frontend build. Packaging
+adds Tailwind's license and collects license, copyright, copying and notice
+files recursively for the target's normal Cargo dependencies. Review new
+versions and any exceptions. Missing upstream crate texts were taken from
+these repository roots at the revisions recorded in .cargo_vcs_info.json.
+
+- [alloc-stdlib](https://github.com/dropbox/rust-alloc-no-stdlib/blob/0a81fd6928ea3b33c8cd484aa4575d50ffb98012/LICENSE)
+- [dlopen2 and dlopen2_derive](https://github.com/OpenByteDev/dlopen2/blob/cc80e4a0a90d499b677fdf7743699b4b3a43a989/LICENSE)
+- [webview2-com and sys](https://github.com/wravery/webview2-rs/blob/edc2caf886175ccaebe86078c9cfe1ae2a187328/LICENSE)
+  and [macros](https://github.com/wravery/webview2-rs/blob/dffa41a8a46d3f5565eefbff2de57d38d399f158/LICENSE)
+  have identical MIT texts.
+
+For selectors and clipboard-win the standard MPL-2.0 and Boost 1.0 texts
+come from cssparser and error-code respectively.
+
 Use the exact lockfiles. Review the production frontend with
 `pnpm licenses list --prod` after installation. The Windows review found
 MIT, Apache-2.0 and dual Apache-2.0 OR MIT declarations, including Bits UI,
@@ -92,7 +113,7 @@ WebView2 and Visual C++ prerequisites separately.
 
 ## Optional Windows x64 acceleration
 
-[Preferences](apps/desktop/src/Preferences.svelte) starts installation or
+[Acceleration](apps/desktop/src/Acceleration.svelte) starts installation or
 repair from PyPI. The [installer](crates/acceleration/src/lib.rs) verifies
 wheels and selected DLLs and notices against the [manifest](crates/acceleration/src/cuda.json).
 Keep these files out of source, installers and mirrors. All eight URLs,

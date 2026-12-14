@@ -95,7 +95,9 @@ On Ubuntu, verify the desktop still provides the only window controls.
    old files had no access or changes.
 5. Record failures and skips. Review the final dependency licenses,
    notices and source obligations separately for each binary. Include
-   the project MIT license, shadcn-svelte, PyMatting and both ONNX notices.
+   the project MIT license, shadcn-svelte, PyMatting, both ONNX notices
+   and `DEPENDENCIES.txt`. Run `node scripts/notices.test.mjs <extracted-folder>`
+   to repeat the attribution check against the extracted archive.
    The source attribution index alone cannot clear binary distribution.
 
 ## Local rehearsal record

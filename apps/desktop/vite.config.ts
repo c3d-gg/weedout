@@ -9,6 +9,7 @@ if (!version) throw new Error('Missing desktop package version');
 
 export default defineConfig({
   define: { __VERSION__: JSON.stringify(version) },
+  build: { license: true },
   plugins: [svelte(), tailwindcss()],
   server: { host: '127.0.0.1', port: 1420, strictPort: true },
 });

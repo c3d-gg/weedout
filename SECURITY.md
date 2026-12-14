@@ -1,13 +1,14 @@
 # Reporting a vulnerability
 
-Use **Security → Report a vulnerability** on
-[c3d-gg/weedout](https://github.com/c3d-gg/weedout/security/advisories/new)
-if private reporting is enabled. If unavailable, ask a maintainer for a
-private contact channel without describing the vulnerability publicly.
-Do not put sensitive details in an issue or pull request.
+GitHub private vulnerability reporting was disabled on 14 December 2026.
+If [Report a vulnerability](https://github.com/c3d-gg/weedout/security/advisories/new)
+is available, use it. Otherwise [open a public issue](https://github.com/c3d-gg/weedout/issues/new)
+asking only for a private security contact. Wait for a maintainer to
+confirm a private channel. Keep vulnerability details out of public issues,
+pull requests and comments.
 
-Include the version or commit, platform, affected workflow, impact and
-minimal steps using synthetic data. Remove photos, filenames, personal
-paths, credentials, project files and crash dumps. Coordinate disclosure
-privately while the maintainer investigates. This candidate has no
-supported release line yet.
+In private, include the version or commit, platform, affected workflow,
+impact and minimal steps using synthetic data. Remove photos, filenames,
+personal paths, credentials, project files and crash dumps. Coordinate
+disclosure privately while the maintainer investigates. Include reports
+affecting the published v0.1.0 packages.

@@ -56,6 +56,7 @@ try {
   assert.match(notice, /Copyright .*PyMatting[\s\S]+SOFTWARE\.$/);
   writeFileSync(join(stage, name, 'PyMatting-LICENSE'), notice + '\n');
   copyFileSync(binary('weedout'), join(stage, name, exe));
+  run(process.execPath, ['scripts/notices.mjs', process.platform, join(stage, name)]);
   run(process.execPath, ['scripts/runtime.mjs', process.platform, join(stage, name)]);
   run('tar', [windows ? '-acf' : '-czf', archive, '-C', stage, name]);
   const digest = hash(archive);
@@ -63,7 +64,8 @@ try {
   mkdirSync(install);
   writeFileSync(sentinel, 'keep');
   run('tar', ['-xf', archive, '-C', install]);
-  const expected = [exe, ...Object.keys(docs), 'PyMatting-LICENSE', 'ORT-LICENSE', 'ORT-ThirdPartyNotices.txt',
+  run(process.execPath, ['scripts/notices.test.mjs', root]);
+  const expected = [exe, 'DEPENDENCIES.txt', ...Object.keys(docs), 'PyMatting-LICENSE', 'ORT-LICENSE', 'ORT-ThirdPartyNotices.txt',
     ...(windows ? ['onnxruntime.dll', 'onnxruntime_providers_shared.dll']
       : ['libonnxruntime.so', 'libonnxruntime_providers_shared.so'])];
   assert.deepEqual(readdirSync(root).sort(), expected.sort());

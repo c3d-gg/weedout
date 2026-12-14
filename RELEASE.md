@@ -1,5 +1,6 @@
 # Publishing portable releases
 
+Review the [distribution audit and outstanding decisions](AUDIT.md) before publishing.
 Bump the desktop version in apps/desktop/src-tauri/Cargo.toml and refresh
 Cargo.lock. Merge to main, then run **Actions → Portable releases** on main
 with **Publish** selected. Alternatively push the matching stable vX.Y.Z tag.
