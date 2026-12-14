@@ -1,8 +1,16 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 // Inspect an extracted portable distribution, including builds made outside CI.
+const thirdParty = readFileSync(join(process.argv[2], 'THIRD_PARTY.md'), 'utf8').replaceAll('\r\n', '\n');
+// SHA-256 of danielgatis/rembg LICENSE.txt at 7fb6683169d588f653281d53c3c258838194c950.
+const rembg = thirdParty.match(/^MIT License\n\nCopyright \(c\) 2020 Daniel Gatis\n[\s\S]*?^SOFTWARE\.\n/m);
+assert.ok(rembg, 'Missing rembg MIT notice');
+assert.equal(createHash('sha256').update(rembg[0]).digest('hex'),
+  '90a3215072968fd304669c5389f04f1274a587abdd0507d99dead0f5511f8999', 'Changed rembg MIT notice');
+
 const notices = readFileSync(join(process.argv[2], 'DEPENDENCIES.txt'), 'utf8');
 // Keep version examples independent of the lockfile so upgrades prompt review
 // of the packaged credits and corresponding source links.
