@@ -149,8 +149,9 @@ def find(label, named=False):
                 if not named and "Text" in item.get_interfaces() and Atspi.Text.get_text(item, 0, -1).startswith(label):
                     return item
         except GLib.Error as error:
-            # A closing picker can disappear during the accessibility walk.
-            if error.domain != "atspi_error" or "no longer exists" not in error.message:
+            # A picker can disappear or lose Text between discovery and get_text.
+            stale_text = error.message.startswith("No such interface") and "org.a11y.atspi.Text" in error.message
+            if error.domain != "atspi_error" or not ("no longer exists" in error.message or stale_text):
                 raise
         time.sleep(.15)
     raise AssertionError(label)
