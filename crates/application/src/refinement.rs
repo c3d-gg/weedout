@@ -40,8 +40,8 @@ pub struct Matting {
 }
 
 type Report = (&'static str, Device);
-const INSTALL: &str = "Check ViTMatte in Models and the ONNX runtime, or use Decontaminate.";
-const FAILED: &str = "ViTMatte failed. Retry or use Decontaminate.";
+const INSTALL: &str = "Check ViTMatte in Models and the ONNX runtime, or use Clean edges.";
+const FAILED: &str = "ViTMatte failed. Retry or use Clean edges.";
 
 impl Matting {
     pub fn new(path: PathBuf, _dir: PathBuf) -> Self {
@@ -219,7 +219,7 @@ impl Refinement {
                         weedout_processing::alpha_matte(&self.photo, self.doc.segmentation())?;
                     self.doc
                         .refine_alpha(mask.into_raw())
-                        .ok_or("Alpha Matting failed. Try Decontaminate.")?;
+                        .ok_or("Alpha Matting failed. Try Clean edges.")?;
                 }
                 Edge::Matte => {
                     let mask = worker.predict(

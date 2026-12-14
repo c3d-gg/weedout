@@ -6,7 +6,7 @@ use image::{GrayImage, RgbImage};
 
 type Result<T> = std::result::Result<T, &'static str>;
 
-const MEMORY: &str = "Not enough memory for Alpha Matting. Try Decontaminate.";
+const MEMORY: &str = "Not enough memory for Alpha Matting. Try Clean edges.";
 const FG: u32 = u32::MAX;
 const BG: u32 = u32::MAX - 1;
 
@@ -21,7 +21,9 @@ fn labels(mask: &GrayImage) -> Result<(Vec<u32>, usize)> {
             _ => {
                 // Each additional unknown needs a 304-byte Laplacian row.
                 if unknown == 1_000_000 {
-                    return Err("Alpha Matting supports up to 1,000,000 uncertain pixels. Try Decontaminate.");
+                    return Err(
+                        "Alpha Matting supports up to 1,000,000 uncertain pixels. Try Clean edges.",
+                    );
                 }
                 unknown += 1;
                 unknown - 1
@@ -29,9 +31,7 @@ fn labels(mask: &GrayImage) -> Result<(Vec<u32>, usize)> {
         });
     }
     if !labels.contains(&FG) || !labels.contains(&BG) {
-        return Err(
-            "Alpha Matting needs both a clear foreground and background. Try Decontaminate.",
-        );
+        return Err("Alpha Matting needs both a clear foreground and background. Try Clean edges.");
     }
     Ok((labels, unknown as usize))
 }
@@ -153,12 +153,12 @@ fn solve(rows: &[Row], mut residual: Vec<f64>) -> Result<Vec<f64>> {
             residual[i] -= step * product[i];
         }
     }
-    Err("Alpha matting did not converge. Try Decontaminate.")
+    Err("Alpha matting did not converge. Try Clean edges.")
 }
 
 pub fn alpha_matte(photo: &RgbImage, mask: &GrayImage) -> Result<GrayImage> {
     if photo.dimensions() != mask.dimensions() {
-        return Err("Mask size mismatch. Try Decontaminate.");
+        return Err("Mask size mismatch. Try Clean edges.");
     }
     let (labels, count) = labels(mask)?;
     let (rows, rhs) = laplacian(photo, &labels, count)?;

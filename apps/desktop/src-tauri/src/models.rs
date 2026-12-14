@@ -40,28 +40,42 @@ impl Models {
 }
 
 #[tauri::command]
-pub async fn component_storage(
-    models: State<'_, Models>,
-    setup: State<'_, Setup>,
-) -> Result<Vec<(Component, Option<u64>)>, ()> {
-    let storage = models.storage(&setup);
-    Ok(weedout_setup::catalog()
-        .into_iter()
-        .map(|entry| Component::Model(entry.id))
-        .chain([Component::Nvidia])
-        .map(|id| (id, storage.bytes(id).ok()))
-        .collect())
+pub async fn component_storage(app: tauri::AppHandle) -> Result<Vec<(Component, Option<u64>)>, ()> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let models = app.state::<Models>();
+        let setup = app.state::<Setup>();
+        let storage = models.storage(&setup);
+        weedout_setup::catalog()
+            .into_iter()
+            .map(|entry| Component::Model(entry.id))
+            .chain([Component::Nvidia])
+            .map(|id| (id, storage.bytes(id).ok()))
+            .collect()
+    })
+    .await
+    .map_err(|_| ())
 }
 
 #[tauri::command]
 pub async fn remove_component(
     component: Component,
     expected: u64,
-    models: State<'_, Models>,
-    setup: State<'_, Setup>,
-    worker: State<'_, super::Worker>,
-    matting: State<'_, std::sync::Arc<Mutex<weedout_application::Matting>>>,
+    app: tauri::AppHandle,
 ) -> Result<(), &'static str> {
+    tauri::async_runtime::spawn_blocking(move || remove_files(&app, component, expected))
+        .await
+        .map_err(|_| "Could not complete removal. Verify the installation.")?
+}
+
+fn remove_files(
+    app: &tauri::AppHandle,
+    component: Component,
+    expected: u64,
+) -> Result<(), &'static str> {
+    let models = app.state::<Models>();
+    let setup = app.state::<Setup>();
+    let worker = app.state::<super::Worker>();
+    let matting = app.state::<std::sync::Arc<Mutex<weedout_application::Matting>>>();
     const BUSY: &str = "Files in use. Wait for processing and setup to finish, then retry.";
     let _cuda = super::acceleration::DOWNLOAD.try_lock().map_err(|_| BUSY)?;
     let transfer = models.cancel.try_lock().map_err(|_| BUSY)?;

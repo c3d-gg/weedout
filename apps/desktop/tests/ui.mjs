@@ -262,7 +262,7 @@ try {
           return window.preview;
         }
         if (command === 'refine_photo') {
-          if (bytes.edge !== 'clean') throw 'Check ViTMatte in Models or use Decontaminate.';
+          if (bytes.edge !== 'clean') throw 'Check ViTMatte in Models or use Clean edges.';
           window.edge = bytes.edge;
           if (window.lost) throw 'Lost refinement reply';
           return window.preview;

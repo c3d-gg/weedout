@@ -73,6 +73,7 @@
 
   let scanId = 0;
   async function scan(rescan = false) {
+    if (accelerationBusy()) return;
     const request = ++scanId;
     const original = model;
     scanning = true;
@@ -107,7 +108,7 @@
   // A single download can finish while the tour is open.
   let waiting = false;
   $effect(() => {
-    if (offlineSetup.single) waiting = true;
+    if (offlineSetup.single || accelerationBusy()) waiting = true;
     else if (waiting) {
       waiting = false;
       untrack(() => void scan(true));
@@ -176,7 +177,9 @@
 </script>
 
 <section aria-label="Offline setup" class="mt-4 grid min-w-0 gap-3 text-sm">
-  {#if scanning}
+  {#if accelerationBusy()}
+    <p role="status">NVIDIA setup is running in Settings. Choices will refresh when it finishes.</p>
+  {:else if scanning}
     <p role="status">Checking this PC…</p>
   {:else}
     <Recommendation {advice} {device} label={advice ? names[advice[0]] : ''} />

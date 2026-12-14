@@ -80,7 +80,7 @@
       if (disposed || photoId !== id) return;
       failedResult = result;
       if (mode === 'matte') recovery = mode;
-      error = typeof reason === 'string' ? reason : 'Refinement failed. Retry or use Decontaminate.';
+      error = typeof reason === 'string' ? reason : 'Refinement failed. Retry or use Clean edges.';
     } finally {
       if (!disposed && photoId === id) adjusting = refining = false;
     }

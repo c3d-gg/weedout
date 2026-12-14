@@ -17,7 +17,6 @@
   import { Channel, invoke } from '@tauri-apps/api/core';
   import { untrack, tick } from 'svelte';
   import Reference from './Reference.svelte';
-  let { onchange }: { onchange?: () => void } = $props();
   let reviewing = $state(false);
   let setupButton = $state<HTMLButtonElement>();
   let cancelButton = $state<HTMLButtonElement>();
@@ -26,7 +25,7 @@
   });
 
   export function rescan() {
-    if (busy) return;
+    if (busy || offlineSetup.running) return;
     error = '';
     checkSupport();
   }
@@ -73,7 +72,6 @@
     } finally {
       busy = false;
       cancelling = false;
-      onchange?.();
     }
   }
 

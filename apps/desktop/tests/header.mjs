@@ -29,13 +29,14 @@ try {
             return args.handler;
           case 'library_entries':
             window.reads = (window.reads || 0) + 1;
-            if (window.persisted) return [{ id: 'saved', name: 'private.png', favorite: false, tags: [], imported_us: 1 }];
+            if (window.persisted) return [{ id: 'saved', name: 'private.png', favorite: false, tags: [], imported_us: 1, revision: window.revision || 0 }];
             return location.search === '?recent'
             ? ['updated', 'two', 'three', 'four', 'five', 'six'].map((id, i) =>
                 ({ id, name: id + '.png', favorite: false, tags: [], imported_us: i + 1 }))
             : [];
           case 'library_thumbnail':
           case 'reopen_project': {
+            if (command === 'library_thumbnail') window.thumbnails = (window.thumbnails || 0) + 1;
             if (command === 'reopen_project') window.reopened = args.id;
             const canvas = document.createElement('canvas');
             const ctx = canvas.getContext('2d');
@@ -145,7 +146,14 @@ try {
   });
   await page.getByText('Saved to Library').waitFor();
   await button('← Home').click();
-  await page.getByRole('group', { name: 'Recent images' }).getByRole('button', { name: 'private.png' }).waitFor();
+  const savedTile = page.getByRole('group', { name: 'Recent images' }).getByRole('button', { name: 'private.png' });
+  await savedTile.focus();
+  await page.evaluate(() => { window.revision = 1; window.saveChanged({ payload: null }); });
+  await page.waitForFunction(() => window.thumbnails === 2);
+  assert.ok(await savedTile.evaluate(el => document.activeElement === el));
+  await page.evaluate(() => window.saveChanged({ payload: null }));
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+  assert.equal(await page.evaluate(() => window.thumbnails), 2);
   assert.equal(await page.getByRole('checkbox', { name: /Save new photos/ }).isChecked(), false);
   for (const [event, format] of [['paste', 'jpeg'], ['drop', 'webp']]) {
     await page.reload();

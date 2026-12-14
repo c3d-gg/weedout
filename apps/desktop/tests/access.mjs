@@ -104,7 +104,7 @@ try {
               if (args.edge === 'alpha') {
                 report({ index: 0, message: ['Alpha Matting · CPU', false] });
                 await new Promise(done => window.finishAlpha = done);
-                throw 'Alpha matting did not converge. Try Decontaminate.';
+                throw 'Alpha matting did not converge. Try Clean edges.';
               }
               if (args.edge === 'clean') {
                 edge = args.edge;

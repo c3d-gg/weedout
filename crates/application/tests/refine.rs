@@ -189,7 +189,7 @@ fn invalid_alpha_trimap_keeps_the_previous_export_and_allows_cleanup() {
     assert!(
         s.complete_refinement(done)
             .unwrap_err()
-            .contains("Decontaminate")
+            .contains("Clean edges")
     );
     assert_eq!(s.revision(), 1);
     assert_eq!(s.start_export().unwrap().pixels(), &before);

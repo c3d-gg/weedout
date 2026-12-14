@@ -58,7 +58,7 @@ body, header {
   .home aside { width: min(100%, 360px); justify-self: center; }
 }
 @media (max-width: 420px), (max-height: 420px) {
-  .hero h2 { font-size: 22px; line-height: 1.2; }
+  .hero h1 { font-size: 22px; line-height: 1.2; }
   .hero p { font-size: 12px; }
 }
 @media (max-height: 420px) {

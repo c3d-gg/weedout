@@ -7,11 +7,16 @@
     entry: Entry; busy: boolean; replace: (entry: Entry) => void;
   } = $props();
   let url = $state('');
+  const id = $derived(entry.id);
+  const revision = $derived(entry.revision);
 
   $effect(() => {
+    // A save changes the pixels. Fresh IPC objects and label edits do not.
+    void revision;
+    url = '';
     let disposed = false;
     let preview: string | undefined;
-    invoke<ArrayBuffer>('library_thumbnail', { id: entry.id }).then(bytes => {
+    invoke<ArrayBuffer>('library_thumbnail', { id }).then(bytes => {
       if (!disposed) url = preview = replacePreview(undefined, bytes);
     }).catch(() => {
       // The saved project may still open even when its thumbnail is unavailable.

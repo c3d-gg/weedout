@@ -43,9 +43,9 @@
 <header data-tauri-drag-region={caption ? '' : undefined}
   class="sticky top-0 z-30 flex h-10 select-none items-center gap-[7px] border-b border-white/5 bg-stage pl-[15px]">
   {#if home}
-    <h1 class="pointer-events-none flex items-center gap-[7px] text-[15px] font-semibold tracking-tight">
+    <div class="pointer-events-none flex items-center gap-[7px] text-[15px] font-semibold tracking-tight">
       <img src={logo} alt="" class="size-[24px]" /> <span class="max-[420px]:sr-only">Weedout</span>
-    </h1>
+    </div>
   {:else}
     <Button id="home" aria-keyshortcuts="Escape" title="Home (Esc)" {disabled} variant="ghost" onclick={goHome}>← Home</Button>
   {/if}

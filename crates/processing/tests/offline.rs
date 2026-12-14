@@ -51,7 +51,7 @@ fn alpha_matting_rejects_over_a_million_unknowns_before_matrix_allocation() {
     let mask = image::GrayImage::from_pixel(1024, 1024, image::Luma([128]));
     let error = weedout_processing::alpha_matte(&photo, &mask).unwrap_err();
     assert!(
-        error.contains("1,000,000") && error.contains("Decontaminate"),
+        error.contains("1,000,000") && error.contains("Clean edges"),
         "{error}"
     );
 }

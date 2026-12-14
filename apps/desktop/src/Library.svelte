@@ -1,5 +1,5 @@
 <script module lang="ts">
-  export type Entry = { id: string; name: string; favorite: boolean; tags: string[]; imported_us: number };
+  export type Entry = { id: string; revision: number; name: string; favorite: boolean; tags: string[]; imported_us: number };
 </script>
 
 <script lang="ts">

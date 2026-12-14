@@ -29,7 +29,16 @@ try {
       transformCallback: callback => { window.progress = callback; return 1; },
       invoke: async (command, args) => {
         const sizes = { general: 970, portrait: 970, lite: 220, matte: 40 };
+        if (command === 'component_storage' && !options.has('manage')) {
+          window.storageReads = (window.storageReads || 0) + 1;
+          return [...downloaded].map(id => [id, sizes[id] * 1e6]);
+        }
         if (options.has('manage')) {
+          if (command === 'install_nvidia') {
+            await new Promise(resolve => window.finish = resolve);
+            installed.push('nvidia');
+            return;
+          }
           if (command === 'component_storage') return installed.map(id => [id, id === 'nvidia' ? 3e9 : sizes[id] * 1e6]);
           if (command === 'nvidia_status') return [installed.includes('nvidia') ? 'Verify' : 'Install', 2e9];
           if (command === 'remove_component') {
@@ -119,6 +128,16 @@ try {
   await page.waitForFunction(() => !!window.releaseAdvice);
   await page.evaluate(() => window.releaseAdvice());
   await page.getByText('New photos · lite').waitFor();
+
+  await page.goto(server.resolvedUrls.local[0] + '?manage');
+  await button('Settings').click();
+  await button('Install NVIDIA acceleration').click();
+  await button('Accept both and download').click();
+  await page.getByRole('tab', { name: 'Models' }).click();
+  await page.getByText(/Storage and model status will refresh/).waitFor();
+  await page.evaluate(() => window.finish());
+  await page.getByText('Installed · 4.19 GB').waitFor();
+  await button('Remove NVIDIA acceleration').waitFor();
 
   await page.goto(server.resolvedUrls.local[0] + '?manage&extras');
   await button('Fine detail').click();
@@ -342,6 +361,23 @@ try {
     await page.getByRole('dialog').waitFor({ state: 'hidden' });
   }
   const next = page.getByRole('combobox', { name: 'Next model' });
+  await setup();
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  await page.keyboard.press('Control+m');
+  await button('Verify').waitFor();
+
+  await dismissTransfer();
+  await page.keyboard.press('Control+m');
+  await button('Verify').waitFor();
+  assert.ok(await button('Verify').isDisabled());
+  assert.ok(await button('Rescan').isDisabled());
+  assert.equal(await page.evaluate(() => window.storageReads || 0), 0);
+  await page.evaluate(() => window.finish());
+  await page.getByText('Installed · 970 MB').waitFor();
+  await page.getByLabel('Model', { exact: true }).selectOption('general');
+  await button('Remove general').waitFor();
+
   await dismissTransfer();
   await page.evaluate(() => window.finish());
   await page.waitForFunction(() => localStorage.getItem('processing.model') === 'general');
@@ -349,9 +385,8 @@ try {
 
   await dismissTransfer();
   await panel.getByRole('button', { name: 'Manage models' }).click();
-  await page.getByLabel('Model', { exact: true }).selectOption('general');
-  await button('Download').waitFor();
-  assert.ok(await button('Download').isDisabled());
+  await page.getByText(/Storage and model status will refresh/).waitFor();
+  assert.equal(await button('Download').count(), 0);
   await page.keyboard.press('Escape');
   await page.getByRole('dialog').waitFor({ state: 'hidden' });
   await page.evaluate(() => window.finish());

@@ -21,6 +21,10 @@
   import Reference from './Reference.svelte';
   import BatchSetup from './BatchSetup.svelte';
   let batch = $state(false);
+  let batchVisible = $state(false);
+  $effect(() => {
+    if (!offlineSetup.running && !batchVisible) batch = false;
+  });
 
   const labels = {
     missing: 'Not installed', invalid: 'Invalid size or SHA-256',
@@ -42,11 +46,13 @@
   let acceleration = $state<ReturnType<typeof Acceleration>>();
   let scanning = $state(false);
   const running = $derived(offlineSetup.single);
+  const backgroundSetup = $derived(offlineSetup.running || accelerationBusy());
   let received = $state(0);
   let error = $state('');
   let storage = $state<Record<string, number | null>>();
   let confirming = $state('');
   let removing = $state(false);
+  const checksDisabled = $derived(running || scanning || removing || backgroundSetup);
   let notice = $state('');
   const size = (bytes: number) => bytes >= 1e9 ? (bytes / 1e9).toFixed(2) + ' GB'
     : bytes >= 1e6 ? +(bytes / 1e6).toFixed(1) + ' MB' : bytes.toLocaleString('en-US') + ' bytes';
@@ -89,12 +95,12 @@
   const group = (item: Entry) => item.refinement ? 2 : verified(item.id) ? 0 : 1;
 
   async function scan(opening = false, needFallback = false) {
+    if (backgroundSetup || running || scanning) return;
     const request = ++probe;
     advice = undefined;
     const recommendation = invoke<Advice>('model_recommendation', { cpu: device === 'cpu' })
       .then(value => { if (probe === request) advice = value; })
       .catch(() => { if (probe === request) advice = null; });
-    if (running || scanning) return;
     scanning = true;
     confirming = '';
     if (opening) notice = '';
@@ -118,6 +124,7 @@
   }
 
   function recheck() {
+    if (checksDisabled) return;
     selector?.focus();
     failure = undefined;
     acceleration?.rescan();
@@ -158,13 +165,17 @@
 {@render children(content)}
 {#snippet content()}
   {#if batch}
-    <BatchSetup bind:model {device} {loadCatalog} oncontinue={() => batch = false} />
+    <div {@attach () => { batchVisible = true; return () => { batchVisible = false; }; }}>
+      <BatchSetup bind:model {device} {loadCatalog} oncontinue={() => batch = false} />
+    </div>
   {:else}
-  <section {@attach () => { void untrack(() => scan(true)); }} class="mt-4 grid grid-cols-1 gap-3 text-sm">
+  <section {@attach () => {
+    if (!backgroundSetup) untrack(() => void scan(true));
+  }} class="mt-4 grid grid-cols-1 gap-3 text-sm">
     <Recommendation {advice} {device} label={advice ? label(advice[0]) : ''} />
     <div class="flex flex-wrap items-center justify-between gap-2">
       <p>{storage ? 'Installed · ' + size(Object.values(storage).reduce<number>((sum, bytes) => sum + (bytes ?? 0), 0)) : scanning ? 'Checking storage…' : 'Storage unavailable'}</p>
-      <Button variant="ghost" disabled={running || scanning || removing || accelerationBusy()} onclick={recheck}>Rescan</Button>
+      <Button variant="ghost" disabled={checksDisabled} onclick={recheck}>Rescan</Button>
     </div>
     {#if storage && Object.values(storage).includes(null)}
       <p class="text-xs text-muted">External, shared or inaccessible files are excluded and cannot be removed here.</p>
@@ -195,7 +206,9 @@
         <Button variant="ghost" onclick={() => { model = selected; selector?.focus(); }}>Use for new photos</Button>
       {/if}
     {/if}
-    {#if info[selected]}
+    {#if backgroundSetup}
+      <p role="status">Setup in progress. Storage and model status will refresh when it finishes.</p>
+    {:else if info[selected]}
       {@const [source, size, status, external, digest] = info[selected]!}
       <p role="status">{labels[status]}</p>
       <p>Download · {(size / 1e6).toFixed(1)} MB · {size.toLocaleString('en-US')} bytes</p>
@@ -228,7 +241,7 @@
       <p role="alert" class="text-error">{failure.message}</p>
     {/if}
     {#if error && info[selected]}<p role="alert" class="text-error">{error}</p>{/if}
-    <Button variant="ghost" disabled={running || scanning || removing || accelerationBusy()} onclick={recheck}>Verify</Button>
+    <Button variant="ghost" disabled={checksDisabled} onclick={recheck}>Verify</Button>
     {#if !info[selected]?.[3]}{@render removal(selected, label(selected))}{/if}
     <h3 class="font-semibold">Optional extras</h3>
     {#if entries.some(item => item.id === 'matte')}
@@ -238,7 +251,7 @@
         selector?.focus();
       }}>Manage Fine detail</Button>
     {/if}
-    <Acceleration bind:this={acceleration} onchange={refreshStorage} />
+    <Acceleration bind:this={acceleration} />
     {@render removal('nvidia', 'NVIDIA acceleration')}
   </section>
   {/if}

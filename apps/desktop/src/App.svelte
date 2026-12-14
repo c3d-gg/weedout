@@ -452,7 +452,7 @@
   <main class="home">
     <section class="hero drop-target" class:dragging>
       <img class="illustration" src={illustration} alt="" />
-      <h2 class="text-3xl font-semibold tracking-tight">Remove a background</h2>
+      <h1 class="text-3xl font-semibold tracking-tight">Remove a background</h1>
       {#if dragging}
         <p>Release to open</p>
       {:else}
@@ -474,7 +474,7 @@
       {#if entries.length}
         <div class="mt-6 flex max-w-full flex-wrap items-center justify-center gap-5">
           <div role="group" aria-label="Recent images" class="stack relative flex">
-            {#each entries.slice(0, 5) as entry (entry)}
+            {#each entries.slice(0, 5) as entry (entry.id)}
               <Recent {entry} {busy} {replace} />
             {/each}
           </div>

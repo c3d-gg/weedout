@@ -369,6 +369,10 @@ impl Library {
         {
             return Err(io::ErrorKind::WouldBlock.into());
         }
+        // A stale Library item must not create a new lock file. Recheck under lock.
+        if !path.symlink_metadata()?.is_file() {
+            return Err(invalid());
+        }
         let lock = File::options()
             .read(true)
             .write(true)
