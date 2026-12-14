@@ -20,7 +20,7 @@ GPU, system ONNX installation or personal files are needed.
 - On Ubuntu 24.04 amd64 use the GNU Rust toolchain and provision
   `build-essential pkg-config curl unzip libwebkit2gtk-4.1-dev libssl-dev
   libxdo-dev libayatana-appindicator3-dev librsvg2-dev zenity python3-gi
-  gir1.2-atspi-2.0 at-spi2-core xvfb xauth dbus-x11`. Python and AT-SPI
+  gir1.2-atspi-2.0 at-spi2-core xvfb xauth dbus-x11 dpkg desktop-file-utils`. Python and AT-SPI
   inspect the rendered window during testing only.
 
 ```sh
@@ -90,6 +90,22 @@ files, shortcuts and helpers outside the common directory.
   bytes and marker. Check installer-only files separately and record
   their redistribution terms. Never rebuild the app or copy the smoke
   model, probe or package cache into a distribution.
+
+On Ubuntu run `node scripts/debian.test.mjs` to check a synthetic package
+with dpkg-deb and desktop-file-validate. The Linux packager also extracts
+the final `.deb` and verifies `/usr/lib/weedout` against the same reviewed
+payload as the tarball. The only additions are the Debian control record,
+the desktop entry and the existing 512 px leaf icon. These are project
+materials covered by the Weedout MIT license. No maintainer scripts,
+packaging tools or third-party helpers ship with the app.
+
+On a disposable Ubuntu 24.04 desktop, follow the [APT instructions](../installation.md).
+Start with Zenity absent and repositories unavailable, check that APT reports
+the missing dependency, then restore repository access and retry. Compare
+`dpkg-deb -c` with installed paths and check that one Weedout launcher opens
+the app as a normal user. After the editing checks, remove `weedout` and
+reinstall the same file. Verify one registration, preserved Library projects,
+preferences, verified models and exports, and untouched unrelated files.
 
 ## Required acceptance on each platform
 

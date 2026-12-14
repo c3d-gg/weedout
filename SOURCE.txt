@@ -196,6 +196,8 @@ pnpm-workspace.yaml
 README.md
 scripts/boundaries.mjs
 scripts/boundaries.test.mjs
+scripts/debian.mjs
+scripts/debian.test.mjs
 scripts/licenses/dlopen2.txt
 scripts/licenses/rust-alloc-no-stdlib.txt
 scripts/licenses/webview2-rs.txt
