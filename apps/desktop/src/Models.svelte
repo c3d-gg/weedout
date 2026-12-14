@@ -17,7 +17,8 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
   import { Channel, invoke } from '@tauri-apps/api/core';
-  import { Button, Dialog } from '@weedout/ui';
+  import type { Snippet } from 'svelte';
+  import { Button } from '@weedout/ui';
   import Acceleration from './Acceleration.svelte';
   import Reference from './Reference.svelte';
 
@@ -27,7 +28,7 @@
   };
   type Info = [source: string, bytes: number, status: keyof typeof labels, external: boolean, digest: string];
   type Advice = [id: string, threads: number, memory: number | null, eligible: boolean];
-  let { model = $bindable(), device, loadCatalog, recovery }: { recovery?: string; loadCatalog: LoadCatalog; model: string; device: string } = $props();
+  let { model = $bindable(), device, loadCatalog, recovery, children }: { children: Snippet<[Snippet]>; recovery?: string; loadCatalog: LoadCatalog; model: string; device: string } = $props();
   let selector = $state<HTMLSelectElement>();
   let cancel = $state<HTMLButtonElement>();
   let action = $state<HTMLButtonElement>();
@@ -108,8 +109,9 @@
   }
 </script>
 
-<Dialog title="Models" shortcut="Control+M">
-  {#snippet trigger()}Models{/snippet}
+<!-- Keep transfer state alive when Settings closes or switches tabs. -->
+{@render children(content)}
+{#snippet content()}
   <section {@attach () => { void untrack(() => scan(true)); }} class="mt-4 grid grid-cols-1 gap-3 text-sm">
     <h3 class="font-semibold">Background removal</h3>
     {#if advice}
@@ -176,4 +178,4 @@
     <Button variant="ghost" disabled={running || scanning} onclick={recheck}>Rescan</Button>
     <Acceleration bind:this={acceleration} />
   </section>
-</Dialog>
+{/snippet}

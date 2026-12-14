@@ -34,7 +34,11 @@ try {
           case 'reopen_project': {
             if (command === 'reopen_project') window.reopened = args.id;
             const canvas = document.createElement('canvas');
-            canvas.getContext('2d').fillRect(0, 0, 16, 16);
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = 'lavender';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = 'indigo';
+            ctx.fillRect(110, 40, 80, 70);
             return (await new Promise(done => canvas.toBlob(done))).arrayBuffer();
           }
           case 'save_status': return ['safe', ''];
@@ -156,7 +160,7 @@ try {
   await page.goto(server.resolvedUrls.local[0] + '?maximized');
   await button('Restore').waitFor();
   await page.goto(server.resolvedUrls.local[0] + '?native');
-  await button('Models').waitFor();
+  await button('Manage models').waitFor();
   assert.equal(await button('Close').count(), 0);
   assert.equal(await header.getAttribute('data-tauri-drag-region'), null);
 } finally {

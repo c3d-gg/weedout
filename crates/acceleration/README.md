@@ -3,7 +3,7 @@
 CPU processing needs only the [CPU runtime and model](../processing/README.md).
 For GPU acceleration, use Windows x64 with a compatible primary NVIDIA GPU
 (compute capability 7.5 through 12.1) and driver 576.02 or newer.
-Open Processing settings on Home and choose Install NVIDIA acceleration.
+Open Settings → General and choose Install NVIDIA acceleration.
 Review the CUDA and cuDNN agreements. Only “Accept both and download”
 starts a transfer. Repair and Retry require the same choice each time.
 Cancel before acceptance to stay offline. During setup, Cancel download

@@ -6,7 +6,7 @@
   import { onMount, tick } from 'svelte';
   import { Button } from '@weedout/ui';
   import { PhotoViewport } from '../index';
-  import { openModels, type Entry as ModelEntry } from './Models.svelte';
+  import Models, { openModels, type Entry as ModelEntry } from './Models.svelte';
   import Header from './Header.svelte';
   import Export from './Export.svelte';
   import Storage from './Storage.svelte';
@@ -16,6 +16,7 @@
   import Recent from './Recent.svelte';
   import illustration from './landscape.svg?no-inline';
 
+  let preferences: ReturnType<typeof Preferences>;
   let model = $state(localStorage.getItem('processing.model') || 'lite');
   $effect(() => localStorage.setItem('processing.model', model));
   let device = $state(localStorage.getItem('processing.device') === 'cpu' ? 'cpu' : 'auto');
@@ -76,7 +77,8 @@
   let error = $state('');
 
   type Status = [string, string];
-  let retain = $state(false);
+  let retain = $state(localStorage.getItem('library.retain') === 'true');
+  $effect(() => localStorage.setItem('library.retain', String(retain)));
   let entries = $state<Entry[]>([]);
   let libraryError = $state('');
   let status = $state<Status>(['empty', '']);
@@ -375,7 +377,7 @@
   {:else}<span class="shrink-0 text-muted">Private · in memory only</span>{/if}
 {/snippet}
 
-<Header recovery={home ? undefined : photo?.recovery} {loadCatalog} bind:model={() => model, chooseModel} {device} {home} disabled={exporting || adjusting || !!photo?.editing} goHome={() => navigate(true)} />
+<Header manageModels={() => preferences.manageModels()} {home} disabled={exporting || adjusting || !!photo?.editing} goHome={() => navigate(true)} />
 {#if closeBlocked && !busy}
   <p role="alert" class="text-center">Weedout stayed open while opening a photo. Try closing again.</p>
 {/if}
@@ -456,26 +458,21 @@
             {/each}
           </select>
         </label>
-        <button class="justify-self-start rounded text-lavender hover:underline" onclick={openModels}>Manage models →</button>
+        {#if catalog.length}
+          <p class="text-xs text-muted">{catalog.find(item => item.id === model)?.purpose}</p>
+        {/if}
         {#if fallback}
           <p role="status" class="text-xs text-muted">Preferred model unavailable. New photos use {fallback.label}. Choose another in Models.</p>
         {/if}
         {#if preloadStatus}<p role="status" class="text-xs text-muted">{preloadStatus}</p>{/if}
       </aside>
     {/if}
-    <footer class="col-span-full flex flex-wrap items-center gap-1 text-xs text-muted">
-      <Preferences bind:device />
-      <Storage refresh={refreshLibrary} />
-      {#if !libraryOpen}
-        <Button id="library" variant="ghost" class="ml-auto" onclick={showLibrary}>Library{entries.length ? ' (' + entries.length + ')' : ''}</Button>
-      {/if}
-    </footer>
   </main>
 {/if}
 {#if photo}
   {#key photo.url}
     <div hidden={home}>
-      <main class="grid min-h-[calc(100dvh-40px)] grid-cols-1 grid-rows-[1fr_auto_auto] gap-1 p-2 sm:gap-4 sm:p-5">
+      <main class="grid min-h-[calc(100dvh-88px)] grid-cols-1 grid-rows-[1fr_auto_auto] gap-1 p-2 sm:gap-4 sm:p-5">
         <PhotoViewport bind:reconciling={photo.reconciling} bind:recovery={photo.recovery} bind:metadata={photo.metadata} photoId={photo.id} original={photo.url} bind:displayed={photo.displayed} bind:result={photo.result} name={photo.name}
           bind:adjusting cpu={device} bind:editing={photo.editing} disabled={home || photo.running || exporting} />
         <div class="grid gap-2">
@@ -500,3 +497,17 @@
     </div>
   {/key}
 {/if}
+
+<footer class="bottom-0 z-20 flex min-h-12 flex-wrap items-center bg-stage px-3" class:sticky={!home}>
+  <Models recovery={home ? undefined : photo?.recovery} {loadCatalog} bind:model={() => model, chooseModel} {device}>
+    {#snippet children(models)}
+      <Preferences bind:this={preferences} bind:retain {busy} bind:device {models} />
+    {/snippet}
+  </Models>
+  {#if home}
+    <Storage refresh={refreshLibrary} />
+    {#if !libraryOpen}
+      <Button id="library" variant="ghost" class="ml-auto" onclick={showLibrary}>Library{entries.length ? ' (' + entries.length + ')' : ''}</Button>
+    {/if}
+  {/if}
+</footer>

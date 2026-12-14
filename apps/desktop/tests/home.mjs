@@ -30,7 +30,7 @@ try {
   await page.getByText('Remove a background').waitFor();
   await page.getByText(/only in memory/i).waitFor();
 
-  await page.getByRole('button', { name: 'Processing settings' }).click();
+  await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByText(/Optional NVIDIA and ONNX|Optional CUDA setup requires/).waitFor();
   await page.keyboard.press('Escape');
   const open = page.getByRole('button', { name: 'Select image' });
@@ -204,7 +204,7 @@ try {
     }
     if (process.env.WEEDOUT_MATTE) {
       await copyFile(process.env.WEEDOUT_MATTE, resolve(profile, 'vitmatte.onnx'));
-      await button('Models').click();
+      await button('Manage models').click();
       await page.getByRole('combobox', {name:'Model',exact:true}).selectOption('matte');
       await page.getByText(/114,423,212 bytes/).waitFor();
       await page.getByText('Verified · SHA-256').waitFor({timeout:30000});
