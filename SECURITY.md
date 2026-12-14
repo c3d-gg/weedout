@@ -11,4 +11,4 @@ In private, include the version or commit, platform, affected workflow,
 impact and minimal steps using synthetic data. Remove photos, filenames,
 personal paths, credentials, project files and crash dumps. Coordinate
 disclosure privately while the maintainer investigates. Include reports
-affecting the published v0.1.0 packages.
+affecting existing copies of the retired v0.1.0 packages.
