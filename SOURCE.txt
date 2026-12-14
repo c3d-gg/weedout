@@ -5,6 +5,7 @@
 .github/readme/editor.webp
 .github/workflows/check.yml
 .github/workflows/package.yml
+.github/workflows/pages.yml
 .gitignore
 AGENTS.md
 apps/desktop/index.html
