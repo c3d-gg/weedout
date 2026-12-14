@@ -34,6 +34,39 @@ these repository roots at the revisions recorded in .cargo_vcs_info.json.
 For selectors and clipboard-win the standard MPL-2.0 and Boost 1.0 texts
 come from cssparser and error-code respectively.
 
+### Inline source notices
+
+The filename scan misses notices inside Rust files. [Packaging](scripts/notices.mjs)
+also copies these complete opening comments into the corresponding crate sections
+of `DEPENDENCIES.txt`. Recheck the target graph, version, source path, file SHA-256
+and comment boundaries together on upgrades.
+
+| Targets | Locked crate and source | Included material |
+| --- | --- | --- |
+| Both | futures-channel 0.3.34 `src/mpsc/queue.rs` | Dmitry Vyukov's 2010–2011 notice, conditions, disclaimer and views paragraph |
+| Both | image 0.25.10 `src/codecs/jpeg/transform.rs` | libjpeg 9a translation, Thomas G. Lane and Guido Vollbeding credits, IJG terms and a separate executable acknowledgment |
+| Both | tao 0.38.0 `src/keyboard.rs` | winit and Tauri credits, changes to the two 2017 W3C UI Events documents, titles, URIs, license and short notice for `Key` and `KeyCode` |
+| Ubuntu | memoffset 0.9.1 `src/raw_field.rs` | 2020 Gilad Naaman and Ralf Jung MIT notice in addition to the 2017 root notice |
+
+These are source findings. The image JPEG encoder calls `transform::fdct`,
+while decoding uses `zune_jpeg`. JPEG import alone does not show that the
+encoder survives linking. Check both final executables and their accompanying
+files after packaging. Other open questions include host-only proc macros
+(`schemars_derive`), wasm-only credits in `uuid`, keyboard-types diagrams,
+system versus vendored libdbus, and dated headers in moxcms and pxfm.
+The scan cannot establish coverage of generated data or embedded binaries.
+
+### Windows loader
+
+In webview2-com-sys 0.39.1, `build.rs` stages
+`x64/WebView2LoaderStatic.lib` (SHA-256
+`89c6b872783b8f6c3cedbff618adb42082d455c615453ae10cfc753f1e8f25d8`).
+`src/lib.rs` requests static linkage on MSVC. Review the Microsoft SDK
+version, provenance, linked objects and applicable loader terms and notices
+separately from the webview2-rs MIT text and installed WebView2 runtime.
+
+### Release checks
+
 Use the exact lockfiles. Review the production frontend with
 `pnpm licenses list --prod` after installation. The Windows review found
 MIT, Apache-2.0 and dual Apache-2.0 OR MIT declarations, including Bits UI,
@@ -97,7 +130,7 @@ attributions, applicable NOTICE content and modification notices under §4.
 ## CPU runtime
 
 [Processing](crates/processing/src/lib.rs) dynamically loads ONNX Runtime
-from `ORT_DYLIB_PATH` or beside the executable on Windows. The
+from an absolute `ORT_DYLIB_PATH` or beside the executable on Windows and Linux. The
 [Tauri configuration](apps/desktop/src-tauri/tauri.conf.json) declares no
 runtime resource. Check the actual package for any additional staging.
 
@@ -110,6 +143,14 @@ include the archive's full [MIT LICENSE](https://github.com/microsoft/onnxruntim
 and ThirdPartyNotices.txt, and check any component-specific obligations.
 Both notice files matched the GPU notice hashes below. Review other targets,
 WebView2 and Visual C++ prerequisites separately.
+
+For Ubuntu amd64, the cached [onnxruntime-linux-x64-1.26.0.tgz](https://github.com/microsoft/onnxruntime/releases/download/v1.26.0/onnxruntime-linux-x64-1.26.0.tgz)
+is 8,590,023 bytes and matches the [packaging script](scripts/runtime.mjs)
+SHA-256 `1254da24fb389cf39dc0ff3451ab48301740ffbfcbaf646849df92f80ee92c57`.
+Verify `lib/libonnxruntime.so.1.26.0` staged as `libonnxruntime.so`,
+`lib/libonnxruntime_providers_shared.so` staged under its original basename,
+and the archive's LICENSE and ThirdPartyNotices.txt staged as `ORT-LICENSE`
+and `ORT-ThirdPartyNotices.txt` in the final package.
 
 ## Optional Windows x64 acceleration
 
