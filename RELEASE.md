@@ -1,4 +1,19 @@
-# Source audit and first release
+# Publishing portable releases
+
+Bump the desktop version in apps/desktop/src-tauri/Cargo.toml and refresh
+Cargo.lock. Merge to main, then run **Actions → Portable releases** on main
+with **Publish** selected. Alternatively push the matching stable vX.Y.Z tag.
+An unchecked manual run only builds and tests. Ordinary main pushes run CI
+without creating releases. The first release uses v0.1.0.
+
+Windows and Ubuntu jobs build and smoke-test the installed packages. Only
+the publish job can write releases. It checks the two archives and SHA-256
+files before publishing the release together. Never upload the package
+cache, models, NVIDIA components or test profiles. Keep the platform names
+stable for the in-app downloader. Verify the GitHub latest release endpoint
+reports both assets with digest and size, then test Settings → Updates.
+
+## Historical source audit and first release
 
 ## Candidate scope
 

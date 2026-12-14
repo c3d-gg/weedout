@@ -1,9 +1,22 @@
-name: Portable CPU packages
-on: workflow_dispatch
+name: Portable releases
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the desktop version from main as a GitHub Release
+        type: boolean
+        default: false
 permissions:
   contents: read
+concurrency:
+  group: portable-release
+  cancel-in-progress: false
 jobs:
   installed:
+    env:
+      RUSTUP_TOOLCHAIN: 1.100.1
     strategy:
       fail-fast: false
       matrix:
@@ -25,8 +38,55 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libssl-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev zenity python3-gi gir1.2-atspi-2.0 at-spi2-core xvfb xauth dbus-x11
       - run: pnpm install --frozen-lockfile
-      - run: pnpm -r build
+      - if: runner.os == 'Windows'
+        run: pnpm check
+      - if: runner.os == 'Linux'
+        run: pnpm -r build
       - run: node scripts/runtime.test.mjs
       - run: node scripts/package.mjs --fetch-model
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: portable-${{ runner.os }}
+          path: target/package/Weedout-*
+          if-no-files-found: error
+          retention-days: 3
+  publish:
+    needs: installed
+    if: github.event_name == 'push' || (inputs.publish && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: portable-*
+          merge-multiple: true
+          path: packages
+      - name: Verify both packages and publish together
+        working-directory: packages
         env:
-          RUSTUP_TOOLCHAIN: 1.100.1
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          win=(Weedout-*-windows-x64.zip)
+          [[ ${#win[@]} == 1 && ${win[0]} =~ ^Weedout-([0-9]+\.[0-9]+\.[0-9]+)-windows-x64\.zip$ ]]
+          version="${BASH_REMATCH[1]}"
+          tag="v$version"
+          linux="Weedout-$version-ubuntu-amd64.tar.gz"
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            [[ "$GITHUB_REF_NAME" == "$tag" ]]
+          else
+            [[ "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+            if gh api "repos/$GH_REPO/git/ref/tags/$tag" --silent 2>/dev/null; then
+              echo "Release tag already exists. Bump the desktop version first."
+              exit 1
+            fi
+          fi
+          for file in "${win[0]}" "$linux"; do
+            [[ -s "$file" && -f "$file.sha256" ]]
+            sha256sum "$file" | diff - <(tr -d '\r' < "$file.sha256")
+          done
+          gh release create "$tag" "${win[0]}" "${win[0]}.sha256" "$linux" "$linux.sha256" \
+            --target "$GITHUB_SHA" --title "Weedout $version" --generate-notes \
+            --notes "Download the Windows x64 ZIP or Ubuntu amd64 tarball below. Extract the entire folder before launching Weedout. Models are downloaded separately in Settings. See [installation requirements](https://github.com/$GH_REPO/blob/$tag/PACKAGING.md)."

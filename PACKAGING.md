@@ -14,8 +14,7 @@ does not copy the image. Use Select image for symbolic links. The input
 limit is 64 MiB encoded and 256 MiB decoded.
 
 Removing this folder uninstalls the portable application. It leaves exported
-photos, Library projects, models and preferences intact. Keep this package
-private pending the full binary license and installed-app review.
+photos, Library projects, models and preferences intact. Download releases from https://github.com/c3d-gg/weedout/releases/latest.
 
 ## Build and rehearse locally
 
@@ -53,8 +52,7 @@ To repeat offline with the dependencies and downloads cached, disconnect
 the test machine, set `CARGO_NET_OFFLINE=true` and run
 `node scripts/package.mjs` without the download flag. Add `--debug`
 for a quicker rehearsal. The default builds the locked release profile.
-The manual GitHub Actions workflow runs both targets independently
-without publishing artifacts. Tool versions and input hashes are pinned.
+The Portable releases workflow tests both packages before publication. Tool versions and input hashes are pinned.
 OS packages and archive timestamps can change between runs.
 
 Keep only a passing `target/package/Weedout-*.zip` or

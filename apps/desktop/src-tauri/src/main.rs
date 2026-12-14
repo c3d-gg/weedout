@@ -15,6 +15,7 @@ use weedout_application::{Mode, ProcessingError, Processor, SegmenterId, Stage};
 mod export_command;
 #[cfg(windows)]
 mod placement;
+mod updates;
 
 const INVALID_NAME: &str = "Choose a valid filename.";
 type State = Arc<Mutex<Workspace>>;
@@ -429,6 +430,8 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            updates::check_update,
+            updates::download_update,
             open_photo,
             #[cfg(target_os = "linux")]
             input_linux::input_enabled,

@@ -1,5 +1,6 @@
 <script module lang="ts">
   export type UpdateService = {
+    download?(version: string): Promise<string>;
     check(): Promise<{ status: 'current' | 'offline' } | { status: 'available'; version: string }>;
     // Only expose this when the platform persists opt-in, verifies packages
     // and applies them before a later launch. The editor cannot install.
@@ -58,11 +59,35 @@
     }
   }
   let startup = $state(localStorage.getItem('updates.startup') === 'true');
+  let autoDownload = $state(localStorage.getItem('updates.download') === 'true');
+  $effect(() => localStorage.setItem('updates.download', String(autoDownload)));
+  let available = $state('');
+  let downloading = $state(false);
+  let message = $state('');
+  async function download() {
+    if (!updates?.download || !available || downloading) return;
+    downloading = true;
+    message = 'Downloading and verifying…';
+    try {
+      const name = await updates.download(available);
+      message = `Verified ${name} in Downloads. Close Weedout and extract the archive into a fresh folder.`;
+      available = '';
+    } catch (error) {
+      if (error === 'verification') message = 'Verification failed. Download discarded.';
+      else if (error === 'exists') message = 'A different file with this name exists in Downloads. Move it and retry.';
+      else if (error === 'changed') message = 'The latest release changed. Check again.';
+      else message = 'Download failed. Check your connection and Downloads folder, then retry.';
+    } finally {
+      downloading = false;
+    }
+  }
   $effect(() => localStorage.setItem('updates.startup', String(startup)));
   onMount(() => { if (startup) void check(); });
   let last = $state(localStorage.getItem('updates.last.' + __VERSION__) || 'Never');
   async function check() {
-    if (!updates || checking || saving) return;
+    if (!updates || checking || saving || downloading) return;
+    available = '';
+    message = '';
     checking = true;
     try {
       const result = await updates.check();
@@ -71,6 +96,10 @@
         case 'offline': last = 'Offline. Reconnect and try again.'; break;
         case 'available': {
           last = `Weedout ${result.version} is available.`;
+          if (updates.download) {
+            available = result.version;
+            if (autoDownload) await download();
+          }
           if (automatic && updates.automatic) {
             try {
               const outcome = await updates.automatic.prepareForNextLaunch(result.version);
@@ -149,8 +178,16 @@
               <p class="text-muted">Update checks are unavailable in this build. No update service is configured.</p>
             {/if}
             <p role="status">Last check: {last}</p>
-            <Button disabled={!updates || checking || saving} onclick={check}>{checking ? 'Checking…' : 'Check now'}</Button>
+            <Button disabled={!updates || checking || saving || downloading} onclick={check}>{checking && !downloading ? 'Checking…' : 'Check now'}</Button>
+            {#if message}<p role="status" class="break-words">{message}</p>{/if}
+            {#if available}
+              <Button disabled={downloading} onclick={download}>Download Weedout {available}</Button>
+            {/if}
             <label><input type="checkbox" bind:checked={startup} disabled={!updates} /> Check for updates at startup</label>
+            {#if updates?.download}
+              <label><input type="checkbox" bind:checked={autoDownload} disabled={checking || downloading} /> Download updates automatically</label>
+              <p class="text-muted">Checks use GitHub Releases. After a check, save the verified portable archive to Downloads. Extract it yourself when ready.</p>
+            {:else}
             <div>
               <label><input type="checkbox" checked={automatic} onchange={changeAutomatic}
                 disabled={!updates?.automatic || checking || saving} /> Install updates automatically</label>
@@ -159,6 +196,7 @@
                 : 'Automatic installation is unavailable in this build.'}</p>
               {#if preferenceError}<p role="alert" class="text-error">{preferenceError}</p>{/if}
             </div>
+            {/if}
           </div>
         </Tabs.Content>
       </Tabs.Root>

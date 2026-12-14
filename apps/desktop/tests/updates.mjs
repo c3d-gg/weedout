@@ -72,6 +72,47 @@ try {
   await button('Redo').click();
   await button('Undo').and(page.locator(':enabled')).waitFor();
   assert.deepEqual(await requests(), ['check', 'prepare 2.0.0']);
+  // Exercise the production adapter using a synthetic Tauri bridge.
+  await page.addInitScript(() => {
+    window.isTauri = true;
+    window.requests = [];
+    window.__TAURI_INTERNALS__ = {
+      transformCallback: () => 1,
+      async invoke(command, args) {
+        if (command === 'check_update') {
+          window.requests.push('check');
+          return '2.0.0';
+        }
+        if (command === 'download_update') {
+          window.requests.push('download ' + args.version);
+          if (sessionStorage.invalid) throw 'verification';
+          return 'Weedout-2.0.0-windows-x64.zip';
+        }
+        if (command === 'library_entries' || command === 'model_catalog') return [];
+        return null;
+      },
+    };
+  });
+  await page.evaluate(() => localStorage.clear());
+  await page.goto(server.resolvedUrls.local[0]);
+  await openUpdates();
+  assert.deepEqual(await requests(), []);
+  await button('Check now').click();
+  await page.evaluate(() => sessionStorage.invalid = 'yes');
+  await button('Download Weedout 2.0.0').click();
+  await page.getByText(/Download discarded/).waitFor();
+  await page.evaluate(() => delete sessionStorage.invalid);
+  await button('Download Weedout 2.0.0').click();
+  await page.getByText(/Verified Weedout.*in Downloads/).waitFor();
+  await page.getByLabel('Download updates automatically').check();
+  await page.reload();
+  await openUpdates();
+  assert.deepEqual(await requests(), []);
+  await startup.check();
+  await page.reload();
+  await openUpdates();
+  await page.getByText(/Verified Weedout.*in Downloads/).waitFor();
+  assert.deepEqual(await requests(), ['check', 'download 2.0.0']);
 } finally {
   await browser?.close();
   await server.close();

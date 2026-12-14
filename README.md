@@ -11,6 +11,14 @@ the local model on CPU or optional NVIDIA hardware.
 See [offline processing](apps/desktop/README.md#offline-processing)
 for setup and verification.
 
+## Download
+
+Get the Windows x64 ZIP or Ubuntu amd64 tarball from
+[GitHub Releases](https://github.com/c3d-gg/weedout/releases/latest).
+[Extract the entire folder](PACKAGING.md) before launching Weedout. Models
+are separate. In **Settings → Updates**, check for a newer version or opt into
+startup checks and verified downloads. Portable updates require manual extraction.
+
 ## Build and check
 
 Install Node.js 24, pnpm 11.20.0, stable Rust for x64 MSVC (tested with
