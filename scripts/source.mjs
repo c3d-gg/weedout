@@ -1,13 +1,27 @@
-// Run in an empty checkout before installing dependencies. Include hidden files.
+// CI checks the entire checkout. --tracked checks working copies of indexed files.
 import { isUtf8 } from 'node:buffer';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 
 const expected = new Set(readFileSync('SOURCE.txt', 'utf8').trim().split(/\r?\n/));
-const icons = new Map([
+const assets = new Map([
   ['apps/desktop/src-tauri/icons/icon.ico', '34749a882f17148bee6a44db8ce7426111d55671f71d49f333aeba2c69f601c5'],
   ['apps/desktop/src-tauri/icons/icon.png', '0a9cf5d3c1a397636fe9054e50f388aeb5256bf3c35a03e69eb93bc1fe2f958d'],
 ]);
+
+const tracked = process.argv[2] === '--tracked';
+if (process.argv.length !== (tracked ? 3 : 2)) throw new Error('Usage: node scripts/source.mjs [--tracked]');
+const included = new Set();
+if (tracked) {
+  const files = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' });
+  for (const file of files.split('\0').filter(Boolean)) {
+    if (!expected.has(file)) reject('Unexpected tracked file', file);
+    included.add(file);
+    for (let i = file.indexOf('/'); i !== -1; i = file.indexOf('/', i + 1))
+      included.add(file.slice(0, i));
+  }
+}
 
 function reject(reason, path) {
   console.error(reason, path);
@@ -17,16 +31,16 @@ function reject(reason, path) {
 function inspect(dir = '') {
   for (const entry of readdirSync(dir || '.', { withFileTypes: true })) {
     const path = dir + entry.name;
-    if (path === '.git') continue;
+    if (path === '.git' || (tracked && !included.has(path))) continue;
     if (entry.isDirectory()) {
       inspect(path + '/');
     } else if (!entry.isFile() || !expected.delete(path)) {
       reject('Unexpected file or link', path);
     } else {
       const bytes = readFileSync(path);
-      if (icons.has(path)) {
-        if (createHash('sha256').update(bytes).digest('hex') !== icons.get(path))
-          reject('Changed icon', path);
+      if (assets.has(path)) {
+        if (createHash('sha256').update(bytes).digest('hex') !== assets.get(path))
+          reject('Changed asset', path);
       } else if (!bytes.length || bytes.includes(0) || !isUtf8(bytes)) {
         reject('Expected nonempty UTF-8 source', path);
       }
@@ -36,4 +50,4 @@ function inspect(dir = '') {
 
 inspect();
 for (const path of expected) reject('Missing file', path);
-if (!process.exitCode) console.log('Source inventory matches SOURCE.txt');
+if (!process.exitCode) console.log(tracked ? 'Tracked files match SOURCE.txt' : 'Source inventory matches SOURCE.txt');

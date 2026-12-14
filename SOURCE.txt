@@ -184,6 +184,7 @@ scripts/parity/run.ps1
 scripts/runtime.mjs
 scripts/runtime.test.mjs
 scripts/source.mjs
+scripts/source.test.mjs
 scripts/startup.py
 scripts/update-fixture.rs
 SECURITY.md
