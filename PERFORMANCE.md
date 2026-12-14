@@ -198,7 +198,7 @@ changes were −18.02%, −28.64%, −5.57% and −31.22% in fixture order.
 The small warm miss conflicts with the original quiet observation.
 Neither series establishes repeatability or a sustained regression.
 
-### Packaged desktop results
+### Packaged desktop results for v0.1.0 and #22
 
 **Pixels passed. Idle RSS failed. Cold launch and physical 60 Hz remain
 unverified.** Three rotating rounds in order GPUI / published / candidate,
@@ -241,19 +241,20 @@ readiness test and summary statistic. They cannot resolve the earlier miss.
 Added median RSS was 303.6 MiB published and 305.3 MiB candidate.
 Both exceeded the <200 MiB limit in every round. The candidate
 host itself used about 30 MiB. Six WebView children at idle accounted for the rest,
-including approximately 111 MiB browser, 81 MiB GPU process and 73 MiB
+including approximately 111 MiB browser, 82 MiB GPU process and 73 MiB
 renderer in round 2. The private working set difference was only 68.9 MiB.
 The gate uses summed RSS.
 
-#### Idle without remote debugging
+#### #22 idle without remote debugging
 
 Three more fresh launches of the same #22 ZIP used WebView2 159.0.4402.55
 without a debugging flag or attachment. Use disposable Windows profiles
 with Local and Roaming AppData, isolated app data and the same offline
 settings. Poll every 100 ms for a visible window and renderer, wait 1 s,
 then sample the tree after another 30 s. This proxy omits DOM and frame
-checks. All clients were visible at 960 × 640 and exited normally. Host
-CPU means were 10.7%, 8.2% and 7.9%, with no sampled cl, rustc or link.
+checks. All clients were visible at 960 × 640 and exited normally. Host CPU
+averaged 10.7%, 8.2% and 7.9% over the 30 s idle intervals, including the
+app. No samples caught cl, rustc or link.
 
 | Working set (MiB) | Run 1 | Run 2 | Run 3 | Median | vs earlier GPUI median |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -329,13 +330,46 @@ Playwright wheel deltas ±30 on Home and at 125% in the editor. Each saw
 capture listener was 32.5 / 32.3 ms, then 0.0 / 0.2 ms to callback.
 The delay largely preceded editor handling, even on Home without zoom.
 The cadence difference remains unexplained. Neither synthetic input nor
-callbacks establish physical presentation. GPUI interaction was not
-replayed on a physical display. Linux performance was not measured.
+callbacks establish physical presentation. GPUI interaction and Linux
+performance were not measured.
+
+### Rebuilt #24 archives and Windows idle
+
+All four archives from #22 (`87f10a5`) and #24 (`6bfc892`) matched their
+retained SHA-256 digests and sidecars. The table identifies the #24 rebuild.
+
+| Archive | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Windows x64 ZIP | 10,359,468 | `571deee94f971f1e98e916abe4ef0edfbc957efe921d5f1defb75018e0a40a4f` |
+| Ubuntu amd64 tar.gz | 13,677,033 | `adb38fa89f2d27aa6bd43914d7b18c4953f83b78245af795bdc4b28fc499e0f2` |
+
+Each platform kept the same 12 regular file paths. Only `DEPENDENCIES.txt`,
+`PACKAGING.md` and `THIRD_PARTY.md` changed on Ubuntu. Windows also changed
+24 bytes in `weedout.exe`, confined to four PE timestamps and the RSDS PDB
+GUID. The Ubuntu executable and both ONNX Runtime libraries on each
+platform matched by hash. This comparison excludes archive metadata.
+
+**All three Windows launches failed the idle RSS gate.** The #22 procedure
+without remote debugging was repeated with one fresh #24 extraction and
+separate profiles. All three 960 × 640 clients exited normally. Host CPU
+including the app averaged 16.0%, 17.8% and 13.3% over the respective 30 s
+idle intervals. No sampled compiler hits and no quiet-load requirement.
+
+| Working set (MiB) | Run 1 | Run 2 | Run 3 | Median | vs earlier GPUI median |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Tree RSS | 368.7 | 369.8 | 369.1 | 369.1 | +301.9 |
+| Private | 84.1 | 82.1 | 85.0 | 84.1 | +66.3 |
+
+The comparison is unpaired. Earlier GPUI medians were 67.2 MiB RSS and
+17.8 MiB private. The <200 MiB added RSS limit requires <267.2 MiB using
+that rounded baseline. Median summed RSS exceeded the boundary by 101.9 MiB.
+Shared pages can count repeatedly. Private working set is diagnostic only.
 
 ### Decisions and rechecks for #15
 
-Keep #15 open. These results identify the #22 bytes only. Rehash and
-recheck rebuilt archives after notice changes.
+Keep #15 open. Only Windows idle was remeasured for #24. Earlier timings,
+interaction and peak memory results apply only to the builds measured.
+Ubuntu idle remains unmeasured.
 
 * Repeat quiet, matched fresh-profile startup pairs with equivalent Home
   markers. Control and record cache state for a cold-launch claim. Resolve
@@ -359,7 +393,7 @@ Rust 1.100.1 MSVC, ONNX Runtime 1.26.0. This checks Lite with Standard edges
 and full-size transparent PNGs. It makes no claims about other models, edge
 modes, photographic quality, other systems or the final release.
 
-## Repeating the comparison
+### Repeating the comparison
 
 Use disposable directories, locally cached dependencies and verified copies
 of the model, CPU runtime and [33 acceleration files](crates/acceleration/src/cuda.json).
@@ -408,7 +442,7 @@ render and PNG encoding into memory separately, excluding disk. Alternate
 which build runs first. Compare medians per case against the 5% slowdown
 limit. Keep prime, picker and disk times out of both comparisons.
 
-## Desktop procedure
+### Desktop procedure
 
 Build with `pnpm install --offline --frozen-lockfile`, `pnpm -r build` and
 `cargo build --offline --release --locked -p weedout --features custom-protocol`.
@@ -438,7 +472,7 @@ disconnect, downloads, clipboard or personal data are needed.
    Require one 4096 × 3072 RGBA8 PNG. Check all source RGB bytes and the
    reference alpha with only pixel centers within radius 20 set to zero.
 
-## Paired engine results
+### Paired engine results
 
 Four pairs per device, candidate first on odd rounds. All 64 unedited outputs
 matched the input RGB, the corresponding reference alpha and dimensions.
@@ -489,7 +523,7 @@ miss. The four small exports in µs were 758 → 1488, 812 → 284, 165 → 249
 and 174 → 303. The median within-pair change was +62.5%. Recheck both
 inference and single exports before attributing the differences to code.
 
-## Quiet follow-up on `f31bf936`
+### Quiet follow-up on `f31bf936`
 
 On the same Windows host, rebuild `6f0e3fa` and `f31bf936` in separate empty
 release targets. In the candidate driver select `.with_model(SegmenterId::Lite)`
@@ -524,7 +558,7 @@ despite a median gap of 16.2 µs. Time rendering and PNG encoding separately
 to investigate. These results cover only Lite with Standard edges at
 `f31bf936`. Later integration and physical presentation remain unverified.
 
-## Desktop and regression build
+### Desktop and regression build
 
 The release executable from `500c230` (integration `9366b33` with this test
 and documentation) had SHA-256
@@ -597,7 +631,7 @@ full-size PNG checks. The original paired timings and desktop series predate
 that model-selection change. The quiet follow-up selected Lite explicitly.
 Repeat both engine and desktop checks on the final release candidate.
 
-## RGBA packing comparison
+### RGBA packing comparison
 
 On the same Windows host, the direct Lite Standard comparison at `ad0322e`
 passed on CPU (four quiet pairs). Across eight quiet CUDA pairs it missed
@@ -649,7 +683,7 @@ each fixture, by 7.38–9.73% for small, 4.80–7.92% for large, 1.08–4.93%
 for fine and 4.41–6.54% for translucent. These repeated exports share
 process state and omit inference. They do not clear the single-export miss.
 
-## Fast Paeth file export
+### Fast Paeth file export
 
 At `fa7bec2` (including `3374712`), the file encoder uses PNG Fast with
 fixed Paeth instead of choosing a filter for every row. It finishes the PNG
@@ -703,7 +737,7 @@ After explicitly switching to Standard, both release runs passed all four
 cases and the erase, undo, redo and disk checks. Those runs overlapped
 compilation and contribute no timings to the paired results.
 
-### Encoding controls
+#### Encoding controls
 
 In a separate release process, generate 1024 × 768 RGB with a circular
 alpha ramp from opaque at radius 294 to transparent at 345 pixels.
@@ -731,7 +765,7 @@ bound file sizes on real photographs. They do not measure dialog or disk
 latency, other models or edges, startup, memory or physical presentation.
 No new exception was applied.
 
-## Native history preview timing
+### Native history preview timing
 
 Windows x64, 2026-12-13. Rebuild `df88a5f` and the combined thumbnail
 change in release mode. Use the isolated desktop procedure above with
