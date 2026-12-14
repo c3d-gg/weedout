@@ -2,15 +2,26 @@
 
 ## Published v0.1.0
 
-The [release](https://github.com/c3d-gg/weedout/releases/tag/v0.1.0) points to
-`457b91f0ffccfd859ef5ac19083e9117c1521a2c`. Downloaded both archives and
-sidecars with `gh release download v0.1.0`. The local SHA-256 values matched
-both the sidecars and GitHub asset digests.
+GitHub published **Weedout 0.1.0** (release ID `482159871`) on 14 December
+2026 at 19:09:43 UTC. We retired the release that day because the packages
+omitted dependency notices and source instructions. The
+[source tag](https://github.com/c3d-gg/weedout/tree/v0.1.0) still points to
+`457b91f0ffccfd859ef5ac19083e9117c1521a2c`.
 
-| Portable archive | SHA-256 |
-| --- | --- |
-| Weedout-0.1.0-windows-x64.zip | `01dea75a818afed00a2666e802a5f51451e526b47a3440c27a1ddb859576102a` |
-| Weedout-0.1.0-ubuntu-amd64.tar.gz | `ef8d92403085fd24404923d4149c5258ec2f6800bf296bc8f73f2b002e5dca6a` |
+Before removal we saved the release metadata, notes and all four files for
+review. Their sizes and SHA-256 digests matched GitHub's records. Both
+archive hashes also matched the accompanying checksum files.
+
+| Original file | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Weedout-0.1.0-windows-x64.zip | 10242160 | `01dea75a818afed00a2666e802a5f51451e526b47a3440c27a1ddb859576102a` |
+| Weedout-0.1.0-windows-x64.zip.sha256 | 96 | `f02d4b283610f54e631710fab5fb0b5f2809e1df9c9b4f1b0d8d2a0b30b108f1` |
+| Weedout-0.1.0-ubuntu-amd64.tar.gz | 13541870 | `ef8d92403085fd24404923d4149c5258ec2f6800bf296bc8f73f2b002e5dca6a` |
+| Weedout-0.1.0-ubuntu-amd64.tar.gz.sha256 | 100 | `2d4613ccb90e0d348572f7ed3b7e57299671597110e8d406a6aad84c8b46a11c` |
+
+After removal, GitHub's public release list showed only v0.1.1. The v0.1.0
+release API and all four download URLs returned HTTP 404. All four v0.1.1
+asset IDs, names, sizes and digests matched the pre-removal record.
 
 Each contained 11 files. The executable and two CPU libraries accompanied
 LICENSE, THIRD_PARTY.md, PACKAGING.md, LICENSE.shadcn-svelte.md, UI-README.md,

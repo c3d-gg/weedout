@@ -112,7 +112,7 @@ checks on demand. Startup checks and automatic downloads are separate
 opt-ins. A verified download still needs manual extraction. Move a
 conflicting download aside yourself if appropriate.
 
-The public v0.1.0 packages predate DEPENDENCIES.txt. The current build
+The retired v0.1.0 packages predate DEPENDENCIES.txt. The current build
 includes it. See AUDIT.md in the matching source for coverage. Windows
 developer-host and Ubuntu 26.04 WSL X11 journeys do not certify clean
 systems, mixed DPI or Wayland. Intermittent Linux WebKit shutdown crashes
