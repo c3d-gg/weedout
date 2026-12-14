@@ -1,13 +1,16 @@
-use image::{DynamicImage, ImageFormat};
+use image::ImageFormat;
 use std::io::Cursor;
 use weedout::Workspace;
 
 #[test]
 fn rotated_jpeg_opens_full_size_with_a_bounded_upright_preview() {
     let mut jpeg = Cursor::new(Vec::new());
-    DynamicImage::new_rgb8(3072, 768)
-        .write_to(&mut jpeg, ImageFormat::Jpeg)
-        .unwrap();
+    // The red left half must become the top, ruling out a counterclockwise turn.
+    image::RgbImage::from_fn(3072, 768, |x, _| {
+        image::Rgb(if x < 1536 { [255, 0, 0] } else { [0, 0, 255] })
+    })
+    .write_to(&mut jpeg, ImageFormat::Jpeg)
+    .unwrap();
     // EXIF orientation 6 (90 degrees clockwise).
     let mut bytes = jpeg.into_inner();
     bytes.splice(
@@ -16,17 +19,16 @@ fn rotated_jpeg_opens_full_size_with_a_bounded_upright_preview() {
     );
     let mut workspace = Workspace::default();
     let preview = workspace.open(1, &bytes).unwrap();
-    assert_eq!(
-        workspace.active().unwrap().photo().dimensions(),
-        (768, 3072)
-    );
-    assert_eq!(
-        image::load_from_memory(&preview)
-            .unwrap()
-            .to_rgb8()
-            .dimensions(),
-        (384, 1536)
-    );
+    let photo = workspace.active().unwrap().photo();
+    let preview = image::load_from_memory_with_format(&preview, ImageFormat::Png)
+        .unwrap()
+        .to_rgb8();
+    assert_eq!(photo.dimensions(), (768, 3072));
+    assert_eq!(preview.dimensions(), (384, 1536));
+    for image in [photo, &preview] {
+        assert!(image[(10, 10)][0] > 240);
+        assert!(image[(10, image.height() - 10)][2] > 240);
+    }
 }
 
 #[test]

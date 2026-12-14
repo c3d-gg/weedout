@@ -104,33 +104,45 @@ try {
   await resume.press('Enter');
   assert.equal(await photo.getAttribute('src'), source);
   await page.keyboard.press('Enter');
-  const importTarget = open;
-  await importTarget.focus();
-  await drop('drop.png', Buffer.from(fixture));
-  await discard.click();
-  await page.getByRole('img', { name: 'drop.png' }).waitFor();
   for (const type of ['image/jpeg', 'image/png', 'image/webp']) {
-    await page.keyboard.press('Enter');
-    await resume.waitFor();
-    await importTarget.focus();
-    await importTarget.evaluate(async (target, type) => {
+    const bytes = await page.evaluate(async type => {
       const canvas = document.createElement('canvas');
       canvas.width = 2048;
       canvas.height = 512;
       const blob = await new Promise(done => canvas.toBlob(done, type));
-      const clipboardData = new DataTransfer();
-      clipboardData.items.add(new File([blob], 'paste.' + type.slice(6), { type }));
-      target.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true }));
+      if (blob.type !== type) throw new Error('Unsupported encoder: ' + type);
+      return Array.from(new Uint8Array(await blob.arrayBuffer()));
     }, type);
-    await discard.click();
-    const pasted = page.getByRole('img', { name: 'paste.' + type.slice(6) });
-    await pasted.waitFor();
-    const dimensions = await pasted.evaluate(async el => {
-      await el.decode();
-      return [el.naturalWidth, el.naturalHeight];
-    });
-    assert.deepEqual(dimensions, [1536, 384]);
+    for (const route of ['select', 'drop', 'paste']) {
+      await resume.waitFor();
+      assert.ok(await resume.evaluate(el => el === document.activeElement));
+      const name = route + '.' + type.slice(6);
+      if (route === 'select') {
+        const chooser = page.waitForEvent('filechooser');
+        await page.keyboard.press('Control+o');
+        await (await chooser).setFiles({ name, mimeType: type, buffer: Buffer.from(bytes) });
+      } else if (route === 'drop') {
+        await drop(name, Buffer.from(bytes));
+      } else {
+        await open.focus();
+        await open.evaluate((target, { bytes, name, type }) => {
+          const clipboardData = new DataTransfer();
+          clipboardData.items.add(new File([new Uint8Array(bytes)], name, { type }));
+          target.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true }));
+        }, { bytes, name, type });
+      }
+      await discard.press('Enter');
+      const preview = page.getByRole('img', { name, exact: true });
+      const dimensions = await preview.evaluate(async el => {
+        await el.decode();
+        return [el.naturalWidth, el.naturalHeight];
+      });
+      assert.deepEqual(dimensions, [1536, 384], name);
+      assert.ok(await page.getByRole('button', { name: /Home/ }).evaluate(el => el === document.activeElement));
+      await page.keyboard.press('Escape');
+    }
   }
+  await resume.press('Enter');
   const remove = page.getByRole('button', { name: 'Remove background' });
   await remove.click();
   await page.getByText(/Preparing model.*CPU fallback.*NVIDIA acceleration is not installed/).waitFor();
@@ -185,6 +197,11 @@ try {
     await page.mouse.up();
     await button('Undo').click();
     await expectAlpha(before);
+    const edited = await next.getAttribute('src');
+    await button('← Home').press('Enter');
+    await resume.press('Enter');
+    assert.equal(await next.getAttribute('src'), edited);
+    await expectAlpha(before);
     await button('Redo').click();
     await expectAlpha(0);
     await button('Restore').click();
@@ -204,7 +221,8 @@ try {
     for (let i=0; i<2; i++) {
       await matte.click();
       await page.getByText(/Check ViTMatte in Models/).waitFor();
-      assert.ok(await button('Save PNG').isEnabled());
+      // Recovery can show the error before the restored preview finishes decoding.
+      await button('Save PNG').click({ trial: true });
       assert.equal(await button('Clean edges').getAttribute('aria-pressed'), 'true');
     }
     if (process.env.WEEDOUT_MATTE) {
