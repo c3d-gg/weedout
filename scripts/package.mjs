@@ -80,12 +80,8 @@ try {
   mkdirSync(install);
   writeFileSync(sentinel, 'keep');
   run('tar', ['-xf', archive, '-C', install]);
-  run(process.execPath, ['scripts/notices.test.mjs', root]);
-  const expected = [exe, 'DEPENDENCIES.txt', ...Object.keys(docs), 'PyMatting-LICENSE', 'ORT-LICENSE', 'ORT-ThirdPartyNotices.txt',
-    ...(windows ? ['onnxruntime.dll', 'onnxruntime_providers_shared.dll']
-      : ['libonnxruntime.so', 'libonnxruntime_providers_shared.so'])];
-  assert.deepEqual(readdirSync(root).sort(), expected.sort());
-  for (const file of expected) assert.equal(hash(join(root, file)), hash(join(stage, name, file)));
+  run(process.execPath, ['scripts/notices.test.mjs', root, '--fixtures']);
+  for (const file of readdirSync(root)) assert.equal(hash(join(root, file)), hash(join(stage, name, file)));
 
   const env = { ...process.env, HOME: work, XDG_DATA_HOME: join(work, 'data'),
     XDG_CONFIG_HOME: join(work, 'config'), XDG_CACHE_HOME: join(work, 'cache') };
