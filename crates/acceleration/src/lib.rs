@@ -57,11 +57,17 @@ pub fn filenames() -> impl Iterator<Item = &'static str> {
         .flat_map(|p| p.files.keys().map(String::as_str))
 }
 
+#[derive(Debug, PartialEq, Eq, serde::Serialize)]
+pub enum NvidiaStatus {
+    Unavailable,
+    Verified,
+}
+
 impl State {
-    pub fn action(self) -> &'static str {
+    pub fn status(self) -> NvidiaStatus {
         match self {
-            Self::Missing | Self::Damaged => "Unavailable",
-            Self::Verified => "Verify",
+            Self::Missing | Self::Damaged => NvidiaStatus::Unavailable,
+            Self::Verified => NvidiaStatus::Verified,
         }
     }
 }

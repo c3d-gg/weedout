@@ -38,7 +38,7 @@ try {
               return 1;
             case 'library_entries': return [project];
             case 'organize_project': Object.assign(project, args); return;
-            case 'nvidia_status': return ['Unavailable', 0];
+            case 'nvidia_status': return 'Unavailable';
             case 'preload_model':
               window.preload = args;
               return 'BiRefNet General · CPU only';

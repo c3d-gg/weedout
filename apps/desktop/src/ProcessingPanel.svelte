@@ -1,9 +1,8 @@
 <script lang="ts">
   import { names, descriptions } from './modelCopy';
-  import { offlineSetup } from './Acceleration.svelte';
+  import { offlineSetup, nvidiaStatus, type NvidiaStatus } from './Acceleration.svelte';
   import { modes } from './Edges.svelte';
   import type { Snippet } from 'svelte';
-  import { invoke } from '@tauri-apps/api/core';
   import { checkModel } from './modelStatus';
   import type { Entry } from './Models.svelte';
 
@@ -12,8 +11,8 @@
 
   const segmenters = $derived(catalog.filter(item => !item.refinement));
   const selected = $derived(segmenters.find(item => item.id === model));
-  const readiness: Record<string, string> = {
-    Verify: 'NVIDIA files verified. GPU use is checked at runtime.',
+  const readiness: Record<NvidiaStatus, string> = {
+    Verified: 'NVIDIA files verified. GPU use is checked at runtime.',
     Unavailable: 'GPU unavailable. Processing uses CPU.',
   };
   let gpu = $state('');
@@ -23,8 +22,8 @@
     if (!catalog.length || cpu === 'cpu') { gpu = ''; return; }
     if (offlineSetup.running || offlineSetup.single) { gpu = 'Setup in progress.'; return; }
     let current = true;
-    invoke<[string, number]>('nvidia_status')
-      .then(([action]) => { if (current) gpu = readiness[action]; })
+    nvidiaStatus()
+      .then((result) => { if (current) gpu = readiness[result]; })
       .catch(() => { if (current) gpu = 'GPU readiness unknown.'; });
     return () => { current = false; };
   });

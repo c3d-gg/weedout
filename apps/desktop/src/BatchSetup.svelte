@@ -22,7 +22,7 @@
   import { onMount, tick, untrack } from 'svelte';
   import { Channel, invoke } from '@tauri-apps/api/core';
   import { Button } from '@weedout/ui';
-  import { offlineSetup, unavailable } from './Acceleration.svelte';
+  import { offlineSetup, unavailable, nvidiaStatus } from './Acceleration.svelte';
   import Reference from './Reference.svelte';
 
   let { model = $bindable(), device, loadCatalog, oncontinue, tour = false }: {
@@ -43,8 +43,7 @@
   async function inspect(id: string, entry?: Entry): Promise<Item> {
     try {
       if (id === 'nvidia') {
-        const [action] = await invoke<[string, number]>('nvidia_status');
-        const verified = action === 'Verify';
+        const verified = await nvidiaStatus() === 'Verified';
         return { id, size: 0, source: '', verified, blocked: true,
           status: verified ? 'Verified' : unavailable };
       }

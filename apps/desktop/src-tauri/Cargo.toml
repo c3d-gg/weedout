@@ -38,3 +38,6 @@ windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem", "Win32
 
 [target.'cfg(windows)'.dev-dependencies]
 windows-sys = { version = "0.61", features = ["Win32_System_StationsAndDesktops", "Win32_Security", "Win32_Graphics_Gdi"] }
+
+[dev-dependencies]
+tauri = { version = "2", features = ["test"] }

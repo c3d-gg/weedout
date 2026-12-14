@@ -34,8 +34,10 @@ const chapters = thirdParty.split(/(?=^## )/m);
 for (const [heading, digest] of [
   ['rembg', '23f11c9b2654bf82dd9ab6cba6b2454714e7241ba5312e66e7fe2332be5cfc8b'],
   ['Dependency review', 'c0008fad73d1dc37fda36ca75218c8d6925f499be466499bd91ea1b2bf3e90c9'],
+  ['Model downloads', '5d618b969ac03f0678e0ebbd2951869c068072196294db437958ac532be0345d'],
   ['CPU runtime', '6836da867fd6a235a16aca822db61cdc873338ec4b922c8b6aefd6b89811965e'],
   ['Eigen source for ONNX Runtime 1.26.0', '01f078a8b071cc2e0051347a8708a8c869a7da63c364d461b79da95eea07359f'],
+  ['Optional Windows x64 acceleration', '019ad0233b7077a4dfd29fb45a898053c122862c320b9f16b6d829638b6ddfc7'],
 ]) {
   reviewed(heading + ' in THIRD_PARTY.md',
     chapters.filter(text => text.startsWith('## ' + heading + '\n')).join(''), digest);
@@ -46,6 +48,10 @@ reviewed('Cargo.lock', read('Cargo.lock').replace(/^name = "weedout"\nversion = 
   '2b5106eb926a97756806a20b64eccfd8fa0a0907d277d481bd29319089e337fc');
 reviewed('pnpm-lock.yaml', read('pnpm-lock.yaml'),
   '88c69dee34bf7ae21517e2606764188df1ef3af7ae5db6f162238c465e7b256b');
+
+const manifest = 'crates/acceleration/src/cuda.json';
+reviewed(manifest, read(manifest),
+  'd963922e7f7e8dd0d080e442e736c62ea248c381f977d5e3f1d9f5b356e594e0');
 
 if (inputsOnly) process.exit(0);
 
@@ -153,6 +159,9 @@ if (process.argv.includes('--fixtures')) {
 
   try {
     cpSync(root, dir, { recursive: true });
+    reject('THIRD_PARTY.md', text => text.replace('ZhengPeng published', ''), /Review Model downloads/);
+    reject('THIRD_PARTY.md', text => text.replace('ad6f5853fba0ca0d', 'ad6f5853fba0ca0e'),
+      /Review Optional Windows x64 acceleration/);
     reject('THIRD_PARTY.md', text => text.replace('Do Not Translate or Localize', ''), /WebView2.*NOTICE/);
     reject('ORT-ThirdPartyNotices.txt', text => text.slice(0, -50), /Review ORT-ThirdPartyNotices/);
     reject('DEPENDENCIES.txt', text => text.replace('/option-ext/0.2.0/download', '/option-ext/0.1.0/download'),
@@ -170,6 +179,16 @@ if (process.argv.includes('--fixtures')) {
     reject('PyMatting-LICENSE', text => text.slice(0, -50), /Review PyMatting-LICENSE/);
     reject('THIRD_PARTY.md', text => text.replace('/7fb6683169d588f653281d53c3c258838194c950/', '/main/'),
       /Review rembg/);
+
+    // Run the source check in isolation so no checkout files are mutated.
+    for (const file of ['Cargo.lock', 'pnpm-lock.yaml', manifest,
+      'corrections/v0.1.0/webview2-license.txt', 'corrections/v0.1.0/webview2-notice.txt']) {
+      cpSync(file, join(dir, file));
+    }
+    writeFileSync(join(dir, manifest), read(manifest).replace('72972ebdcf504d69', '72972ebdcf504d68'));
+    const result = spawnSync(process.execPath, [process.argv[1], '--inputs'], { cwd: dir, encoding: 'utf8' });
+    assert.equal(result.status, 1, 'Expected rejection of changed NVIDIA wheel digest');
+    assert.match(result.stderr, /Review crates\/acceleration\/src\/cuda.json/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

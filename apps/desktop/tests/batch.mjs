@@ -35,7 +35,7 @@ try {
         }
         if (options.has('manage')) {
           if (command === 'component_storage') return installed.map(id => [id, id === 'nvidia' ? 3e9 : sizes[id] * 1e6]);
-          if (command === 'nvidia_status') return [installed.includes('nvidia') ? 'Verify' : 'Unavailable', 0];
+          if (command === 'nvidia_status') return installed.includes('nvidia') ? 'Verified' : 'Unavailable';
           if (command === 'remove_component') {
             if (++window.attempts === 1 && !options.has('extras') && !options.has('slowAdvice')) throw 'Files in use';
             installed = installed.filter(id => id !== args.component);
@@ -61,7 +61,7 @@ try {
         }
         if (command === 'model_status') return ['https://example.org/' + args.model,
           sizes[args.model] * 1e6, downloaded.has(args.model) || options.get('installed') === args.model ? 'verified' : 'missing', false, args.model === 'general' ? 'general-digest' : 'digest'];
-        if (command === 'nvidia_status') return [options.has('cuda') ? 'Verify' : 'Unavailable', 0];
+        if (command === 'nvidia_status') return options.has('cuda') ? 'Verified' : 'Unavailable';
         if (command === 'cancel_model') {
           if (options.has('earlyCancel')) {
             options.delete('earlyCancel');

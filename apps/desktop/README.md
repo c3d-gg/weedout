@@ -1,6 +1,8 @@
 # Weedout desktop
 
-This guide covers the editor, local storage and recovery. For a first
+This guide covers the v0.1.2 candidate. The latest release (v0.1.1)
+offers ViTMatte and NVIDIA acquisition and repair and does not save a
+BiRefNet license file. See [setup by version](../../docs/installation.md). For a first
 cutout, see [installation](../../docs/installation.md#first-cutout). For development, see
 [setup](../../docs/development.md) and [desktop checks](../../docs/testing.md).
 
@@ -229,7 +231,8 @@ Cancel stops the transfer. Retry starts from scratch. Only a complete file
 with the expected SHA-256 replaces the model in the model directory, which on Windows defaults to
 `%LOCALAPPDATA%\gg.c3d.weedout\models`. After setup, choose Retry on an
 open photo or Remove background on a new one, even offline. Keep the
-accompanying MIT notice with copies of the BiRefNet weights.
+accompanying MIT notice with copies of the BiRefNet weights. New downloads
+and repairs save it as `<model>.onnx.LICENSE.txt`.
 
 For isolated storage set `WEEDOUT_MODEL_DIR` before launch. An explicit
 `WEEDOUT_WEIGHTS` file overrides Lite and disables Lite downloads only. Restart

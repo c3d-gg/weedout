@@ -97,7 +97,7 @@ try {
           window.preloaded = args.model;
           return 'CPU only';
         }
-        if (command === 'nvidia_status') { window.checked = true; return [window.verified ? 'Verify' : 'Unavailable', 0]; }
+        if (command === 'nvidia_status') { window.checked = true; return window.verified ? 'Verified' : 'Unavailable'; }
         if (command === 'install_nvidia') window.downloads++;
         throw new Error(command);
       },
@@ -153,7 +153,7 @@ try {
         if (command === 'document_status') return ['private', 'Discard this private edit?'];
         if (command === 'open_photo') window.discard = options.headers['x-discard'];
         if (command === 'model_status') return ['https://example.invalid', 10, 'verified', false, '0'.repeat(64)];
-        if (command === 'nvidia_status') return ['Unavailable', 0];
+        if (command === 'nvidia_status') return 'Unavailable';
         window.commands.push(command);
         if (command === 'open_photo') return window.preview = bytes;
         if (command === 'process_photo') {

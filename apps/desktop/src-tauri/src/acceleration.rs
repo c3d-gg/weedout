@@ -28,13 +28,13 @@ pub(super) fn supported() -> bool {
 }
 
 #[tauri::command]
-pub async fn nvidia_status(setup: tauri::State<'_, Setup>) -> Result<(&'static str, u64), ()> {
+pub async fn nvidia_status(setup: tauri::State<'_, Setup>) -> Result<cuda::NvidiaStatus, ()> {
     let dir = setup.0.clone();
     tauri::async_runtime::spawn_blocking(move || {
         if !dir.is_absolute() || !supported() {
-            return ("Unavailable", 0);
+            return cuda::NvidiaStatus::Unavailable;
         }
-        (cuda::inspect(&dir).action(), 0)
+        cuda::inspect(&dir).status()
     })
     .await
     .map_err(|_| ())

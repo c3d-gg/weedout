@@ -102,8 +102,8 @@ cutout and closing. A successful export can precede a shutdown crash.
 
 ## Reviewing a notice failure
 
-Contributor CI checks both lockfiles and the reviewed source and SDK
-sections of `THIRD_PARTY.md` offline. Both portable jobs check the
+Contributor CI checks both lockfiles, the CUDA manifest and the reviewed
+source, SDK, model and acceleration sections of `THIRD_PARTY.md` offline. Both portable jobs check the
 extracted files and exercise omissions, stale links, changed versions,
 weights and NVIDIA libraries on a temporary copy before upload.
 Publication depends on both jobs passing.

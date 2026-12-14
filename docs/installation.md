@@ -1,9 +1,17 @@
 # Install Weedout
 
 Weedout runs from an extracted folder. Each download includes the CPU
-runtime. Download background removal models separately. Windows can use
-existing verified NVIDIA libraries. Automatic installation and repair
-are disabled pending license review. See `THIRD_PARTY.md` in the archive.
+runtime. Download background removal models separately. See `THIRD_PARTY.md`
+in the archive for the notices shipped with your version.
+
+- **Latest release (v0.1.1)** offers ViTMatte download and repair and, on
+  supported Windows PCs, NVIDIA installation and repair. Those terms are
+  under review. You can skip both and use Lite with Standard edges on CPU.
+  Keep a copy of [ZhengPeng’s MIT notice](https://github.com/ZhengPeng7/BiRefNet/blob/main/LICENSE)
+  with BiRefNet weights. This version does not save it automatically.
+- **Candidate (v0.1.2)** disables those ViTMatte and NVIDIA downloads and
+  repairs. Existing verified files still work. New and repaired BiRefNet
+  downloads include a separate `.onnx.LICENSE.txt` file beside the weights.
 
 ## Choose a download
 

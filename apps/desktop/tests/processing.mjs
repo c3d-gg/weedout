@@ -34,7 +34,7 @@ try {
             ({ id, label: id, refinement: id === 'matte', references: [] }));
           case 'model_status': return ['https://example.invalid', 10, args.model === 'matte' ? window.matteStatus : args.model === 'portrait' && !window.downloaded ? 'missing' : 'verified', false, '0'.repeat(64)];
           case 'download_model': window.downloaded = true; return;
-          case 'nvidia_status': return ['Unavailable', 0];
+          case 'nvidia_status': return 'Unavailable';
           case 'open_photo':
             window.importName = options.headers['x-library-name'];
             return window.png = args;
