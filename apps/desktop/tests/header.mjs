@@ -82,7 +82,7 @@ try {
   await page.goto(server.resolvedUrls.local[0] + '?maximized');
   await button('Restore').waitFor();
   await page.goto(server.resolvedUrls.local[0] + '?native');
-  await button('Models').waitFor();
+  await button('Manage models').waitFor();
   assert.equal(await button('Close').count(), 0);
   assert.equal(await header.getAttribute('data-tauri-drag-region'), null);
 } finally {
