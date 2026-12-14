@@ -67,10 +67,12 @@ Wait for **Saved to Library** before closing. If a write fails, reconnect the
 storage or resolve the reported problem and choose **Retry save**. Exporting
 a PNG preserves the rendered result but leaves a failed project save pending.
 
-Home shows the three newest imports. Open **Library** to search filenames,
-filter by favorite or tag, or edit a photo’s comma-separated tags. Clear
-the tag field and save to remove all tags. **Resume edit** returns to the
-live document, including unsaved work.
+Home lists up to five recently saved or updated edits. Open **Library** or
+**View library** to search filenames, combine favorite and tag filters, or
+edit comma-separated tags. Clear the tag field and save to remove all tags.
+**Remove** asks before deleting a saved edit and leaves the original file
+alone. If the edit is open, it stays in memory as a private photo.
+Return Home and choose **Resume edit** to continue working.
 
 In **Library storage**, type the full path of an existing parent folder or
 choose **Browse…** on Windows. Cancelling the picker preserves the typed

@@ -67,6 +67,7 @@ apps/desktop/tests/fixtures/brush.mjs
 apps/desktop/tests/fixtures/edges.mjs
 apps/desktop/tests/fixtures/mask.mjs
 apps/desktop/tests/fixtures/viewport.html
+apps/desktop/tests/gallery.mjs
 apps/desktop/tests/header.mjs
 apps/desktop/tests/home.mjs
 apps/desktop/tests/library.mjs

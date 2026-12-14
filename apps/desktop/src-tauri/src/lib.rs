@@ -294,6 +294,17 @@ impl Workspace {
 use weedout_application::{Library, Save};
 
 impl Workspace {
+    pub fn remove_project(&mut self, library: &Library, id: &str) -> Result<bool, &'static str> {
+        library
+            .remove(id, self.active.as_mut())
+            .map_err(|error| match error.kind() {
+                std::io::ErrorKind::WouldBlock => {
+                    "Finish saving the active edit before removing it."
+                }
+                _ => "Couldn’t remove the saved edit. Check Library storage and try again.",
+            })
+    }
+
     pub fn next_save(&mut self) -> Option<Save> {
         self.active.as_mut()?.start_save()
     }

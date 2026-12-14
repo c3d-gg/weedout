@@ -88,6 +88,42 @@ pub async fn library_entries(
 }
 
 #[tauri::command]
+pub async fn remove_project(
+    workspace: tauri::State<'_, State>,
+    library: tauri::State<'_, Library>,
+    id: String,
+) -> Result<bool, &'static str> {
+    let library = library.inner().clone();
+    let state = workspace.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let selected = library.selected().map_err(|_| FAILED)?;
+        state
+            .lock()
+            .map_err(|_| FAILED)?
+            .remove_project(&selected, &id)
+    })
+    .await
+    .map_err(|_| FAILED)?
+}
+
+#[tauri::command]
+pub async fn library_thumbnail(
+    library: tauri::State<'_, Library>,
+    id: String,
+) -> Result<Response, &'static str> {
+    let library = library.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        library
+            .selected()
+            .and_then(|lib| lib.thumbnail(&id))
+            .map(Response::new)
+            .map_err(|_| "Preview unavailable.")
+    })
+    .await
+    .map_err(|_| FAILED)?
+}
+
+#[tauri::command]
 pub async fn organize_project(
     library: tauri::State<'_, Library>,
     id: String,

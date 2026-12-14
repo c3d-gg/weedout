@@ -90,8 +90,10 @@ await launch(2, async (page, button) => {
   await page.locator('canvas').click();
   await button('Retry save').waitFor();
   await button('← Home').click();
+  await button('View library').click();
   await button('moon.png').click();
   await button('Keep editing').click();
+  await button('← Home').click();
   await page.getByRole('button', {name: /Resume edit/}).click();
   await button('Undo').click({trial: true});
   await rename(resolve(root, 'offline'), library);
@@ -225,5 +227,30 @@ await launch(5, async (page, button) => {
   assert.ok(Math.abs(aspect - 2) < .02, 'Mask preserves the 192×96 photo bounds');
   await button('Photo').click();
   assert.ok(await button('Undo').isDisabled());
+});
+await launch('remove', async (page, button) => {
+  await button('View library').click();
+  await button('sun.png').locator('img').evaluate(img => img.decode());
+  await button('sun.png').click();
+  await button('← Home').click();
+  await button('Library (2)').click();
+  await button('Remove sun.png').click();
+  await button('Cancel').click();
+  await button('Remove sun.png').click();
+  await button('Remove').click();
+  await button('sun.png').waitFor({ state: 'hidden' });
+  await button('← Home').click();
+  await button('Resume edit Private photo').click();
+  await button('Save PNG').click({ trial: true });
+  await button('← Home').click();
+  await button('moon.png').click();
+  await button('Discard').click();
+  await button('← Home').waitFor();
+});
+
+await launch('removed', async (page, button) => {
+  await button('Library (1)').click();
+  await button('moon.png').waitFor();
+  assert.equal(await button('sun.png').count(), 0);
 });
 assert.equal(await readFile(other, 'utf8'), 'untouched');
