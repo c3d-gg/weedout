@@ -107,7 +107,7 @@
       }
       if (current() && !accepted) {
         failedResult = result;
-        if (!candidate) recovery = value;
+        if (!candidate) recovery = edge === 'matte' && typeof reason === 'string' && reason.includes('ViTMatte') ? 'matte' : value;
         error = typeof reason === 'string' ? reason : 'Processing failed. Retry the cutout.';
       }
     } finally {
@@ -137,9 +137,9 @@
   setEdge={mode => result ? refine(mode) : pendingEdge = mode}
   edgesLocked={!!result && !visible}
   disabled={disabled || committing || (running && protect)}>
-    <Button aria-disabled={running || disabled} aria-busy={running} onclick={() => !running && choose(next)}>
-      {running ? 'Processing…' : failed ? 'Retry' : result ? 'Run again' : 'Remove background'}
-    </Button>
+  <Button aria-disabled={running || disabled} aria-busy={running} onclick={() => !running && choose(next)}>
+    {running ? 'Processing…' : failed ? 'Retry' : result ? 'Run again' : 'Remove background'}
+  </Button>
   <div role="status" class="text-center text-xs text-muted">
     {#if visible}
       <p>Showing · {visible.model ?? 'Model unknown'}{visible.device ? ' · ' + visible.device : ''}</p>

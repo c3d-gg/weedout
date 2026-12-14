@@ -21,6 +21,7 @@
     Unavailable: 'GPU unavailable. Processing uses CPU.',
   };
   let gpu = $state('');
+  const matte = $derived(edge === 'matte' ? catalog.find(item => item.id === 'matte') : undefined);
   const status = $derived(selected?.info?.[2]);
   $effect(() => {
     if (!catalog.length || cpu === 'cpu') { gpu = ''; return; }
@@ -32,6 +33,7 @@
   });
   $effect(() => {
     if (selected) void checkModel(selected);
+    if (matte) void checkModel(matte);
   });
 </script>
 
@@ -80,6 +82,11 @@
       {/each}
     </div>
     <p>{modes.find(([id]) => id === edge)?.[2]}</p>
+    {#if matte?.info?.[2] === 'missing'}
+      <p>Download ViTMatte in Manage models.</p>
+    {:else if matte?.info && matte.info[2] !== 'verified'}
+      <p>Check ViTMatte in Manage models.</p>
+    {/if}
   </div>
   {@render children?.()}
 </section>
@@ -91,6 +98,7 @@
     gap: 14px;
     width: min(100%, 19rem);
     align-self: start;
+    flex: 0 1 auto;
     justify-self: center;
     padding: 16px;
     background: #191a1d;
@@ -121,4 +129,10 @@
     padding: 8px;
   }
   p { margin-top: 5px; color: var(--color-muted); font-size: 12px; }
+  @media (min-width: 768px) and (max-height: 760px) {
+    .processing { gap: 8px; padding: 12px; }
+    label { grid-template-columns: 4rem 1fr; align-items: center; }
+    select { padding-block: 5px; }
+    .choices button { padding-block: 4px; }
+  }
 </style>

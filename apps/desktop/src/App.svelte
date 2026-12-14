@@ -456,7 +456,7 @@
       <main class="grid min-h-[calc(100dvh-88px)] grid-cols-1 grid-rows-[1fr_auto_auto] md:grid-cols-[minmax(0,1fr)_19rem] md:grid-rows-[1fr_auto] gap-1 p-2 sm:gap-4 sm:p-5">
         <PhotoViewport bind:this={viewport} bind:reconciling={photo.reconciling} bind:recovery={photo.recovery} bind:metadata={photo.metadata} photoId={photo.id} original={photo.url} bind:displayed={photo.displayed} bind:result={photo.result} name={photo.name}
           bind:adjusting cpu={device} bind:editing={photo.editing} disabled={home || photo.running || exporting} />
-        <div class="grid min-w-0 content-start gap-2">
+        <div class="flex min-w-0 flex-col items-center gap-2 md:max-h-[max(22rem,100dvh-164px)]">
           {#if previewFailed}
             <div role="alert" class="text-error">
               Couldn’t load the saved preview. Your edits are still in the project.
@@ -466,7 +466,7 @@
             <Processing manageModels={() => preferences.manageModels()} {defaultEdge} refine={mode => viewport?.refine(mode)} {catalog} bind:recovery={photo.recovery} bind:model={() => model, chooseModel} metadata={photo.metadata} bind:cpu={device} photoId={photo.id} bind:result={photo.result} bind:running={photo.running} disabled={photo.editing || photo.reconciling || exporting || adjusting} />
           {/if}
           {#if photo.result}
-            <fieldset disabled={photo.running || photo.editing || adjusting || photo.displayed !== photo.result} class="min-w-0">
+            <fieldset disabled={photo.running || photo.editing || adjusting || photo.displayed !== photo.result} class="min-w-0 shrink-0">
               <Export photoId={photo.id} bind:busy={exporting} />
             </fieldset>
           {/if}

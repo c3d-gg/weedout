@@ -139,12 +139,12 @@ Brush corrections remain above these controls.
 It keeps the current cutout and edge treatment without running the model again.
 Choose **Undo** to recover all corrections in one step, or **Redo** to reset again.
 
-**Decontaminate** is the default after each model run. It removes background color from the foreground on CPU using the
+**Clean edges** (Decontaminate) is the initial default. It removes background color from the foreground on CPU using the
 cached segmentation. **Standard** restores the original colors and base
-mask. Neither option needs a model. **Alpha Matting** uses the original segmentation
+mask. Neither option needs a model. **Soft edges** (Alpha Matting) uses the original segmentation
 and photo to refine translucent edges on CPU, then cleans foreground colors.
 It needs no download and stops at one million uncertain pixels or 1,500 solver
-iterations. If it fails, try **Decontaminate**. **ViTMatte** estimates a new alpha
+iterations. If it fails, try **Clean edges**. **Fine detail** (ViTMatte) estimates a new alpha
 from the source photo and cached segmentation before CPU cleanup. A failed
 attempt keeps the last cutout. The editor shows the original dimensions, elapsed processing time and
 device for each stage, including any CPU fallback reason. Cached segmentation
@@ -193,15 +193,20 @@ preview URL and Rust session. The illustrated comparison is an example.
 
 ## Switching models
 
-**Next model** runs the selected segmenter immediately and remembers it for
+On Home, **Processing** sets the model and edge treatment for new photos.
+Choose General for objects and scenes, Portrait for people, or Light (General Lite)
+for lower memory use. GPU tries acceleration with automatic CPU fallback.
+CPU only skips acceleration. **Manage models** opens Settings for downloads.
+
+In the editor, **Next model** runs the selected segmenter immediately and remembers it for
 new photos and startup preload. The Models tab changes the default for
 new photos independently. **Showing** identifies the current cutout and device.
 A reopened project starts **Next model** at the saved segmenter and shows
 the saved edge treatment. Reopening leaves the new-photo preference alone.
 Projects without model information show **Model unknown**. In that case the
 new-photo preference supplies only the next request. Editing and PNG export
-use the saved masks without loading weights. A new segmentation starts with
-Decontaminate. ViTMatte loads only when selected in Edges.
+use the saved masks without loading weights. A new segmentation includes the selected edge treatment in the staged preview.
+ViTMatte loads only for Fine detail.
 
 If a preference no longer identifies a segmenter, Home names the replacement.
 If the selected weights are missing, open **Models** for setup or select
