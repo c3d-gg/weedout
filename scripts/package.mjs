@@ -7,6 +7,7 @@ import {
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { applicationPayload } from './payload.mjs';
+import { windowsSetup } from './windows.mjs';
 
 const windows = process.platform === 'win32';
 assert.ok((windows || process.platform === 'linux') && process.arch === 'x64');
@@ -74,6 +75,7 @@ try {
   run(process.execPath, ['scripts/notices.test.mjs', stage, '--common']);
   const payload = applicationPayload(stage, process.platform);
   portable(payload, binary('installed'));
+  if (windows) windowsSetup(payload, version, work, out, debug);
 } finally {
   rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
 }
