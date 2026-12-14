@@ -74,7 +74,7 @@ impl Matting {
             })
     }
 
-    fn predict(
+    pub(super) fn predict(
         &mut self,
         photo: &RgbImage,
         base: &GrayImage,

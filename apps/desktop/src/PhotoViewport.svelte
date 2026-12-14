@@ -165,6 +165,10 @@
   const pending = $derived(editPreview !== result);
   const locked = $derived(disabled || editing || adjusting || pending);
   let values = $state([0, 0, 0]);
+  let adjustments = $state<ReturnType<typeof Edges>>();
+  export function refine(mode: string) {
+    return adjustments?.refine(mode);
+  }
   let edge = $state('standard');
 
   let failedPreview = $state<string>();
@@ -392,7 +396,7 @@
     {/if}
   </div>
   {#if editState && photoId !== undefined}
-    <Edges {reconcile} bind:recovery run={editState.run} {photoId} {cpu} {pending} bind:adjusting bind:values bind:edge bind:result disabled={disabled || editing || !!drag} />
+    <Edges bind:this={adjustments} {reconcile} bind:recovery run={editState.run} {photoId} {cpu} {pending} bind:adjusting bind:values bind:edge bind:result disabled={disabled || editing || !!drag} />
   {/if}
 </div>
 

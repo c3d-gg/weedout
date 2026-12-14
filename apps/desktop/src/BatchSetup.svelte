@@ -20,12 +20,12 @@
   let cancelling = $state(false);
   let cancelError = $state('');
   let received = $state(0);
-  type Info = [string, number, string, boolean, string];
   type Advice = [string, number, number | null, boolean];
   const size = (bytes: number) => bytes >= 1e9 ? (bytes / 1e9).toFixed(2) + ' GB' : Math.ceil(bytes / 1e6) + ' MB';
 </script>
 
 <script lang="ts">
+  import { checkModel } from './modelStatus';
   import { onMount, tick } from 'svelte';
   import { Channel, invoke } from '@tauri-apps/api/core';
   import { Button } from '@weedout/ui';
@@ -55,7 +55,9 @@
             ? 'Requires a supported NVIDIA GPU and driver on Windows x64.' : action };
       }
       if (entry) {
-        const [source, size, state, external] = await invoke<Info>('model_status', { model: id });
+        const info = await checkModel(entry);
+        if (!info) throw new Error('Model check failed');
+        const [source, size, state, external] = info;
         const verified = state === 'verified';
         return { id, entry, size, source, verified, blocked: external,
           status: verified ? 'Verified' : external ? 'Clear WEEDOUT_WEIGHTS and restart to download.'
@@ -135,6 +137,7 @@
       try {
         if (item.id === 'nvidia') await invoke('install_nvidia', { progress, acceptedTerms: true });
         else await invoke('download_model', { progress, model: item.id });
+        if (item.entry?.info) item.entry.info[2] = 'verified';
         item.verified = true;
         item.installedHere = true;
         item.selected = false;

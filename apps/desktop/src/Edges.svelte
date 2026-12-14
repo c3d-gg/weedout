@@ -1,9 +1,9 @@
 <script module lang="ts">
   export const modes = [
-    ['standard', 'Standard', 'Fastest. Keeps source colors and the original mask. No extra model.'],
-    ['clean', 'Decontaminate', 'Default. CPU cleanup removes color fringes without changing opacity. No extra model.'],
-    ['alpha', 'Alpha Matting', 'Slower CPU refinement for soft edges, followed by color cleanup. No extra model.'],
-    ['matte', 'ViTMatte', 'Runs the optional ViTMatte model on GPU or CPU, then cleans colors on CPU. Speed depends on your device.'],
+    ['standard', 'Standard', 'Keeps source colors and the original mask.'],
+    ['clean', 'Clean edges', 'Removes color fringes on CPU without changing opacity.'],
+    ['alpha', 'Soft edges', 'Blends soft outlines with Alpha Matting on CPU.'],
+    ['matte', 'Fine detail', 'Refines hair and wisps. Requires optional ViTMatte and CPU cleanup.'],
   ];
 </script>
 
@@ -48,7 +48,8 @@
     }
   }
 
-  async function refine(mode: string) {
+  export async function refine(mode: string) {
+    if (disabled || pending || adjusting || mode === edge) return;
     adjusting = refining = true;
     error = '';
     stages = [];
@@ -144,13 +145,8 @@
 <svelte:window onblur={cancel} />
 <div class="text-center text-sm">
   <details>
-    <summary class="cursor-pointer text-muted">Edges</summary>
+    <summary class="cursor-pointer text-muted">Adjust mask</summary>
     <div class="flex flex-wrap items-center justify-center gap-2">
-      {#each modes as [mode, label, description]}
-        <Button title={description} aria-describedby={"edge-" + mode} variant={edge === mode ? 'default' : 'ghost'} aria-pressed={edge === mode}
-          disabled={disabled || pending || adjusting || edge === mode} onclick={() => refine(mode)}>{label}</Button>
-        <span id={"edge-" + mode} class="sr-only">{description}</span>
-      {/each}
       {#each sliders as {label, min, max}, i}
         <label class="grid tabular-nums text-xs">
           {label} {values[i]}
@@ -161,7 +157,6 @@
         </label>
       {/each}
     </div>
-    <p class="text-xs text-muted">{modes.find(([mode]) => mode === edge)?.[2]}</p>
   </details>
   <div role="status" class="text-xs text-muted">
     {#if refining}Refining edges… {/if}
