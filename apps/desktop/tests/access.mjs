@@ -245,8 +245,9 @@ try {
       await modal.waitFor({ state: 'hidden' });
       await focused(button(title));
     }
+    await press('Back to Home');
     const animated = reducedMotion === 'no-preference';
-    const drop = page.getByText('Drop a photo here');
+    const drop = page.getByText('Drop an image');
     await drop.dispatchEvent('dragover');
     const release = page.getByText('Release to open');
     await release.waitFor();

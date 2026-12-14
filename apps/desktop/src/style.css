@@ -9,3 +9,61 @@
 @media (prefers-reduced-motion: reduce) {
   progress:indeterminate { display: none; }
 }
+
+@theme { --color-lavender: #c3b5ff; }
+
+body:has(.home), header {
+  --color-stage: #101113;
+  --color-panel: #1d1e22;
+  --color-line: #393a41;
+  --color-muted: #b5b6c0;
+}
+
+* { scrollbar-width: thin; scrollbar-color: #595963 transparent; }
+.home {
+  display: grid;
+  min-height: calc(100dvh - 40px);
+  grid-template-columns: minmax(0, 1fr) min(32vw, 304px);
+  grid-template-rows: 1fr auto;
+  gap: 16px;
+  padding: 18px 20px 8px;
+}
+.hero {
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 13px;
+  text-align: center;
+  padding: 24px 8px;
+  border-radius: 18px;
+  font-size: 13px;
+  min-width: 0;
+}
+.hero.dragging { background: var(--color-forest); outline: 2px dashed var(--color-accent); }
+.illustration { width: 139px; margin-bottom: 6px; }
+.hero kbd {
+  background: var(--color-panel);
+  border: 1px solid var(--color-line);
+  border-radius: 5px;
+  color: var(--color-ink);
+  padding: 2px 5px;
+  font: 12px var(--font-sans);
+}
+@media (max-height: 720px) {
+  .illustration { width: 108px; }
+  .hero { padding-block: 12px; gap: 10px; }
+}
+@media (max-width: 700px) {
+  .home { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+  .home aside { width: min(100%, 360px); justify-self: center; }
+}
+@media (max-width: 420px), (max-height: 420px) {
+  .hero h2 { font-size: 22px; line-height: 1.2; }
+  .hero p { font-size: 12px; }
+}
+@media (max-height: 420px) {
+  .hero { padding-block: 0; gap: 6px; }
+  .illustration { width: 58px; margin-bottom: 0; }
+  .hero .control { padding-block: 8px; margin-top: 0; }
+}

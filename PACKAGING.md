@@ -10,7 +10,7 @@ PNG before exiting Weedout because the desktop may clear it on exit.
 
 On Ubuntu, drop one local JPEG, PNG or WebP file onto Home, or press
 Ctrl+V with image data on the clipboard. Copying a filename or URL
-does not copy the image. Use Open photo for symbolic links. The input
+does not copy the image. Use Select image for symbolic links. The input
 limit is 64 MiB encoded and 256 MiB decoded.
 
 Removing this folder uninstalls the portable application. It leaves exported

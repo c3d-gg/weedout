@@ -39,17 +39,22 @@
 </script>
 
 <header data-tauri-drag-region={caption ? '' : undefined}
-  class="sticky top-0 z-30 flex h-10 select-none items-center gap-[7px] bg-panel pl-[15px]">
+  class="sticky top-0 z-30 flex h-10 select-none items-center gap-[7px] border-b border-white/5 bg-stage pl-[15px]">
   {#if home}
     <h1 class="pointer-events-none flex items-center gap-[7px] text-[15px] font-semibold tracking-tight">
-      <img src={logo} alt="" class="size-[19px]" /> <span class="max-[420px]:sr-only">Weedout</span>
+      <img src={logo} alt="" class="size-[24px]" /> <span class="max-[420px]:sr-only">Weedout</span>
     </h1>
   {:else}
     <Button id="home" aria-keyshortcuts="Escape" title="Home (Esc)" {disabled} variant="ghost" onclick={goHome}>← Home</Button>
   {/if}
   <div class="ml-auto flex items-center gap-1">
+    {#if home}
+      <span class="mr-2 flex items-center gap-2 text-xs text-muted max-sm:sr-only">
+        <span class="size-1.5 rounded-full bg-accent"></span>Ready to import
+      </span>
+    {/if}
     <Dialog title="About Weedout">
-      {#snippet trigger()}<Icon name="info" /><span class="max-sm:sr-only">About<span class="sr-only"> Weedout</span></span>{/snippet}
+      {#snippet trigger()}<Icon name="info" /><span class="max-sm:sr-only"><span class="sr-only">About Weedout</span><span aria-hidden="true">Help</span></span>{/snippet}
       <About />
     </Dialog>
     <Models {recovery} bind:model {device} {loadCatalog} />

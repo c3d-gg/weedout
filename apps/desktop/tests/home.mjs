@@ -27,13 +27,13 @@ try {
   const [context] = browser.contexts();
   const page = context.pages()[0] ?? await context.waitForEvent('page');
   page.setDefaultTimeout(5000);
-  await page.getByText('Local background removal').waitFor();
+  await page.getByText('Remove a background').waitFor();
   await page.getByText(/only in memory/i).waitFor();
 
   await page.getByRole('button', { name: 'Processing settings' }).click();
   await page.getByText(/Optional NVIDIA and ONNX|Optional CUDA setup requires/).waitFor();
   await page.keyboard.press('Escape');
-  const open = page.getByRole('button', { name: 'Open photo' });
+  const open = page.getByRole('button', { name: 'Select image' });
 
   const choose = async () => {
     const dialog = page.waitForEvent('filechooser');
@@ -99,23 +99,23 @@ try {
   await resume.press('Enter');
   assert.equal(await photo.getAttribute('src'), source);
   await page.keyboard.press('Enter');
-  const comparison = page.getByRole('slider', { name: 'Original background' });
-  await comparison.focus();
+  const importTarget = open;
+  await importTarget.focus();
   await drop('drop.png', Buffer.from(fixture));
   await discard.click();
   await page.getByRole('img', { name: 'drop.png' }).waitFor();
   for (const type of ['image/jpeg', 'image/png', 'image/webp']) {
     await page.keyboard.press('Enter');
     await resume.waitFor();
-    await comparison.focus();
-    await comparison.evaluate(async (slider, type) => {
+    await importTarget.focus();
+    await importTarget.evaluate(async (target, type) => {
       const canvas = document.createElement('canvas');
       canvas.width = 2048;
       canvas.height = 512;
       const blob = await new Promise(done => canvas.toBlob(done, type));
       const clipboardData = new DataTransfer();
       clipboardData.items.add(new File([blob], 'paste.' + type.slice(6), { type }));
-      slider.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true }));
+      target.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true }));
     }, type);
     await discard.click();
     const pasted = page.getByRole('img', { name: 'paste.' + type.slice(6) });
@@ -247,7 +247,10 @@ try {
   for (const [label, name] of [['Search filenames', 'search.png'], ['Comma-separated tags', 'tags.png']]) {
     await page.getByRole('button', {name:/Home/}).click();
     if (name === 'search.png') await page.getByText('Library (1)').click();
-    else await page.getByRole('button', {name:'Tags for search.png'}).click();
+    else {
+      await page.getByRole('button', {name:'Library (2)'}).click();
+      await page.getByRole('button', {name:'Tags for search.png'}).click();
+    }
     const field = page.getByLabel(label);
     await field.focus();
     const accepted = await field.evaluate(el => {

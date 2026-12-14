@@ -33,7 +33,7 @@ async function launch(run, journey) {
     const context = browser.contexts()[0];
     const page = context.pages()[0] ?? await context.waitForEvent('page');
     page.setDefaultTimeout(6000);
-    await page.getByText('Local background removal').waitFor();
+    await page.getByText('Remove a background').waitFor();
     await journey(page, name => page.getByRole('button', { name, exact: true }));
     execFileSync('powershell.exe', ['-NoProfile', '-Command',
       '(Get-Process -Id ' + app.pid + ').CloseMainWindow()'], { windowsHide: true });

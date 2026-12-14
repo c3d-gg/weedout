@@ -41,13 +41,11 @@ try {
   assert.match(await page.evaluate(() => window.copied), /^Weedout \d+\.\d+\.\d+/);
   await dialog.getByRole('button', { name: 'Close' }).click();
   await page.keyboard.press('Tab');
-  assert.ok(await page.getByRole('button', { name: 'Models' }).evaluate(el => el.matches(':focus-visible')));
+  assert.ok(await page.getByRole('button', { name: 'Models', exact: true }).evaluate(el => el.matches(':focus-visible')));
   await page.keyboard.press('Tab');
   const retention = page.getByRole('checkbox', { name: /Save new photos/ });
-  assert.ok(await retention.evaluate(el => el.matches(':focus-visible')));
   assert.equal(await retention.isChecked(), false);
-  await page.keyboard.press('Tab');
-  const open = page.getByRole('button', { name: 'Open photo' });
+  const open = page.getByRole('button', { name: 'Select image' });
   assert.ok(await open.evaluate(el => el.matches(':focus-visible')));
   const settings = page.getByRole('button', { name: 'Processing settings' });
   await settings.click();
@@ -95,7 +93,7 @@ try {
   await fallback.waitFor();
   assert.equal(await page.evaluate(() => window.preloaded), 'lite');
   assert.equal(await page.evaluate(() => !!window.checked), false);
-  await page.getByRole('button', { name: 'Models' }).click();
+  await page.getByRole('button', { name: 'Models', exact: true }).click();
   for (const [id, label] of [['general', 'BiRefNet General'], ['lite', 'BiRefNet General Lite']]) {
     await page.getByLabel('Model', { exact: true }).selectOption(id);
     await page.getByRole('button', { name: 'Use for new photos' }).click();
@@ -153,13 +151,9 @@ try {
   await page.evaluate(() => window.finish());
   await page.getByText(/Restart Weedout/).waitFor();
   await page.keyboard.press('Escape');
-  const slider = page.getByRole('slider');
-  const box = await slider.boundingBox();
-  await page.mouse.move(box.x + box.width * .39, box.y + box.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(box.x + box.width * .75, box.y + box.height / 2);
-  await page.mouse.up();
-  assert.ok(Math.abs(Number(await slider.inputValue()) - 75) <= 2);
+  await retention.check();
+  await page.getByText(/Saving to Library/).waitFor();
+  await retention.uncheck();
 
   await page.setViewportSize({ width: 320, height: 240 });
   await page.evaluate(() => {
@@ -600,11 +594,8 @@ try {
     });
     small.setDefaultTimeout(2500);
     await small.goto(server.resolvedUrls.local[0]);
-    const divider = small.getByRole('slider', { name: 'Original background' });
-    await divider.press('End');
-    assert.equal(await divider.inputValue(), '100');
-    await divider.press('Home');
-    assert.equal(await divider.inputValue(), '0');
+    await small.getByRole('button', { name: 'Select image' }).click({ trial: true });
+    await small.getByRole('button', { name: 'Library', exact: true }).click({ trial: true });
     const trigger = small.getByRole('button', { name: 'About Weedout' });
     const color = () => trigger.evaluate(el => getComputedStyle(el).backgroundColor);
     const resting = await color();

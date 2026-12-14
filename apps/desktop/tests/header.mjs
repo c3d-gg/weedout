@@ -26,8 +26,26 @@ try {
               throw new Error('Resize events unavailable');
             if (args.event === 'tauri://resize') resized = callbacks[args.handler - 1];
             return args.handler;
-          case 'library_entries': return [];
-          case 'open_photo': return args;
+          case 'library_entries': return location.search === '?recent'
+            ? ['updated', 'two', 'three', 'four', 'five', 'six'].map((id, i) =>
+                ({ id, name: id + '.png', favorite: false, tags: [], imported_us: i + 1 }))
+            : [];
+          case 'library_thumbnail':
+          case 'reopen_project': {
+            if (command === 'reopen_project') window.reopened = args.id;
+            const canvas = document.createElement('canvas');
+            canvas.getContext('2d').fillRect(0, 0, 16, 16);
+            return (await new Promise(done => canvas.toBlob(done))).arrayBuffer();
+          }
+          case 'save_status': return ['safe', ''];
+          case 'result_preview': return new ArrayBuffer(0);
+          case 'open_photo': {
+            const input = new Blob([args]);
+            const bitmap = await createImageBitmap(input);
+            const canvas = document.createElement('canvas');
+            canvas.getContext('2d').drawImage(bitmap, 0, 0);
+            return (await new Promise(done => canvas.toBlob(done))).arrayBuffer();
+          }
           case 'plugin:window|is_decorated': return location.search === '?native';
           case 'plugin:window|is_maximized': return maximized;
           case 'plugin:window|toggle_maximize': maximized = !maximized; return;
@@ -40,6 +58,19 @@ try {
   const button = name => header.getByRole('button', { name, exact: true });
   await page.goto(server.resolvedUrls.local[0]);
   await button('Maximize').waitFor();
+  const select = page.getByRole('button', { name: 'Select image', exact: true });
+  await page.getByRole('heading', { name: 'Remove a background' }).waitFor();
+  await page.getByText(/only in memory/).waitFor();
+  await page.getByText('JPEG · PNG · WebP').waitFor();
+  await header.getByText('Ready to import').waitFor();
+  const processing = page.getByRole('complementary', { name: 'Processing' });
+  const panel = await processing.boundingBox();
+  const action = await select.boundingBox();
+  assert.ok(Math.abs(action.x + action.width / 2 - panel.x / 2) < 12);
+  assert.equal(await page.getByRole('group', { name: 'Recent images' }).count(), 0);
+  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await page.getByText('No saved photos yet.').waitFor();
+  await page.getByRole('button', { name: 'Back to Home' }).click();
   async function checkLayout(width) {
     await page.setViewportSize({ width, height: 360 });
     const bounds = await button('Close').boundingBox();
@@ -59,7 +90,7 @@ try {
   for (const name of ['Minimize', 'Maximize', 'Close'])
     assert.equal(await button(name).evaluate(el => el.type), 'button');
   await button('Maximize').hover();
-  assert.equal(await button('Maximize').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(56, 67, 65)');
+  assert.equal(await button('Maximize').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(57, 58, 65)');
   await button('Close').hover();
   assert.equal(await button('Close').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(196, 43, 28)');
   await button('Minimize').focus();
@@ -78,7 +109,50 @@ try {
   await button('← Home').waitFor();
   for (const width of [960, 760, 480, 421, 320]) await checkLayout(width);
   await button('← Home').click();
-  await page.getByText('Local background removal').waitFor();
+  await page.getByText('Remove a background').waitFor();
+  assert.equal(await page.getByRole('group', { name: 'Recent images' }).count(), 0);
+  await page.getByRole('button', { name: /Resume edit Private photo/ }).press('Enter');
+  await page.getByRole('img', { name: 'private.png' }).waitFor();
+  for (const [event, format] of [['paste', 'jpeg'], ['drop', 'webp']]) {
+    await page.reload();
+    await select.evaluate(async (el, [event, format]) => {
+      const canvas = document.createElement('canvas');
+      const type = 'image/' + format;
+      const blob = await new Promise(done => canvas.toBlob(done, type));
+      const data = new DataTransfer();
+      data.items.add(new File([blob], 'import.' + format, { type }));
+      el.dispatchEvent(event === 'paste'
+        ? new ClipboardEvent('paste', { bubbles: true, clipboardData: data })
+        : new DragEvent('drop', { bubbles: true, dataTransfer: data }));
+    }, [event, format]);
+    await page.getByRole('img', { name: 'import.' + format }).waitFor();
+    await page.getByText('Private · in memory only', { exact: true }).waitFor();
+  }
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(server.resolvedUrls.local[0] + '?recent');
+  await page.setViewportSize({ width: 320, height: 240 });
+  for (const control of [select, page.getByText(/only in memory/)]) {
+    const bounds = await control.boundingBox();
+    assert.ok(bounds.y >= 40 && bounds.y + bounds.height <= 240, JSON.stringify(bounds));
+  }
+  const recent = page.getByRole('group', { name: 'Recent images' });
+  const tiles = recent.getByRole('button');
+  await tiles.first().waitFor();
+  assert.deepEqual(await tiles.evaluateAll(items => items.map(el => el.getAttribute('aria-label'))),
+    ['updated.png', 'two.png', 'three.png', 'four.png', 'five.png']);
+  await recent.locator('img').nth(4).waitFor();
+  await recent.locator('img').evaluateAll(images => Promise.all(images.map(img => img.decode())));
+  await tiles.first().hover();
+  await page.getByText('updated.png', { exact: true }).waitFor();
+  await page.mouse.move(0, 0);
+  await tiles.first().focus();
+  await page.keyboard.press('Tab');
+  assert.ok(await tiles.nth(1).evaluate(el => el.matches(':focus-visible') && el.getAnimations().length === 0));
+  await page.getByText('two.png', { exact: true }).waitFor();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.keyboard.press('Enter');
+  await button('← Home').waitFor();
+  assert.equal(await page.evaluate(() => window.reopened), 'two');
   await page.goto(server.resolvedUrls.local[0] + '?maximized');
   await button('Restore').waitFor();
   await page.goto(server.resolvedUrls.local[0] + '?native');

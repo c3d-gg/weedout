@@ -13,7 +13,8 @@
   import Preferences from './Preferences.svelte';
   import Processing from './Processing.svelte';
   import Library, { type Entry } from './Library.svelte';
-  import Comparison from './Comparison.svelte';
+  import Recent from './Recent.svelte';
+  import illustration from './landscape.svg?no-inline';
 
   let model = $state(localStorage.getItem('processing.model') || 'lite');
   $effect(() => localStorage.setItem('processing.model', model));
@@ -55,6 +56,19 @@
   let picker: HTMLInputElement;
   let photo = $state<{ id: number; url: string; metadata?: Cutout; recovery?: string; result?: string; displayed?: string; name: string; saved: boolean; editing: boolean; reconciling: boolean; running: boolean }>();
   let home = $state(true);
+  let libraryOpen = $state(false);
+  let libraryTrigger = '';
+  async function showLibrary(event: MouseEvent) {
+    libraryTrigger = (event.currentTarget as HTMLElement).id;
+    libraryOpen = true;
+    await tick();
+    document.getElementById('back-home')?.focus();
+  }
+  async function hideLibrary() {
+    libraryOpen = false;
+    await tick();
+    (document.getElementById(libraryTrigger) ?? document.getElementById('library'))?.focus();
+  }
   let dragging = $state(false);
   let adjusting = $state(false);
   let exporting = $state(false);
@@ -218,6 +232,8 @@
         const trigger = document.querySelector<HTMLButtonElement>(`button[aria-keyshortcuts="Control+${key}"]`);
         trigger?.click();
       }
+    } else if (libraryOpen && event.key === 'Escape' && event.target === document.getElementById('back-home')) {
+      void hideLibrary();
     } else if (!home && event.key === 'Escape' && !event.ctrlKey && !event.repeat &&
                !(event.target instanceof HTMLSelectElement)) {
       document.getElementById('home')?.click();
@@ -255,6 +271,7 @@
   }
 
   async function navigate(toHome: boolean) {
+    libraryOpen = false;
     home = toHome;
     error = '';
     await tick();
@@ -365,50 +382,94 @@
 <input hidden type="file" accept="image/jpeg,image/png,image/webp" bind:this={picker}
   onchange={() => { open(picker.files); picker.value = ''; }} />
 {#if home}
-  <main class="mx-auto grid min-h-[calc(100dvh-40px)] max-w-6xl content-center items-center gap-8 px-5 py-8 md:grid-cols-2 md:gap-12 md:px-12">
-    <section class="mx-auto grid min-w-0 w-full max-w-md gap-5">
-      <div>
-        <p class="mb-2 font-mono text-xs tracking-widest text-accent">Local background removal</p>
-        <h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">Keep the subject.</h2>
-      </div>
-      {#if photo}
-        <Button id="resume" disabled={busy} variant="ghost" class="min-w-0 justify-start border border-line bg-panel text-left" onclick={() => navigate(false)}>
-          <img class="size-12 rounded object-contain" src={photo.url} alt="" />
-          <span class="min-w-0"><span class="block text-ink">Resume edit</span><span class="block truncate font-normal">{photo.saved ? photo.name : 'Private photo'}</span></span>
-        </Button>
-      {/if}
-      <label class="text-sm">
-        <input type="checkbox" bind:checked={retain} disabled={busy} /> Save new photos and edits to Library
-        <span class="mt-1 block text-muted">{retain ? 'Weedout keeps a local copy and saves completed edits automatically.' : 'Private mode keeps new photos only in memory. Choose Save PNG before leaving to keep a file.'}</span>
-      </label>
-      {#if photo}{@render saveState()}{/if}
-      <div class={['drop-target rounded-2xl border border-dashed p-6 text-center', dragging ? 'border-accent bg-forest' : 'border-muted/60 bg-panel']}>
-        <p class="mb-4 font-semibold">{dragging ? 'Release to open' : 'Drop a photo here'}</p>
-        <div class="flex flex-wrap items-center justify-center gap-3">
-          <Button aria-keyshortcuts="Control+O" title="Open photo (Ctrl+O)" class="px-6 py-3" disabled={busy} aria-busy={busy} onclick={() => picker.click()}>
-            {busy ? 'Opening…' : 'Open photo'}
-          </Button>
-          <span class="text-sm text-muted">or paste <kbd class="rounded border border-line px-1.5 py-0.5 text-xs">Ctrl+V</kbd></span>
-        </div>
-        <p class="mt-4 text-xs text-muted">JPEG · PNG · WebP</p>
-      </div>
-      <div class="flex flex-wrap justify-center gap-1">
-        <Preferences bind:device />
-        <Storage refresh={refreshLibrary} />
-      </div>
-      {#if fallback}
-        <p role="status" class="text-xs text-muted">Preferred model unavailable. New photos use {fallback.label}. Choose another in Models.</p>
-      {/if}
-      {#if preloadStatus}<p role="status" class="text-xs text-muted">{preloadStatus}</p>{/if}
-      {#if error}<p role="alert" class="text-sm text-error">{error}</p>{/if}
-    </section>
-    {#if libraryError}
-      <p role="alert" class="text-error">{libraryError} <button class="underline" onclick={refreshLibrary}>Retry</button></p>
-    {:else if entries.length}
-      <Library {entries} {busy} {replace} refresh={refreshLibrary} />
+  <main class="home">
+    {#if libraryOpen}
+      <section class="col-span-full mx-auto w-full max-w-4xl">
+        <p class="mb-2 text-xs text-muted">{retain ? 'Saving to Library' : 'Private · only in memory'}</p>
+        <Button aria-keyshortcuts="Control+O" disabled={busy} onclick={() => picker.click()}>Select image</Button>
+        <Button id="back-home" variant="ghost" onclick={hideLibrary}>Back to Home</Button>
+        {#if dragging}<p role="status">Release to open</p>{/if}
+        {#if libraryError}
+          <p role="alert" class="text-error">{libraryError} <button class="underline" onclick={refreshLibrary}>Retry</button></p>
+        {:else if entries.length}
+          <Library {entries} {busy} {replace} refresh={refreshLibrary} />
+        {:else}
+          <h2 class="mt-8 text-2xl font-semibold">Library</h2>
+          <p class="text-muted">No saved photos yet.</p>
+        {/if}
+        {#if error}<p role="alert" class="text-error">{error}</p>{/if}
+      </section>
     {:else}
-      <Comparison />
+      <section class="hero drop-target" class:dragging>
+        <img class="illustration" src={illustration} alt="" />
+        <h2 class="text-3xl font-semibold tracking-tight">Remove a background</h2>
+        {#if dragging}
+          <p>Release to open</p>
+        {:else}
+          <p class="text-[15px] text-muted">Drop an image or press <kbd>Ctrl</kbd> + <kbd>V</kbd> to paste</p>
+        {/if}
+        <Button aria-keyshortcuts="Control+O" title="Select image (Ctrl+O)" class="mt-2 rounded-xl px-6 py-3 text-[15px]" disabled={busy} aria-busy={busy} onclick={() => picker.click()}>
+          <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 16V3m-5 5 5-5 5 5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/>
+          </svg>
+          {busy ? 'Opening…' : 'Select image'}
+        </Button>
+        <label class="flex items-center gap-2 text-xs text-muted">
+          <input type="checkbox" bind:checked={retain} disabled={busy} title="Save new photos and edits to Library" class="accent-accent" />
+          <span class="sr-only">Save new photos and edits to Library</span>
+          {retain ? 'Saving to Library' : 'Private · only in memory'}
+        </label>
+        <p class="text-xs tracking-wide text-muted">JPEG · PNG · WebP</p>
+        {#if error}<p role="alert" class="text-sm text-error">{error}</p>{/if}
+        {#if entries.length}
+          <div class="mt-6 flex max-w-full flex-wrap items-center justify-center gap-5">
+            <div role="group" aria-label="Recent images" class="stack relative flex">
+              {#each entries.slice(0, 5) as entry (entry)}
+                <Recent {entry} {busy} {replace} />
+              {/each}
+            </div>
+            <button id="view-library" class="rounded py-1 font-semibold text-lavender hover:underline" onclick={showLibrary}>View library →</button>
+          </div>
+        {/if}
+        {#if photo}
+          <Button id="resume" disabled={busy} variant="ghost" class="mt-3 max-w-full border border-line bg-panel text-left" onclick={() => navigate(false)}>
+            <img class="size-10 rounded object-contain" src={photo.url} alt="" />
+            <span class="min-w-0"><span class="block text-ink">Resume edit</span><span class="block truncate font-normal">{photo.saved ? photo.name : 'Private photo'}</span></span>
+          </Button>
+          {@render saveState()}
+        {/if}
+      </section>
+      <aside aria-label="Processing" class="grid content-start gap-4 self-start rounded-2xl border border-line bg-panel p-4 text-sm shadow-xl">
+        <h2 class="font-semibold">Processing</h2>
+        <label class="grid gap-2 text-muted">Device
+          <select class="rounded-lg border border-line bg-stage p-2 text-ink" bind:value={device}>
+            <option value="auto">Automatic</option>
+            <option value="cpu">CPU only</option>
+          </select>
+        </label>
+        <label class="grid min-w-0 gap-2 text-muted">Removal model
+          <select class="min-w-0 rounded-lg border border-line bg-stage p-2 text-ink" value={model} onchange={event => chooseModel(event.currentTarget.value)} disabled={!catalog.length}>
+            {#each catalog.filter(entry => !entry.refinement) as item}
+              <option value={item.id}>{item.label}</option>
+            {:else}
+              <option value={model}>Catalog unavailable</option>
+            {/each}
+          </select>
+        </label>
+        <button class="justify-self-start rounded text-lavender hover:underline" onclick={openModels}>Manage models →</button>
+        {#if fallback}
+          <p role="status" class="text-xs text-muted">Preferred model unavailable. New photos use {fallback.label}. Choose another in Models.</p>
+        {/if}
+        {#if preloadStatus}<p role="status" class="text-xs text-muted">{preloadStatus}</p>{/if}
+      </aside>
     {/if}
+    <footer class="col-span-full flex flex-wrap items-center gap-1 text-xs text-muted">
+      <Preferences bind:device />
+      <Storage refresh={refreshLibrary} />
+      {#if !libraryOpen}
+        <Button id="library" variant="ghost" class="ml-auto" onclick={showLibrary}>Library{entries.length ? ' (' + entries.length + ')' : ''}</Button>
+      {/if}
+    </footer>
   </main>
 {/if}
 {#if photo}

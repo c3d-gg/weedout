@@ -10,7 +10,7 @@
   let { entries, busy, replace, refresh }: {
     entries: Entry[]; busy: boolean; replace: (entry: Entry) => void; refresh: () => Promise<void>;
   } = $props();
-  let expanded = $state(false);
+  let expanded = $state(true);
   let query = $state('');
   let favorites = $state(false);
   let tag = $state('');

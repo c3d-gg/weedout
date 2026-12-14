@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 156 112" fill="none">
+<defs>
+<pattern id="grid" width="16" height="16" patternUnits="userSpaceOnUse">
+<rect width="16" height="16" fill="#34353f"/>
+<path d="M0 0h8v8H0zM8 8h8v8H8z" fill="#50515e"/>
+</pattern>
+<linearGradient id="purple" x2=".8" y2="1">
+<stop stop-color="#d5caff"/>
+<stop offset="1" stop-color="#9e87fa"/>
+</linearGradient>
+</defs>
+<g transform="rotate(13 94 49)">
+<rect x="50" y="14" width="88" height="70" rx="11" fill="url(#grid)" stroke="#686978"/>
+</g>
+<g transform="rotate(-10 65 63)">
+<rect x="17" y="25" width="95" height="73" rx="12" fill="#252533" stroke="#bdb0f9" stroke-width="2.5"/>
+<circle cx="86" cy="46" r="9" fill="#d2fa83"/>
+<path d="M24 81 48 52Q52 47 57 52L94 91H30Q24 91 24 85Z" fill="#826bd2"/>
+<path d="M47 91 78 64Q82 60 86 64L105 81V85Q105 91 99 91Z" fill="url(#purple)"/>
+</g>
+<path fill="#d2fa83" d="M22 6q0 12 11 12-11 0-11 12 0-12-11-12Q22 18 22 6M137 78q0 9 9 9-9 0-9 9 0-9-9-9 9 0 9-9"/>
+</svg>
