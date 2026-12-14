@@ -146,6 +146,10 @@ try {
     ['updated.png', 'two.png', 'three.png', 'four.png', 'five.png']);
   await recent.locator('img').nth(4).waitFor();
   await recent.locator('img').evaluateAll(images => Promise.all(images.map(img => img.decode())));
+  const viewLibrary = page.getByRole('button', { name: 'View library', exact: true });
+  await viewLibrary.press('Enter');
+  await page.getByRole('button', { name: 'Back to Home' }).press('Enter');
+  assert.ok(await viewLibrary.evaluate(el => el.matches(':focus-visible')));
   await tiles.first().hover();
   await page.getByText('updated.png', { exact: true }).waitFor();
   await page.mouse.move(0, 0);

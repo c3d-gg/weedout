@@ -61,11 +61,13 @@
   let libraryTrigger = '';
   async function showLibrary(event: MouseEvent) {
     libraryTrigger = (event.currentTarget as HTMLElement).id;
+    error = '';
     libraryOpen = true;
     await tick();
     document.getElementById('back-home')?.focus();
   }
   async function hideLibrary() {
+    error = '';
     libraryOpen = false;
     await tick();
     (document.getElementById(libraryTrigger) ?? document.getElementById('library'))?.focus();
@@ -430,7 +432,7 @@
                 <Recent {entry} {busy} {replace} />
               {/each}
             </div>
-            <button id="view-library" class="rounded py-1 font-semibold text-lavender hover:underline" onclick={showLibrary}>View library →</button>
+            <button id="view-library" class="rounded py-1 font-semibold text-lavender hover:underline" disabled={busy} onclick={showLibrary}>View library <span aria-hidden="true">→</span></button>
           </div>
         {/if}
         {#if photo}
@@ -507,7 +509,7 @@
   {#if home}
     <Storage refresh={refreshLibrary} />
     {#if !libraryOpen}
-      <Button id="library" variant="ghost" class="ml-auto" onclick={showLibrary}>Library{entries.length ? ' (' + entries.length + ')' : ''}</Button>
+      <Button id="library" disabled={busy} variant="ghost" class="ml-auto" onclick={showLibrary}>Library{entries.length ? ' (' + entries.length + ')' : ''}</Button>
     {/if}
   {/if}
 </footer>
