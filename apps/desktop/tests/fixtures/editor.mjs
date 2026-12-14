@@ -24,6 +24,8 @@ export async function checkEditor(page, png) {
     } else {
       assert.ok(bounds.height >= 128 && panel.y >= bounds.y + bounds.height);
       assert.ok((await save.boundingBox()).y < panel.y);
+      assert.ok(Math.abs(panel.x + panel.width / 2 - (bounds.x + bounds.width / 2)) <= 1,
+        'Compact Processing panel stays centered under the canvas');
     }
     for (const control of [replace, button('Fit'), button('Undo'), save, button('Run again')])
       await control.click({ trial: true });

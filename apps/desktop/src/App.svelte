@@ -119,14 +119,19 @@
   }
 
   let check = 0;
-  async function saveToLibrary() {
+  let saveFeedback = $state<HTMLSpanElement>();
+  async function saveToLibrary(event: MouseEvent) {
     if (!photo || photo.saved || busy) return;
+    const trigger = event.currentTarget;
     busy = true;
     error = '';
     try {
       await invoke('save_to_library', { photoId: photo.id, name: photo.name });
       photo.saved = true;
       status = ['saving', 'Saving to Library…'];
+      await tick();
+      if (!home && (document.activeElement === trigger || document.activeElement === document.body))
+        saveFeedback?.focus();
       // The worker may already have emitted its completion event.
       void checkSave();
     } catch (reason) {
@@ -410,7 +415,7 @@
     {#if status[0] === 'failed'}
       <span role="alert" class="text-error">{status[1]} <button class="underline" onclick={() => checkSave(true)}>Retry save</button></span>
     {:else}
-      <span role="status" class="shrink-0 text-muted">{status[0] === 'safe' ? 'Saved to Library' : status[1]}</span>
+      <span role="status" tabindex="-1" bind:this={saveFeedback} class="shrink-0 text-muted">{status[0] === 'safe' ? 'Saved to Library' : status[1]}</span>
     {/if}
   {:else}<span class="shrink-0 text-muted">Private · in memory only</span>{/if}
 {/snippet}

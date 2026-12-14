@@ -20,6 +20,42 @@ In the editor, Ctrl+Z undoes an edit,
 Ctrl+Y redoes it and Ctrl+S saves a PNG. Escape dismisses a dialog, cancels
 a tag draft or returns from the editor to Home. Tab moves between controls.
 
+## Integrated workflow review · #51 · Windows, 2026-12-14
+
+- **Passed** `pnpm check` (126 Rust tests passed, 18 opt-in tests ignored,
+  zero Svelte errors or warnings) and `cargo fmt --all -- --check`.
+- **Passed** the Edge desktop suite with simulated Tauri commands. Setup covered
+  all five downloads, skip and replay, changing totals, cancellation, partial
+  failure and retry, active model stability and removal. A delayed update check
+  completed between Undo and Redo without replacing the edit.
+- **Passed** all 12 model and edge selections with simulated processing. The
+  private journey checked CPU fallback, keyboard comparison, mask erase and
+  undo, a solid #2266cc PNG request during mask inspection, absence from recents,
+  explicit save, filename filtering and reopen.
+- **Passed** the offline WebView2 Library journey below and `node tests/models.mjs`
+  from the desktop directory with no download flags. Temporary profiles used
+  synthetic projects, missing weights and a damaged model. Checks covered
+  failed repair, confirmed removal, storage reconnect, save retry and a
+  corrected private mask saved and reopened after restart. WebView2 checked
+  Save PNG availability. The Rust retention test wrote transparent and solid
+  PNGs and checked their pixels.
+- **Visual review** compared Home and editor screenshots at 1200 × 760 and
+  512 × 384 CSS pixels at both 125% and 200% against the combined concept.
+  The desktop import area and five overlapping recents sit left of Processing.
+  Compact views scroll to export and Processing below the canvas. Expanded
+  brush controls, wrapped fallback text, thin rounded scroll thumbs and
+  keyboard focus remained visible when scrolled into view. The suite also
+  checked long descriptions, focus return, transitions and reduced motion.
+  Source and build inspection found no prototype switcher, demo reset,
+  sample products or hard-coded device examples in the production UI.
+- **Regressions fixed** after reproducing lost focus on Save to Library and
+  a left-aligned compact Processing panel. Thumbnail tests now wait for a
+  source before decoding lazy images.
+- **Skipped** real downloads and updates, real-weight inference and reference
+  comparisons, GPU execution, physical input and display changes, native file
+  dialogs, system clipboard and Linux checks. The #37 real-model matrix
+  remains opt-in.
+
 ## Ubuntu native input
 
 From the source root on a disposable Ubuntu machine, run

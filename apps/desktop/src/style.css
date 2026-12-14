@@ -86,7 +86,7 @@ body, header {
 @media (max-width: 767px) {
   .editor { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; padding: 8px; }
   .editor-panel { max-height: none; }
-  .editor-panel aside { align-self: center; }
+  .editor-panel aside { margin-inline: auto; }
   /* Keep keyboard focus clear of the sticky header and footer. */
   .editor-panel :focus { scroll-margin-block: 3rem 4rem; }
   .editor .viewport { min-height: max(26rem, 100dvh - 104px); }

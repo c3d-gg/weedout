@@ -12,16 +12,31 @@ try {
     window.requests = [];
     window.__TAURI_INTERNALS__ = {
       transformCallback: () => 1,
-      invoke: async (command, args) => {
+      invoke: async (command, args, options) => {
         switch (command) {
           case 'plugin:event|listen': return 1;
-          case 'library_entries': return [];
+          case 'library_entries': return window.saved ? [window.saved] : [];
+          case 'library_thumbnail': return window.png;
+          case 'save_to_library':
+            window.saved = { id: 'saved', name: args.name, favorite: false, tags: [], imported_us: 0 };
+            return;
+          case 'save_status': return ['safe', ''];
+          case 'document_status': return window.saved ? ['safe', ''] : ['private', 'Discard private photo?'];
+          case 'reopen_project':
+            if (args.id !== window.saved.id) throw 'Unknown project';
+            return window.png;
+          case 'result_preview': return window.png;
+          case 'export_photo':
+            window.exported = args;
+            return 'PNG saved.';
           case 'model_catalog': return ['general', 'portrait', 'lite', 'matte'].map(id =>
             ({ id, label: id, refinement: id === 'matte', references: [] }));
           case 'model_status': return ['https://example.invalid', 10, (args.model === 'portrait' && !window.downloaded || args.model === 'matte' && window.failMatte) ? 'missing' : 'verified', false, '0'.repeat(64)];
           case 'download_model': window.downloaded = true; return;
           case 'nvidia_status': return ['Unavailable', 0];
-          case 'open_photo': return window.png = args;
+          case 'open_photo':
+            window.importName = options.headers['x-library-name'];
+            return window.png = args;
           case 'process_photo':
             window.requests.push([args.model, args.edge, args.cpu]);
             if (window.failMatte) throw 'Check ViTMatte in Models and the ONNX runtime, or use Decontaminate.';
@@ -35,10 +50,24 @@ try {
             window.requests.push(['cached', args.edge, args.cpu]);
             window.active.edge = args.edge;
             return window.png;
+          case 'edit_photo': {
+            if (args.action === 'undo') {
+              window.erased = false;
+              return window.png;
+            }
+            if (args.action !== 'erase' || !args.points.length) throw 'Expected an erase stroke';
+            window.erased = true;
+            const ctx = document.createElement('canvas').getContext('2d');
+            ctx.fillStyle = 'rgba(255,0,0,.5)';
+            ctx.fillRect(0, 0, 300, 150);
+            ctx.clearRect(120, 45, 60, 60);
+            const blob = await new Promise(resolve => ctx.canvas.toBlob(resolve));
+            return blob.arrayBuffer();
+          }
           case 'edit_state': return {
             width: 300, height: 150, segmenter: window.active.model, model: window.active.model,
             edge: window.active.edge, device: window.active.cpu ? 'CPU only' : 'CPU fallback · CUDA unavailable',
-            settings: [0, 0, 0], corrected: false, run: null, undo: false, redo: false, reset: false,
+            settings: [0, 0, 0], corrected: !!window.erased, run: null, undo: !!window.erased, redo: false, reset: !!window.erased,
           };
           default: throw Error(command);
         }
@@ -172,6 +201,42 @@ try {
   await edge('Retry').press('Enter');
   await panel.getByText('Showing · general · CPU only').waitFor();
   assert.deepEqual(await page.evaluate(() => window.requests.at(-1)), ['general', 'matte', true]);
+  const button = name => page.getByRole('button', { name, exact: true });
+  assert.equal(await page.evaluate(() => window.importName), undefined);
+  await button('Compare').press('Enter');
+  const split = page.getByLabel('Original background');
+  await split.press('End');
+  assert.equal(await split.inputValue(), '1');
+  await button('Mask').press('Enter');
+  await edge('Erase').press('Enter');
+  await canvas.click();
+  await button('Undo').and(page.locator(':enabled')).waitFor();
+  assert.deepEqual(await center(), [0, 0, 0, 255]);
+  await page.keyboard.press('Control+z');
+  await button('Undo').and(page.locator(':disabled')).waitFor();
+  await save.click({ trial: true });
+  assert.deepEqual(await center(), [128, 128, 128, 255]);
+  await page.getByLabel('Export background').selectOption('solid');
+  await page.getByLabel('Background color').fill('#2266cc');
+  await page.keyboard.press('Control+s');
+  await page.getByText('PNG saved.', { exact: true }).waitFor();
+  assert.deepEqual(await page.evaluate(() => window.exported), { photoId: 1, copy: false, background: [34, 102, 204] });
+  await button('← Home').press('Enter');
+  await button('Library').waitFor();
+  assert.equal(await button('synthetic.png').count(), 0);
+  await button('Resume edit Private photo').press('Enter');
+  await button('Save to Library').press('Enter');
+  const saved = page.getByText('Saved to Library', { exact: true });
+  await saved.waitFor();
+  assert.ok(await saved.evaluate(el => el.matches(':focus-visible')), 'Keep keyboard focus at the save confirmation');
+  await page.keyboard.press('Escape');
+  await button('synthetic.png').waitFor();
+  await button('View library').press('Enter');
+  await page.getByLabel('Search filenames').fill('SYNTH');
+  await button('synthetic.png').press('Enter');
+  await panel.getByText('Showing · general · CPU only').waitFor();
+  await save.click({ trial: true });
+  assert.equal(await button('Save to Library').count(), 0);
 } finally {
   await browser.close();
   server.httpServer.close();

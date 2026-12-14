@@ -230,7 +230,7 @@ await launch(5, async (page, button) => {
 });
 await launch('remove', async (page, button) => {
   await button('View library').click();
-  await button('sun.png').locator('img').evaluate(img => img.decode());
+  await button('sun.png').locator('img[src]').evaluate(img => img.decode());
   await button('sun.png').click();
   await button('← Home').click();
   await button('Library (2)').click();
@@ -242,7 +242,40 @@ await launch('remove', async (page, button) => {
   await button('Back to Home').click();
   await button('Resume edit Private photo').click();
   await button('Save PNG').click({ trial: true });
+  await button('Compare').press('Enter');
+  await page.getByLabel('Original background').press('End');
+  await button('Mask').press('Enter');
+  await button('Erase').press('Enter');
+  await page.locator('canvas').click();
+  await maskCenter(page, 0);
+  await button('Undo').and(page.locator(':enabled')).press('Enter');
+  await maskCenter(page, 255);
+  await button('Redo').and(page.locator(':enabled')).press('Enter');
+  await maskCenter(page, 0);
   await button('← Home').click();
+  await button('Library (1)').waitFor();
+  assert.equal(await button('sun.png').count(), 0);
+  await button('Resume edit Private photo').press('Enter');
+  await button('Save to Library').press('Enter');
+  const confirmation = page.getByText('Saved to Library', { exact: true });
+  await confirmation.waitFor();
+  assert.ok(await confirmation.evaluate(el => el.matches(':focus-visible')));
+  await page.keyboard.press('Escape');
+  await button('Library (2)').waitFor();
+  await button('sun.png').waitFor();
+});
+
+await launch('resaved', async (page, button) => {
+  await button('sun.png').press('Enter');
+  await button('Mask').press('Enter');
+  await maskCenter(page, 0);
+  await button('Save PNG').click({ trial: true });
+  await button('← Home').click();
+  await button('View library').click();
+  await button('Remove sun.png').click();
+  await button('Remove').click();
+  await button('sun.png').waitFor({ state: 'hidden' });
+  await button('Back to Home').click();
   await button('moon.png').click();
   await button('Discard').click();
   await button('← Home').waitFor();

@@ -48,7 +48,7 @@ try {
   await page.getByLabel('Filter by tag').selectOption({ label: 'Sky' });
   await button('sun.png').waitFor();
   for (const name of ['sunset.jpg', 'moon.png', 'sunrise.png']) assert.equal(await button(name).count(), 0);
-  await button('sun.png').locator('img').evaluate(img => img.decode());
+  await button('sun.png').locator('img[src]').evaluate(img => img.decode());
   await press('Clear filters');
   await focused(search);
   await button('moon.png').waitFor();
