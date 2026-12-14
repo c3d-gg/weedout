@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { accelerationBusy, offlineSetup } from './Acceleration.svelte';
   import { modes } from './Edges.svelte';
   import type { Snippet } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
-  import { checkModel, type Entry } from './Models.svelte';
+  import { checkModel } from './modelStatus';
+  import type { Entry } from './Models.svelte';
 
   let { home = false, manageModels, edge, setEdge, edgesLocked = false, catalog, model, choose, cpu = $bindable(), disabled, running = false, children }:
     { home?: boolean; manageModels: () => void; edge: string; setEdge: (mode: string) => void; edgesLocked?: boolean; catalog: Entry[]; model: string; choose: (id: string) => void; cpu: string; disabled: boolean; running?: boolean; children?: Snippet } = $props();
@@ -25,6 +27,7 @@
   const status = $derived(selected?.info?.[2]);
   $effect(() => {
     if (!catalog.length || cpu === 'cpu') { gpu = ''; return; }
+    if (offlineSetup.running || accelerationBusy()) { gpu = 'Setup in progress.'; return; }
     let current = true;
     invoke<[string, number]>('nvidia_status')
       .then(([action]) => { if (current) gpu = readiness[action]; })
