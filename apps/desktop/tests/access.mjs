@@ -317,6 +317,8 @@ try {
     await page.evaluate(() => window.finishAlpha());
     await page.getByText(/did not converge/).waitFor();
     assert.equal(await button('Standard').getAttribute('aria-pressed'), 'true');
+    // The error arrives before the authoritative PNG and edit state finish loading.
+    await button('Decontaminate').and(page.locator(':enabled')).waitFor();
     await press('Decontaminate');
     await page.getByText('Cleanup · CPU', { exact: true }).waitFor();
     assert.equal(await button('Decontaminate').getAttribute('aria-pressed'), 'true');
