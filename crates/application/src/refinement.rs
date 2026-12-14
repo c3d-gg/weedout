@@ -1,4 +1,4 @@
-use super::{Device, Mode, Session};
+use super::{Device, FallbackCause, Mode, Session};
 use image::{GrayImage, RgbImage};
 use std::{
     path::PathBuf,
@@ -60,7 +60,7 @@ impl Matting {
         &mut self,
         photo: &RgbImage,
         base: &GrayImage,
-    ) -> Result<GrayImage, &'static str> {
+    ) -> Result<GrayImage, FallbackCause> {
         if self.cuda.is_none() {
             self.cuda = Some(Matte::cuda(&self.path, &self.dir)?);
         }
@@ -70,7 +70,7 @@ impl Matting {
             .predict(photo, base)
             .map_err(|_| {
                 self.cuda = None;
-                "CUDA inference failed. Try freeing GPU memory."
+                FallbackCause::Inference
             })
     }
 
@@ -96,7 +96,7 @@ impl Matting {
                     }
                 }
                 #[cfg(not(all(windows, target_arch = "x86_64")))]
-                Device::CpuFallback("This build has no GPU backend.")
+                Device::CpuFallback(FallbackCause::Unsupported)
             }
         };
         report(("ViTMatte", device));

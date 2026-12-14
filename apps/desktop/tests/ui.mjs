@@ -165,7 +165,7 @@ try {
   await page.evaluate(() => {
     window.commands = [];
     window.__TAURI_INTERNALS__ = {
-      transformCallback: () => 1,
+      transformCallback: callback => { window.report = callback; return 1; },
       invoke: async (command, bytes) => {
         window.commands.push(command);
         if (command === 'open_photo') return window.preview = bytes;
@@ -175,7 +175,10 @@ try {
             return new Promise(resolve => window.late = () => resolve(true));
           window.confirmed = bytes.confirmed;
           window.model = bytes.model;
+          window.report({ index: 0, message: ['Trying CUDA for ' + bytes.model, true] });
+          const send = window.report;
           if (window.delay) await new Promise(resolve => window.resumeProcess = resolve);
+          send({ index: 1, message: ['Removing background · BiRefNet General · CUDA', false] });
           return true;
         }
         if (command === 'processing_preview') {
@@ -190,6 +193,10 @@ try {
           if (window.loseAck) await new Promise(resolve => window.resolveAck = resolve);
           return window.accepted === bytes.request;
         }
+        if (command === 'result_preview') {
+          if (window.lost) throw 'Offline';
+          return window.preview;
+        }
         if (command === 'edit_state') {
           if (window.delay) await new Promise((resolve, reject) => {
             window.resumeState = resolve;
@@ -202,11 +209,16 @@ try {
             settings: window.settings ?? [0,0,0], edge: window.edge ?? 'standard' };
         }
         if (command === 'edit_photo') {
+          if (bytes.action === 'undo') {
+            window.model = 'lite';
+            return window.preview;
+          }
           window.resetAttempts ??= [];
           window.resetAttempts.push(bytes.action);
           if (window.resetAttempts.length === 1) throw 'Reset rejected';
           window.didReset = true;
           window.settings = [0, 0, 0];
+          if (window.lost) throw 'Lost reset reply';
           return window.preview;
         }
         if (command === 'adjust_photo') {
@@ -221,6 +233,7 @@ try {
         if (command === 'refine_photo') {
           if (bytes.edge !== 'clean') throw 'Check ViTMatte in Models or use Decontaminate.';
           window.edge = bytes.edge;
+          if (window.lost) throw 'Lost refinement reply';
           return window.preview;
         }
         if (command === 'export_photo') {
@@ -376,6 +389,7 @@ try {
   }
   await rerun.click();
   await page.waitForFunction(() => window.resumeProcess);
+  await page.getByText('Trying CUDA for general').waitFor();
   await checkPending();
   assert.ok(await save.isDisabled());
   assert.ok(await page.getByRole('button', { name: 'Copy image' }).isDisabled());
@@ -512,17 +526,35 @@ try {
   await page.getByRole('button', {name:'ViTMatte',exact:true}).click();
   await page.getByText(/Check ViTMatte/).waitFor();
   assert.ok(await page.getByRole('button', { name: 'Set up ViTMatte' }).isVisible());
+  await save.click({ trial: true });
   assert.ok(await page.getByText(/300 × 150.*35 ms total/).isVisible());
   assert.ok(await page.getByRole('button', { name: 'Standard', exact: true }).getAttribute('title').then(text => text?.includes('source colors')));
   assert.ok(await save.isEnabled());
 
   const clean = page.getByRole('button', { name: 'Decontaminate' });
-  await clean.click();
+  async function loseReply(button) {
+    await page.evaluate(() => window.lost = true);
+    await button.click();
+    const retry = page.getByRole('button', { name: 'Retry preview' });
+    await retry.waitFor();
+    assert.ok(await rerun.isDisabled());
+    assert.ok(await save.isDisabled());
+    assert.ok(await erase.isDisabled());
+    await retry.click();
+    await retry.click({ trial: true });
+    assert.ok(await save.isDisabled());
+    await page.evaluate(() => window.lost = false);
+    await retry.click();
+    await save.click({ trial: true });
+  }
+  await loseReply(clean);
+  assert.equal(await clean.getAttribute('aria-pressed'), 'true');
   await reset.click();
   await page.getByRole('alert').filter({ hasText: 'Reset rejected' }).waitFor();
+  await save.click({ trial: true });
   assert.equal(await feather.inputValue(), '5');
   assert.ok(await save.isEnabled());
-  await reset.click();
+  await loseReply(reset);
   await page.waitForFunction(() => document.querySelector('[aria-label="Feather"]').value === '0');
   assert.deepEqual(await page.evaluate(() => window.resetAttempts), ['reset', 'reset']);
   for (const name of ['Sensitivity', 'Expansion', 'Feather'])
@@ -533,7 +565,7 @@ try {
 
   // A failed replacement after an edit must allow reprocessing, never export.
   await page.evaluate(() => {
-    const invoke = window.__TAURI_INTERNALS__.invoke;
+    const invoke = window.originalInvoke = window.__TAURI_INTERNALS__.invoke;
     window.__TAURI_INTERNALS__.invoke = (command, args) =>
       command === 'edit_photo' ? new ArrayBuffer(1) : invoke(command, args);
   });
@@ -545,7 +577,17 @@ try {
   await guard.getByRole('button', { name: 'Reprocess' }).click();
   await page.getByRole('button', { name: 'Compare', exact: true }).click();
 
-  await next.selectOption('lite');
+  await page.evaluate(() => {
+    window.delay = true;
+    window.failState = null;
+    window.__TAURI_INTERNALS__.invoke = window.originalInvoke;
+  });
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await page.waitForFunction(() => window.failState);
+  await page.evaluate(() => { window.delay = false; window.failState(); });
+  await page.getByRole('alert').filter({ hasText: 'load the brush' }).waitFor();
+  assert.equal(await page.getByText(/Trying CUDA|Showing ·|Removing background ·/).count(), 0);
+  await page.getByRole('button', { name: 'Retry preview' }).click();
   await page.getByText('Showing · BiRefNet General Lite · CPU only', { exact: true }).waitFor();
   await page.keyboard.press('Escape');
   await resume.waitFor();

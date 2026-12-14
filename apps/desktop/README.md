@@ -111,7 +111,14 @@ The ring follows zoom, and the arrow keys still pan while
 the canvas has focus. Choose Compare to return to the divider and drag
 to pan. Undo and Redo step through completed changes.
 
-The brush draws on a temporary preview. Releasing the pointer sends one
+On reduced previews, pressing the brush requests one patch of current and
+source opacity around the starting point (up to 768 × 768 source pixels,
+1.125 MiB). Partial coverage waits for that reply and replays movement
+locally. Beyond the patch, or if the read fails, partial coverage uses
+sampled preview opacity and may differ from the committed edge. Pointer
+moves never request pixels. The patch expires with the gesture.
+
+Releasing the pointer sends one
 batch of source coordinates to Rust, which replaces the preview with the
 committed mask rendered at preview size. An interrupted drag is discarded.
 The UI suite checks this at four display scales. The WebView2 inference

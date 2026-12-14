@@ -360,6 +360,7 @@ impl Export {
         Ok(())
     }
 }
+pub use weedout_processing::FallbackCause;
 mod processing;
 pub use processing::{
     CpuModel, Device, Mode, ProcessingCompletion, ProcessingError, ProcessingJob, Processor,

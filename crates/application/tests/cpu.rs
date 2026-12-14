@@ -13,6 +13,8 @@ fn cpu_only_and_automatic_share_a_session_without_nvidia() {
     fs::remove_file(weights).unwrap();
     assert_eq!(
         worker.preload(Mode::Auto),
-        Ok(Device::CpuFallback("NVIDIA acceleration is not installed."))
+        Ok(Device::CpuFallback(
+            weedout_application::FallbackCause::Missing
+        ))
     );
 }

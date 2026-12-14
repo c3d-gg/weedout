@@ -1,4 +1,4 @@
-import { checkFineBrush } from './fixtures/brush.mjs';
+import { checkFineBrush, checkReducedOverlap } from './fixtures/brush.mjs';
 import { inspectMask } from './fixtures/mask.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
@@ -172,6 +172,7 @@ try {
     }
     await checkFineBrush(page, canvas, server.resolvedUrls.local[0], scale);
     if (scale === 1) {
+      await checkReducedOverlap(page, canvas, server.resolvedUrls.local[0]);
       await page.goto(server.resolvedUrls.local[0] + 'tests/fixtures/viewport.html?fringe');
       await page.getByRole('button', { name: 'Restore' }).click();
       await page.getByLabel('Diameter').fill('300');

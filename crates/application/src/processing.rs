@@ -1,10 +1,10 @@
-use super::{Run, RunStage, Session};
+use super::{FallbackCause, Run, RunStage, Session};
 use image::{GrayImage, RgbImage};
 use std::time::Instant;
 use std::{fmt, path::PathBuf, sync::Arc};
 use weedout_editing::Cleanup;
-use weedout_processing::CpuSegmenter;
 pub use weedout_processing::SegmenterId;
+use weedout_processing::{CpuSegmenter, SegmenterPaths};
 
 #[derive(Clone, Copy)]
 pub enum Mode {
@@ -38,7 +38,7 @@ pub enum Device {
     TryingCuda,
     Cuda,
     Cpu,
-    CpuFallback(&'static str),
+    CpuFallback(FallbackCause),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -91,7 +91,7 @@ pub struct Processor {
     cpu: Option<Model>,
     load: Box<dyn FnMut(SegmenterId) -> Result<Model, ProcessingError> + Send>,
     cuda: Option<Model>,
-    accelerate: Option<Box<dyn FnMut(SegmenterId) -> Result<Model, &'static str> + Send>>,
+    accelerate: Option<Box<dyn FnMut(SegmenterId) -> Result<Model, FallbackCause> + Send>>,
 }
 
 impl Processor {
@@ -132,9 +132,9 @@ impl Processor {
         let device = match mode {
             Mode::Cpu => Device::Cpu,
             Mode::Auto => match &mut self.accelerate {
-                None => Device::CpuFallback("This build has no GPU backend."),
+                None => Device::CpuFallback(FallbackCause::Unsupported),
                 Some(load) => {
-                    report(Device::Cuda);
+                    report(Device::TryingCuda);
                     if self.cuda.is_some() {
                         return Ok(Device::Cuda);
                     }
@@ -165,14 +165,14 @@ impl Processor {
 
     pub fn with_cuda_loader<M: CpuModel + 'static>(
         self,
-        mut load: impl FnMut() -> Result<M, &'static str> + Send + 'static,
+        mut load: impl FnMut() -> Result<M, FallbackCause> + Send + 'static,
     ) -> Self {
         self.with_cuda_model_loader(move |_| load())
     }
 
     pub fn with_cuda_model_loader<M: CpuModel + 'static>(
         mut self,
-        mut load: impl FnMut(SegmenterId) -> Result<M, &'static str> + Send + 'static,
+        mut load: impl FnMut(SegmenterId) -> Result<M, FallbackCause> + Send + 'static,
     ) -> Self {
         self.accelerate = Some(Box::new(move |id| Ok(Box::new(load(id)?))));
         self
@@ -183,24 +183,29 @@ impl Processor {
     }
 
     pub fn new(path: PathBuf) -> Self {
-        Self::from_paths(path.clone(), path.clone(), path, None)
+        Self::from_paths(
+            SegmenterPaths {
+                lite: path.clone(),
+                general: path.clone(),
+                portrait: path,
+            },
+            None,
+        )
     }
 
     pub fn catalog(lite: PathBuf, general: PathBuf, portrait: PathBuf, dir: PathBuf) -> Self {
-        Self::from_paths(lite, general, portrait, Some(dir))
+        Self::from_paths(
+            SegmenterPaths {
+                lite,
+                general,
+                portrait,
+            },
+            Some(dir),
+        )
     }
 
-    fn from_paths(
-        lite: PathBuf,
-        general: PathBuf,
-        portrait: PathBuf,
-        dir: Option<PathBuf>,
-    ) -> Self {
-        let path = move |id| match id {
-            SegmenterId::Lite => lite.clone(),
-            SegmenterId::General => general.clone(),
-            SegmenterId::Portrait => portrait.clone(),
-        };
+    pub fn from_paths(paths: SegmenterPaths, dir: Option<PathBuf>) -> Self {
+        let path = move |id| paths.path(id).to_owned();
         let cpu_path = path.clone();
         let mut worker = Self::with_model_loader(move |id| {
             CpuSegmenter::load_model(id, &cpu_path(id))
@@ -361,17 +366,20 @@ impl ProcessingJob {
         let result = worker
             .prepare(self.model, self.mode, |d| emit(Stage::PreparingModel, d))
             .and_then(|mut d| {
-                emit(Stage::Segmenting, d);
                 if d == Device::Cuda {
-                    if let Ok(mask) = worker.cuda.as_mut().unwrap().segment(&self.photo) {
+                    emit(Stage::Segmenting, Device::TryingCuda);
+                    if let Ok(mask) = worker.cuda.as_mut().unwrap().segment(&self.photo)
+                        && mask.dimensions() == self.photo.dimensions()
+                    {
+                        emit(Stage::Segmenting, Device::Cuda);
                         return Ok(mask);
                     }
                     worker.cuda = None;
-                    d = Device::CpuFallback("CUDA inference failed. Try freeing GPU memory.");
+                    d = Device::CpuFallback(FallbackCause::Inference);
                     emit(Stage::PreparingModel, d);
                     worker.prepare_cpu(self.model)?;
-                    emit(Stage::Segmenting, d);
                 }
+                emit(Stage::Segmenting, d);
                 let result = worker.cpu.as_mut().unwrap().segment(&self.photo);
                 if result.is_err() {
                     worker.cpu = None;

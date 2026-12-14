@@ -16,7 +16,9 @@
   const segmenters = $derived(catalog.filter(item => !item.refinement));
   const label = (id: string) => segmenters.find(item => item.id === id)?.label ?? id;
   let stages = $state<string[]>([]);
+  let failedResult = $state<string>();
   let error = $state('');
+  const failed = $derived(error && failedResult === result);
   let committing = $state(false);
   let guard: HTMLDialogElement;
   let proposed = $state('');
@@ -58,8 +60,14 @@
     running = true;
     error = '';
     stages = [];
-    const progress = new Channel<string>();
-    progress.onmessage = stage => { if (current() && running) stages.push(stage); };
+    const progress = new Channel<[label: string, provisional: boolean]>();
+    let provisional = false;
+    progress.onmessage = ([stage, pending]) => {
+      if (!current() || !running) return;
+      if (provisional) stages.pop();
+      provisional = pending;
+      stages.push(stage);
+    };
     const args = { photoId, request: id };
     const settle = (commit: boolean) => withTimeout(invoke<boolean>('accept_processing', { ...args, commit }), 5000);
     let candidate: string | undefined;
@@ -89,11 +97,13 @@
           accepted = await settle(false);
           break;
         } catch {
+          failedResult = result;
           error = 'Checking the active cutout…';
           await new Promise(resolve => setTimeout(resolve, 500));
         }
       }
       if (current() && !accepted) {
+        failedResult = result;
         if (!candidate) recovery = value;
         error = typeof reason === 'string' ? reason : 'Processing failed. Retry the cutout.';
       }
@@ -104,6 +114,7 @@
         fresh = result = candidate;
       } else if (candidate) URL.revokeObjectURL(candidate);
       if (current()) {
+        if (provisional) stages.pop();
         running = false;
         committing = false;
       }
@@ -140,7 +151,7 @@
       </select>
     </label>
     <Button aria-disabled={running || disabled} aria-busy={running} onclick={() => !running && choose(next)}>
-      {running ? 'Processing…' : error ? 'Retry' : result ? 'Run again' : 'Remove background'}
+      {running ? 'Processing…' : failed ? 'Retry' : result ? 'Run again' : 'Remove background'}
     </Button>
   </div>
   <div role="status" class="text-center text-xs text-muted">
@@ -148,11 +159,11 @@
       <p>Showing · {visible.model ?? 'Model unknown'}{visible.device ? ' · ' + visible.device : ''}</p>
       <p>{visible.width} × {visible.height} px · {visible.run ?? 'Saved cutout · ' + modes.find(([id]) => id === visible.edge)?.[1]}</p>
     {/if}
-    {#if running || error || !visible}
+    {#if running || failed}
       {#each stages as stage}<p>{stage}</p>{/each}
     {/if}
     {#if running}{#if !stages.length}Waiting for processor…{/if} <progress aria-label="Processing"></progress>
-    {:else if result && !error}<span class="complete">Cutout ready</span>{/if}
+    {:else if visible && !failed}<span class="complete">Cutout ready</span>{/if}
   </div>
-  {#if error}<p class="text-center text-error" role="alert">{error}</p>{/if}
+  {#if failed}<p class="text-center text-error" role="alert">{error}</p>{/if}
 </section>

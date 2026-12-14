@@ -53,7 +53,7 @@
   });
 
   let picker: HTMLInputElement;
-  let photo = $state<{ id: number; url: string; metadata?: Cutout; recovery?: string; result?: string; displayed?: string; name: string; saved: boolean; editing: boolean; running: boolean }>();
+  let photo = $state<{ id: number; url: string; metadata?: Cutout; recovery?: string; result?: string; displayed?: string; name: string; saved: boolean; editing: boolean; reconciling: boolean; running: boolean }>();
   let home = $state(true);
   let dragging = $state(false);
   let adjusting = $state(false);
@@ -320,7 +320,7 @@
       status = saved ? ['checking', 'Checking save…'] : ['empty', ''];
       if (photo?.result) URL.revokeObjectURL(photo.result);
       photo = { id, url: replacePreview(photo?.url, png), name: file.name,
-        saved, editing: false, running: false };
+        saved, editing: false, reconciling: false, running: false };
       previewFailed = loadingPreview = false;
       void checkSave();
       if ('id' in file) await loadResult(id);
@@ -415,7 +415,7 @@
   {#key photo.url}
     <div hidden={home}>
       <main class="grid min-h-[calc(100dvh-40px)] grid-cols-1 grid-rows-[1fr_auto_auto] gap-1 p-2 sm:gap-4 sm:p-5">
-        <PhotoViewport bind:recovery={photo.recovery} bind:metadata={photo.metadata} photoId={photo.id} original={photo.url} bind:displayed={photo.displayed} bind:result={photo.result} name={photo.name}
+        <PhotoViewport bind:reconciling={photo.reconciling} bind:recovery={photo.recovery} bind:metadata={photo.metadata} photoId={photo.id} original={photo.url} bind:displayed={photo.displayed} bind:result={photo.result} name={photo.name}
           bind:adjusting cpu={device} bind:editing={photo.editing} disabled={home || photo.running || exporting} />
         <div class="grid gap-2">
           {#if previewFailed}
@@ -424,7 +424,7 @@
               <Button disabled={loadingPreview} onclick={() => photo && loadResult(photo.id)}>Retry preview</Button>
             </div>
           {:else}
-            <Processing {catalog} bind:recovery={photo.recovery} bind:model={() => model, chooseModel} metadata={photo.metadata} bind:cpu={device} photoId={photo.id} bind:result={photo.result} bind:running={photo.running} disabled={photo.editing || exporting || adjusting} />
+            <Processing {catalog} bind:recovery={photo.recovery} bind:model={() => model, chooseModel} metadata={photo.metadata} bind:cpu={device} photoId={photo.id} bind:result={photo.result} bind:running={photo.running} disabled={photo.editing || photo.reconciling || exporting || adjusting} />
           {/if}
           {#if photo.result}
             <fieldset disabled={photo.running || photo.editing || adjusting || photo.displayed !== photo.result} class="min-w-0">

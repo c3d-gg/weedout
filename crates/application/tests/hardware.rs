@@ -28,7 +28,13 @@ fn automatic_cuda_reuses_preloaded_session() {
         let done = doc
             .start_processing(Mode::Auto)
             .unwrap()
-            .run(&mut worker, |event| assert_eq!(event.device, Device::Cuda));
+            .run(&mut worker, |event| {
+                assert!(matches!(
+                    (event.stage, event.device),
+                    (weedout_application::Stage::Cleanup, Device::Cpu)
+                        | (_, Device::TryingCuda | Device::Cuda)
+                ))
+            });
         doc.complete_processing(done).unwrap();
         assert_eq!(doc.last_device(), Some(Device::Cuda));
         doc.export_png(&output.join(name)).unwrap();

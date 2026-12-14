@@ -84,14 +84,17 @@ try {
               return ['safe', ''];
             case 'result_preview':
               if (window.failPreview) throw 'Preview unavailable.';
-              return window.recovered ? window.png : new ArrayBuffer(0);
+              return window.recovered || window.processed ? window.png : new ArrayBuffer(0);
             case 'process_photo':
               window.segmenter = args.model;
-              progress({ index: 0, message: 'CPU fallback · CUDA unavailable' });
+              const send = progress;
+              send({ index: 0, message: ['Preparing model · BiRefNet General · Trying CUDA…', true] });
+              if (!runs) await new Promise(resolve => window.fallback = resolve);
+              send({ index: 1, message: ['Preparing model · BiRefNet General · CPU fallback · CUDA unavailable', false] });
               if (!runs++) await new Promise((_, reject) => window.fail = () => reject('Retry the cutout.'));
               return true;
             case 'processing_preview': return window.png;
-            case 'accept_processing': return args.commit;
+            case 'accept_processing': return window.processed = args.commit;
             case 'edit_photo':
               edited = args.action === 'redo';
               return window.png;
@@ -264,7 +267,10 @@ try {
     await button('Remove background').waitFor();
     await focused(button('← Home'));
     await press('Remove background');
+    await page.getByText(/Trying CUDA/).waitFor();
+    await page.evaluate(() => window.fallback());
     await page.getByText('CPU fallback · CUDA unavailable').waitFor();
+    assert.equal(await page.getByText(/Trying CUDA/).count(), 0);
     await fits();
     assert.equal(await page.evaluate(() => window.segmenter), 'general');
     await page.evaluate(() => window.fail());

@@ -43,6 +43,48 @@ fn cutout_returns_bounded_transparent_png_and_keeps_full_mask() {
 }
 
 #[test]
+fn bounded_brush_patch_tracks_repeated_erasure_undo_and_reprocessing() {
+    let mut workspace = Workspace::default();
+    workspace.open(1, &photo(3072)).unwrap();
+    let mut worker = Processor::with_loader(|| Ok(Half));
+    let done = workspace
+        .start(1, Mode::Cpu)
+        .unwrap()
+        .run(&mut worker, |_| {});
+    workspace.finish(done).unwrap();
+    let rect = [2048, 0, 2, 2];
+    assert!(workspace.brush_patch(2, rect).is_err());
+    assert!(workspace.brush_patch(1, [0, 0, 769, 1]).is_err());
+    assert!(workspace.brush_patch(1, [u32::MAX, 0, 2, 2]).is_err());
+    for _ in 0..2 {
+        let png = workspace
+            .edit(1, "erase", [1, 100], &[[2048.5, 0.5]])
+            .unwrap()
+            .encode()
+            .unwrap();
+        assert_eq!(
+            image::load_from_memory(&png).unwrap().into_rgba8()[(1024, 0)][3],
+            191
+        );
+        assert_eq!(
+            workspace.brush_patch(1, rect).unwrap(),
+            [0, 255, 255, 255, 255, 255, 255, 255]
+        );
+    }
+    workspace.edit(1, "undo", [1, 100], &[]).unwrap();
+    assert_eq!(workspace.brush_patch(1, rect).unwrap(), [255; 8]);
+    workspace
+        .edit(1, "erase", [1, 100], &[[2048.5, 0.5]])
+        .unwrap();
+    let done = workspace
+        .start(1, Mode::Cpu)
+        .unwrap()
+        .run(&mut worker, |_| {});
+    workspace.finish(done).unwrap();
+    assert_eq!(workspace.brush_patch(1, rect).unwrap(), [255; 8]);
+}
+
+#[test]
 fn delayed_history_previews_match_full_resolution_pixels_after_replacement() {
     // Fractional scale on both axes, with color even under fully transparent pixels.
     let source = image::RgbaImage::from_fn(4096, 35, |x, y| {
@@ -262,6 +304,7 @@ fn restore_respects_source_alpha_in_private_and_saved_previews_and_exports() {
         // half the original alpha of 80. The rightmost pixel stays unchanged.
         let soft = w.edit(1, "restore", [4, 0], &[[2.5, 0.5]]).unwrap();
         assert_eq!(alpha(soft), [0, 40, 0, 120]);
+        assert_eq!(w.brush_patch(1, [1, 0, 2, 1]).unwrap(), [40, 80, 0, 0]);
         assert_eq!(w.start_export(1).unwrap().pixels()[(1, 0)][3], 40);
         w.edit(1, "undo", [0, 100], &[]).unwrap();
         let restored = w.edit(1, "restore", [10, 100], &[[2., 0.5]]).unwrap();

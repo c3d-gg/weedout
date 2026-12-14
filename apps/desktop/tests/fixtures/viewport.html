@@ -25,7 +25,18 @@
       ctx.fillStyle = 'rgba(255,0,0,.5)';
       ctx.fillRect(0, 0, 100, 100);
     }
-    ctx.fillStyle = 'lime';
+    if (location.search === '?patch') {
+      ctx.clearRect(0, 0, 100, 100);
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 100, 100);
+      ctx.clearRect(0, 0, 2, 1);
+      ctx.globalAlpha = color === 'blue' ? 191/255 : 1;
+      ctx.fillRect(0, 0, 1, 1);
+      ctx.globalAlpha = color === 'blue' ? 0 : 96/255;
+      ctx.fillRect(1, 0, 1, 1);
+      ctx.globalAlpha = 1;
+    }
+        ctx.fillStyle = 'lime';
     ctx.fillRect(23, 23, 4, 4);
     return URL.createObjectURL(await new Promise(done => canvas.toBlob(done)));
   }
@@ -33,7 +44,18 @@
   window.edits = [];
   window.__TAURI_INTERNALS__ = {
     invoke: async (command, args) => {
-      if (command === 'edit_state') return { width: 1000, height: 1000, undo: !!window.edits.length, redo: false, reset: !!window.edits.length, settings: [0, 0, 0], edge: location.search === '?fringe' ? 'clean' : 'standard' };
+      const size = location.search === '?patch' ? 200 : 1000;
+      if (command === 'brush_patch' && size === 200) {
+        window.patches = (window.patches ?? 0) + 1;
+        const [x,y,w,h] = args.rect;
+        if (x || y || w >= size || w > 768 || h > 768) throw Error('Expected bounded corner patch');
+        const bytes = new Uint8Array(w*h*2).fill(255);
+        // One erased pixel, then a transparent cell with source ceilings 0,128,0,255.
+        bytes.set([0,255,255,255,0,0,0,128]);
+        bytes.set([0,0,0,255], w*2+4);
+        return bytes.buffer;
+      }
+      if (command === 'edit_state') return { width: size, height: size, undo: !!window.edits.length, redo: false, reset: !!window.edits.length, settings: [0, 0, 0], edge: location.search === '?fringe' ? 'clean' : 'standard' };
       if (command === 'foreground_preview') return Uint8Array.from({length: 30000}, (_, i) => i % 3 === 2 ? 255 : 0).buffer;
       if (command !== 'edit_photo') throw Error(command);
       window.edits.push(args);

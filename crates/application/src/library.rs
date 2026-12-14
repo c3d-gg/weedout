@@ -1,4 +1,4 @@
-use super::{Device, SegmenterId, Session};
+use super::{Device, FallbackCause, SegmenterId, Session};
 use image::{DynamicImage, GrayImage, RgbImage};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -70,54 +70,12 @@ enum SavedDevice {
     CpuFallback,
 }
 
-#[derive(Clone, Copy, PartialEq, Serialize, Deserialize)]
-enum FallbackCause {
-    Unsupported,
-    Missing,
-    Damaged,
-    CpuLoaded,
-    Access,
-    Runtime,
-    Weights,
-    Initialization,
-    Inference,
-}
-
-impl FallbackCause {
-    const KNOWN: &[(Self, &'static str)] = &[
-        (Self::Unsupported, "This build has no GPU backend."),
-        (Self::Missing, "NVIDIA acceleration is not installed."),
-        (
-            Self::Damaged,
-            "Repair NVIDIA acceleration in Processing settings.",
-        ),
-        (
-            Self::CpuLoaded,
-            "CPU runtime already loaded. Restart with Automatic selected to try CUDA.",
-        ),
-        (Self::Access, "Cannot access NVIDIA libraries."),
-        (Self::Runtime, "Cannot load NVIDIA runtime. Retry setup."),
-        (Self::Weights, "Cannot verify model weights."),
-        (
-            Self::Initialization,
-            "CUDA initialization failed. Check NVIDIA driver and GPU memory.",
-        ),
-        (
-            Self::Inference,
-            "CUDA inference failed. Try freeing GPU memory.",
-        ),
-    ];
-}
-
 impl Origin {
     fn capture(session: &Session) -> Option<Self> {
         Some(Self {
             model: session.last_model()?,
             cause: match session.last_device()? {
-                Device::CpuFallback(reason) => FallbackCause::KNOWN
-                    .iter()
-                    .find(|(_, text)| *text == reason)
-                    .map(|&(cause, _)| cause),
+                Device::CpuFallback(reason) if reason != FallbackCause::Unknown => Some(reason),
                 _ => None,
             },
             device: match session.last_device()? {
@@ -133,12 +91,9 @@ impl Origin {
         let device = match self.device {
             SavedDevice::Cpu => Device::Cpu,
             SavedDevice::Cuda => Device::Cuda,
-            SavedDevice::CpuFallback => Device::CpuFallback(
-                FallbackCause::KNOWN
-                    .iter()
-                    .find(|(cause, _)| Some(*cause) == self.cause)
-                    .map_or("Reason unavailable for saved cutout.", |&(_, text)| text),
-            ),
+            SavedDevice::CpuFallback => {
+                Device::CpuFallback(self.cause.unwrap_or(FallbackCause::Unknown))
+            }
         };
         (self.model, device)
     }

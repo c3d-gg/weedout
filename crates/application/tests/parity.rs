@@ -71,9 +71,9 @@ fn target() -> (Mode, Device) {
         "fallback" => (
             Mode::Auto,
             Device::CpuFallback(if cfg!(all(windows, target_arch = "x86_64")) {
-                "NVIDIA acceleration is not installed."
+                weedout_application::FallbackCause::Missing
             } else {
-                "This build has no GPU backend."
+                weedout_application::FallbackCause::Unsupported
             }),
         ),
         _ => panic!("expected cpu, cuda or fallback"),

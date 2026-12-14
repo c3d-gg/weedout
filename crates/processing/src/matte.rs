@@ -21,7 +21,7 @@ impl Matte {
     }
 
     #[cfg(all(windows, target_arch = "x86_64"))]
-    pub fn cuda(path: &Path, dir: &Path) -> Result<Self, &'static str> {
+    pub fn cuda(path: &Path, dir: &Path) -> Result<Self, crate::FallbackCause> {
         Segmenter::cuda_bytes(|| Self::verified(path), dir).map(Self)
     }
 

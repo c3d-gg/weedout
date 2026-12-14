@@ -5,6 +5,52 @@ use rayon::prelude::*;
 use sha2::{Digest, Sha256};
 use std::{io::Read, path::Path};
 
+/// Serialized variant codes are part of the Library format. Diagnostics stay local.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum FallbackCause {
+    #[serde(rename = "Unsupported")]
+    Unsupported,
+    #[serde(rename = "Missing")]
+    Missing,
+    #[serde(rename = "Damaged")]
+    Damaged,
+    #[serde(rename = "CpuLoaded")]
+    CpuLoaded,
+    #[serde(rename = "Access")]
+    Access,
+    #[serde(rename = "Runtime")]
+    Runtime,
+    #[serde(rename = "Weights")]
+    Weights,
+    #[serde(rename = "Initialization")]
+    Initialization,
+    #[serde(rename = "Inference")]
+    Inference,
+    #[serde(skip)]
+    Unknown,
+}
+
+impl std::fmt::Display for FallbackCause {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Unsupported => "This build has no GPU backend.",
+            Self::Missing => "NVIDIA acceleration is not installed.",
+            Self::Damaged => "Repair NVIDIA acceleration in Processing settings.",
+            Self::CpuLoaded => {
+                "CPU runtime already loaded. Restart with Automatic selected to try CUDA."
+            }
+            Self::Access => "Cannot access NVIDIA libraries.",
+            Self::Runtime => "Cannot load NVIDIA runtime. Retry setup.",
+            Self::Weights => "Cannot verify model weights.",
+            Self::Initialization => {
+                "CUDA initialization failed. Check NVIDIA driver and GPU memory."
+            }
+            Self::Inference => "CUDA inference failed. Try freeing GPU memory.",
+            Self::Unknown => "Reason unavailable for saved cutout.",
+        })
+    }
+}
+
 mod alpha;
 pub use alpha::alpha_matte;
 mod matte;
@@ -12,7 +58,7 @@ pub use matte::Matte;
 
 const SIDE: usize = 1024;
 const AREA: usize = SIDE * SIDE;
-pub use weedout_setup::SegmenterId;
+pub use weedout_setup::{SegmenterId, SegmenterPaths};
 
 fn verified(id: SegmenterId, path: &Path) -> Result<Vec<u8>> {
     let (model, _) = id.release();
@@ -106,12 +152,12 @@ impl Segmenter {
     }
 
     #[cfg(all(windows, target_arch = "x86_64"))]
-    pub fn cuda(path: &Path, dir: &Path) -> Result<Self, &'static str> {
+    pub fn cuda(path: &Path, dir: &Path) -> Result<Self, FallbackCause> {
         Self::cuda_model(SegmenterId::Lite, path, dir)
     }
 
     #[cfg(all(windows, target_arch = "x86_64"))]
-    pub fn cuda_model(id: SegmenterId, path: &Path, dir: &Path) -> Result<Self, &'static str> {
+    pub fn cuda_model(id: SegmenterId, path: &Path, dir: &Path) -> Result<Self, FallbackCause> {
         Self::cuda_bytes(|| verified(id, path), dir)
     }
 
@@ -119,26 +165,24 @@ impl Segmenter {
     fn cuda_bytes(
         load: impl FnOnce() -> Result<Vec<u8>>,
         dir: &Path,
-    ) -> Result<Self, &'static str> {
+    ) -> Result<Self, FallbackCause> {
         use std::os::windows::ffi::OsStrExt;
         use weedout_acceleration::{State, inspect};
         use windows_sys::Win32::System::LibraryLoader::SetDllDirectoryW;
         let mut slot = RUNTIME.lock().unwrap();
         if !matches!(*slot, Some((_, true))) {
             match inspect(dir) {
-                State::Missing => return Err("NVIDIA acceleration is not installed."),
-                State::Damaged => return Err("Repair NVIDIA acceleration in Processing settings."),
+                State::Missing => return Err(FallbackCause::Missing),
+                State::Damaged => return Err(FallbackCause::Damaged),
                 State::Verified => {}
             }
             if slot.is_some() {
-                return Err(
-                    "CPU runtime already loaded. Restart with Automatic selected to try CUDA.",
-                );
+                return Err(FallbackCause::CpuLoaded);
             }
             let wide: Vec<_> = dir.as_os_str().encode_wide().chain([0]).collect();
             // SAFETY: absolute, verified directory, terminated for Win32. cuDNN loads engines lazily.
             if !dir.is_absolute() || unsafe { SetDllDirectoryW(wide.as_ptr()) } == 0 {
-                return Err("Cannot access NVIDIA libraries.");
+                return Err(FallbackCause::Access);
             }
             let env = ort::init_from(dir.join("onnxruntime.dll"))
                 .ok()
@@ -148,19 +192,19 @@ impl Segmenter {
                 unsafe {
                     SetDllDirectoryW(std::ptr::null());
                 }
-                return Err("Cannot load NVIDIA runtime. Retry setup.");
+                return Err(FallbackCause::Runtime);
             };
             *slot = Some((env, true));
         }
         let runtime = &slot.as_ref().unwrap().0;
 
-        let bytes = load().map_err(|_| "Cannot verify model weights.")?;
+        let bytes = load().map_err(|_| FallbackCause::Weights)?;
         cuda_session(runtime, &bytes)
             .map(|session| Self {
                 session,
                 cuda: true,
             })
-            .map_err(|_| "CUDA initialization failed. Check NVIDIA driver and GPU memory.")
+            .map_err(|_| FallbackCause::Initialization)
     }
 
     fn run_options(&self) -> Result<ort::session::RunOptions> {

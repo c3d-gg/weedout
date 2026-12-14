@@ -8,8 +8,8 @@
   import { Button } from '@weedout/ui';
   import { divider, fit, fitScale, pan, zoomAt, resize, type View } from '@weedout/viewport';
 
-  let { recovery = $bindable(), metadata = $bindable(), adjusting = $bindable(false), cpu = "auto", original, displayed = $bindable(), result = $bindable(), name, photoId, editing = $bindable(false), disabled = false }:
-    { recovery?: string; metadata?: Cutout; adjusting?: boolean; cpu?: string; original: string; displayed?: string; result?: string; name: string; photoId?: number; editing?: boolean; disabled?: boolean } = $props();
+  let { reconciling = $bindable(false), recovery = $bindable(), metadata = $bindable(), adjusting = $bindable(false), cpu = "auto", original, displayed = $bindable(), result = $bindable(), name, photoId, editing = $bindable(false), disabled = false }:
+    { reconciling?: boolean; recovery?: string; metadata?: Cutout; adjusting?: boolean; cpu?: string; original: string; displayed?: string; result?: string; name: string; photoId?: number; editing?: boolean; disabled?: boolean } = $props();
   let canvas: HTMLCanvasElement;
   let source = $state<HTMLImageElement>();
   let loaded = $state<HTMLImageElement>();
@@ -115,6 +115,17 @@
       editing = true;
       stroke = startStroke(brush, source, cutout, diameter, hardness, tool === 'restore', foreground);
       paint(event);
+      const active = stroke;
+      const rect = active.patchRect();
+      if (rect) {
+        const url = result;
+        const id = photoId;
+        void invoke<ArrayBuffer>('brush_patch', { photoId, rect }).catch(() => undefined).then(bytes => {
+          if (disposed || id !== photoId || result !== url || stroke?.layer !== active.layer || !drag) return;
+          active.supply(rect, bytes);
+          stroke = { ...active };
+        });
+      }
     }
   }
 
@@ -159,13 +170,30 @@
   let failedPreview = $state<string>();
   async function retryPreview() {
     if (disabled || editing || adjusting || failedPreview !== result) return;
+    await reconcile();
+  }
+
+  // The command may have committed even if its response was lost.
+  let editFailure = '';
+  async function reconcile() {
     const previous = result;
+    const id = photoId;
+    const current = () => !disposed && id === photoId && previous === result;
+    reconciling = true;
+    displayed = editPreview = undefined;
+    metadata = undefined;
+    foreground = undefined;
+    stroke = undefined;
     editing = true;
     try {
       const png = await invoke<ArrayBuffer>('result_preview', { photoId });
-      if (!disposed && previous === result) result = replacePreview(previous, png);
+      if (!png.byteLength) throw new Error();
+      if (current()) result = replacePreview(previous, png);
     } catch {
-      if (!disposed && previous === result) editing = false;
+      if (!current()) return;
+      editing = false;
+      failedPreview = previous;
+      error = 'Couldn’t check the current cutout. Retry the preview.';
     }
   }
 
@@ -179,9 +207,10 @@
 
   async function ready(image: HTMLImageElement) {
     if (disposed || image.src !== result || loaded === image) return;
-    error = '';
+    error = editFailure;
+    editFailure = '';
     failedPreview = undefined;
-    displayed = result;
+    metadata = undefined;
     loaded = image;
     foreground = undefined;
     stroke = undefined;
@@ -189,6 +218,8 @@
     try {
       const info = await invoke<EditState>('edit_state', { photoId });
       if (!disposed && image.src === result && loaded === image) {
+        reconciling = false;
+        displayed = result;
         metadata = { ...info, url: image.src };
         editState = info;
         editPreview = image.src;
@@ -201,24 +232,29 @@
     } catch {
       if (disposed || image.src !== result) return;
       // Keep the active slider mounted so release or cancellation can finish.
-      if (!adjusting) editState = undefined;
-      error = 'Couldn’t load the brush. Run background removal again.';
+      if (!adjusting) {
+        editState = undefined;
+        failedPreview = image.src;
+      }
+      error = 'Couldn’t load the brush. Retry the preview.';
     } finally {
       if (!disposed && image.src === result) editing = false;
     }
   }
 
   async function commit(action: Tool | 'undo' | 'redo' | 'reset') {
+    const previous = result;
+    const id = photoId;
     editing = true;
     error = '';
     try {
       const png = await invoke<ArrayBuffer>('edit_photo', { photoId, action, brush: [diameter, hardness], points: stroke?.points ?? [] });
-      if (disposed) return;
+      if (disposed || id !== photoId || previous !== result) return;
       result = replacePreview(result, png);
     } catch (reason) {
-      error = typeof reason === 'string' ? reason : 'Couldn’t apply this edit. Try again.';
-      stroke = undefined;
-      editing = false;
+      if (disposed || id !== photoId || previous !== result) return;
+      editFailure = typeof reason === 'string' ? reason : 'Couldn’t confirm this edit. Check the current cutout.';
+      await reconcile();
     }
   }
 
@@ -356,7 +392,7 @@
     {/if}
   </div>
   {#if editState && photoId !== undefined}
-    <Edges bind:recovery run={editState.run} {photoId} {cpu} {pending} bind:adjusting bind:values bind:edge bind:result disabled={disabled || editing || !!drag} />
+    <Edges {reconcile} bind:recovery run={editState.run} {photoId} {cpu} {pending} bind:adjusting bind:values bind:edge bind:result disabled={disabled || editing || !!drag} />
   {/if}
 </div>
 

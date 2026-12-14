@@ -1,4 +1,4 @@
-use weedout::window_frame::workspace_rect;
+use weedout::workspace_rect;
 
 #[test]
 fn signed_workspace_offsets_survive_a_secondary_display_scale_change() {

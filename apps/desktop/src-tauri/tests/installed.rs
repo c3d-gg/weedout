@@ -28,7 +28,7 @@ fn offline_cutout_edit_export_and_reopen() {
     let result = app.start(1, Mode::Auto).unwrap().run(&mut processor, |p| {
         if let (Stage::Segmenting, Device::CpuFallback(reason)) = (p.stage, p.device) {
             println!("CPU fallback: {reason}");
-            fallback = !reason.is_empty();
+            fallback = !reason.to_string().is_empty();
         }
     });
     app.finish(result).unwrap();

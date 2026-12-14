@@ -37,3 +37,34 @@ export async function checkFineBrush(page, canvas, root, scale) {
   assert.equal(edge, 128);
   await page.mouse.up();
 }
+
+export async function checkReducedOverlap(page, canvas, root) {
+  await page.goto(root + 'tests/fixtures/viewport.html?patch');
+  const button = name => page.getByRole('button', { name, exact: true });
+  await button('Erase').click();
+  await page.addStyleTag({ content: 'canvas { width: 100px !important; height: 100px !important }' });
+  await page.waitForFunction(() => document.querySelector('canvas').width === 100);
+  await page.getByLabel('Diameter').press('Home');
+  await page.getByLabel('Hardness').press('End');
+  const alpha = x => canvas.evaluate((el,x) => el.getContext('2d').getImageData(x,0,1,1).data[3], x);
+  assert.equal(await alpha(0), 191);
+  await page.mouse.move(0,0);
+  await page.mouse.down();
+  assert.equal(await alpha(0), 191);
+  await page.mouse.move(.5,0);
+  assert.equal(await alpha(0), 128);
+  await page.mouse.move(0,0);
+  assert.equal(await alpha(0), 128);
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await page.mouse.up();
+  await button('Restore').click();
+  await page.mouse.move(1,0);
+  await page.mouse.down();
+  assert.equal(await alpha(1), 0);
+  await page.mouse.move(1.5,0);
+  assert.equal(await alpha(1), 32);
+  await page.mouse.move(1,0);
+  assert.equal(await alpha(1), 32);
+  assert.equal(await page.evaluate(() => window.patches), 2);
+  await page.mouse.up();
+}

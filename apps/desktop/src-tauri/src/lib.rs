@@ -4,8 +4,9 @@ use weedout_application::{Mode, ProcessingCompletion, ProcessingError, Processin
 use weedout_preview::preview_size;
 
 mod switching;
-pub mod window_frame;
+mod window_frame;
 pub use switching::{label, stage_device};
+pub use window_frame::workspace_rect;
 
 #[derive(Default)]
 pub struct Workspace {

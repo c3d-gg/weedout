@@ -20,6 +20,36 @@ pub struct EditState {
 }
 
 impl Workspace {
+    /// Interleaved committed opacity and source ceiling, at most 1.125 MiB.
+    pub fn brush_patch(
+        &self,
+        photo_id: u32,
+        [x, y, w, h]: [u32; 4],
+    ) -> Result<Vec<u8>, &'static str> {
+        let session = self
+            .active()
+            .filter(|_| self.photo_id == photo_id)
+            .ok_or(CHANGED)?;
+        let mask = session.mask().ok_or(INVALID)?;
+        if !(1..=768).contains(&w)
+            || !(1..=768).contains(&h)
+            || w > mask.width().saturating_sub(x)
+            || h > mask.height().saturating_sub(y)
+            || (w, h) == mask.dimensions()
+        {
+            return Err(INVALID);
+        }
+        let source = session.source_alpha();
+        let mut bytes = Vec::with_capacity((w * h * 2) as usize);
+        for row in y..y + h {
+            let start = row as usize * mask.width() as usize + x as usize;
+            for i in start..start + w as usize {
+                bytes.extend_from_slice(&[mask.as_raw()[i], source.map_or(255, |s| s.as_raw()[i])]);
+            }
+        }
+        Ok(bytes)
+    }
+
     pub fn edit_state(&self, photo_id: u32) -> Result<EditState, &'static str> {
         let session = self
             .active()

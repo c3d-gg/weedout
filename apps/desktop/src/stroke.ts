@@ -62,8 +62,37 @@ export function startStroke(view: ReturnType<typeof sourceView>, source: HTMLIma
   const fringe = Math.hypot(1 / sx, 1 / sy);
   const samples = new Map<number, Float32Array>();
 
+  // Only a single patch lives with the current gesture. Until it arrives,
+  // avoid applying partial coverage to an already averaged edge.
+  type Rect = [number, number, number, number];
+  let waiting = reduced;
+  let patch: { rect: Rect; bytes: Uint8Array; live: Uint8Array } | undefined;
+  function patchRect(): Rect | undefined {
+    if (!reduced) return;
+    const [x, y] = points[0];
+    const w = Math.min(768, view.photo.width, view.photo.height <= 768 ? Math.ceil(view.photo.width / 2) : Infinity);
+    const h = Math.min(768, view.photo.height);
+    const left = Math.max(0, Math.min(view.photo.width - w, Math.floor(x - w / 2)));
+    const top = Math.max(0, Math.min(view.photo.height - h, Math.floor(y - h / 2)));
+    return [left, top, w, h];
+  }
+
+  function supply(rect: Rect, buffer?: ArrayBuffer) {
+    waiting = false;
+    if (buffer?.byteLength === rect[2] * rect[3] * 2) {
+      const bytes = new Uint8Array(buffer);
+      patch = { rect, bytes, live: bytes.slice() };
+    }
+    // Replay movements made while the binary response was in flight.
+    const queued = points.splice(0);
+    for (const point of queued) segment(point);
+  }
+
   function add(position: { x: number; y: number }) {
-    const [x, y] = brushPoint(view, position, diameter);
+    segment(brushPoint(view, position, diameter));
+  }
+
+  function segment([x, y]: Point) {
     const [a, b] = points.at(-1) ?? [x, y];
     const dx = x - a, dy = y - b;
     const length2 = dx * dx + dy * dy;
@@ -77,6 +106,30 @@ export function startStroke(view: ReturnType<typeof sourceView>, source: HTMLIma
     function strength(d: number) {
       if (d > radius) return 0;
       return falloff ? Math.min(1, (radius - d) / falloff) : 1;
+    }
+
+    function sourceAlpha(col: number, row: number) {
+      if (!patch) return;
+      const { rect: [left, top, w, h], bytes, live } = patch;
+      // Same f32 thumbnail boundaries and per-source-pixel rounding as Rust.
+      const fx = Math.fround(view.photo.width / width), fy = Math.fround(view.photo.height / height);
+      const startX = Math.fround(col * fx), startY = Math.fround(row * fy);
+      const x0 = Math.ceil(startX), y0 = Math.ceil(startY);
+      const x1 = Math.min(view.photo.width, Math.ceil(Math.fround(startX + fx)));
+      const y1 = Math.min(view.photo.height, Math.ceil(Math.fround(startY + fy)));
+      if (x0 < left || y0 < top || x1 > left + w || y1 > top + h) return;
+      let sum = 0;
+      for (let v = y0; v < y1; v++) {
+        for (let u = x0; u < x1; u++) {
+          const n = 2 * ((v - top) * w + u - left);
+          const weight = strength(distance(u + .5 - a, v + .5 - b));
+          const end = restore ? bytes[n + 1] : 0;
+          const value = Math.round(bytes[n] + (end - bytes[n]) * weight);
+          live[n] = restore ? Math.max(value, live[n]) : Math.min(value, live[n]);
+          sum += live[n];
+        }
+      }
+      return Math.round(sum / ((x1 - x0) * (y1 - y0)));
     }
 
     function area(i: number, col: number, row: number) {
@@ -116,13 +169,25 @@ export function startStroke(view: ReturnType<typeof sourceView>, source: HTMLIma
         const u = (col + .5) / sx - a;
         const d = distance(u, v);
         if (d > radius + fringe) continue;
-        const weight = reduced && d + fringe > radius - falloff ? area(i, col, row) : strength(d);
+        const partial = reduced && d + fringe > radius - falloff;
+        const p = i * 4;
+        if (partial) {
+          if (waiting) continue;
+          const alpha = sourceAlpha(col, row);
+          if (alpha !== undefined) {
+            output.data[p + 3] = alpha;
+            if (target && alpha > base[p + 3]) {
+              output.data.set(target.subarray(p, p + 3), p);
+            }
+            continue;
+          }
+        }
+        const weight = partial ? area(i, col, row) : strength(d);
         if (weight <= coverage[i]) continue;
         coverage[i] = weight;
         if (weight === 1) samples.delete(i);
 
         // Interpolate premultiplied colors once from the pre-stroke pixels.
-        const p = i * 4;
         const from = base[p + 3] * (1 - weight);
         const to = (target?.[p + 3] ?? 0) * weight;
         output.data[p + 3] = Math.round(from + to);
@@ -136,5 +201,5 @@ export function startStroke(view: ReturnType<typeof sourceView>, source: HTMLIma
     if (right > left && bottom > top) ctx.putImageData(output, 0, 0, left, top, right - left, bottom - top);
     points.push([x, y]);
   }
-  return { layer, points, add };
+  return { layer, points, add, patchRect, supply };
 }

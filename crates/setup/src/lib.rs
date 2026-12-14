@@ -2,7 +2,7 @@ use sha2::{Digest, Sha256};
 use std::{
     fs::File,
     io::{self, Read, Write},
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 pub struct Model {
@@ -99,40 +99,92 @@ pub enum SegmenterId {
     Portrait,
 }
 
+struct Descriptor {
+    label: &'static str,
+    filename: &'static str,
+    release: (Model, &'static str),
+}
 impl SegmenterId {
+    fn descriptor(self) -> Descriptor {
+        match self {
+            Self::Lite => Descriptor {
+                label: "BiRefNet General Lite",
+                filename: "birefnet-general-lite.onnx",
+                release: (LITE, SOURCE),
+            },
+            Self::General => Descriptor {
+                label: "BiRefNet General",
+                filename: "birefnet-general.onnx",
+                release: (
+                    Model {
+                        size: 972_666_916,
+                        sha256: "58f621f00f5d756097615970a88a791584600dcf7c45b18a0a6267535a1ebd3c",
+                    },
+                    "https://github.com/danielgatis/rembg/releases/download/v0.0.0/BiRefNet-general-epoch_244.onnx",
+                ),
+            },
+            Self::Portrait => Descriptor {
+                label: "BiRefNet Portrait",
+                filename: "birefnet-portrait.onnx",
+                release: (
+                    Model {
+                        size: 972_666_916,
+                        sha256: "1ba1c8ff5a7bbfadc8d8d13fb11d7be793f91f23d9d466549e37a854f6668f99",
+                    },
+                    "https://github.com/danielgatis/rembg/releases/download/v0.0.0/BiRefNet-portrait-epoch_150.onnx",
+                ),
+            },
+        }
+    }
     pub fn label(self) -> &'static str {
-        match self {
-            Self::Lite => "BiRefNet General Lite",
-            Self::General => "BiRefNet General",
-            Self::Portrait => "BiRefNet Portrait",
-        }
+        self.descriptor().label
     }
-
     pub fn filename(self) -> &'static str {
-        match self {
-            Self::Lite => "birefnet-general-lite.onnx",
-            Self::General => "birefnet-general.onnx",
-            Self::Portrait => "birefnet-portrait.onnx",
+        self.descriptor().filename
+    }
+    pub fn release(self) -> (Model, &'static str) {
+        self.descriptor().release
+    }
+}
+
+#[derive(Clone)]
+pub struct SegmenterPaths {
+    pub lite: PathBuf,
+    pub general: PathBuf,
+    pub portrait: PathBuf,
+}
+
+impl SegmenterPaths {
+    pub fn path(&self, id: SegmenterId) -> &Path {
+        match id {
+            SegmenterId::Lite => &self.lite,
+            SegmenterId::General => &self.general,
+            SegmenterId::Portrait => &self.portrait,
+        }
+    }
+}
+
+pub struct ModelPaths {
+    pub segmenters: SegmenterPaths,
+    pub matte: PathBuf,
+}
+
+impl ModelPaths {
+    pub fn new(root: &Path, lite: Option<PathBuf>) -> Self {
+        Self {
+            matte: root.join("vitmatte.onnx"),
+            segmenters: SegmenterPaths {
+                lite: lite.unwrap_or_else(|| root.join(SegmenterId::Lite.filename())),
+                general: root.join(SegmenterId::General.filename()),
+                portrait: root.join(SegmenterId::Portrait.filename()),
+            },
         }
     }
 
-    pub fn release(self) -> (Model, &'static str) {
-        match self {
-            Self::Lite => (LITE, SOURCE),
-            Self::Portrait => (
-                Model {
-                    size: 972_666_916,
-                    sha256: "1ba1c8ff5a7bbfadc8d8d13fb11d7be793f91f23d9d466549e37a854f6668f99",
-                },
-                "https://github.com/danielgatis/rembg/releases/download/v0.0.0/BiRefNet-portrait-epoch_150.onnx",
-            ),
-            Self::General => (
-                Model {
-                    size: 972_666_916,
-                    sha256: "58f621f00f5d756097615970a88a791584600dcf7c45b18a0a6267535a1ebd3c",
-                },
-                "https://github.com/danielgatis/rembg/releases/download/v0.0.0/BiRefNet-general-epoch_244.onnx",
-            ),
+    pub fn path(&self, asset: Asset) -> &Path {
+        match asset {
+            Asset::Matte => &self.matte,
+            Asset::Segmenter(id) => self.segmenters.path(id),
         }
     }
 }

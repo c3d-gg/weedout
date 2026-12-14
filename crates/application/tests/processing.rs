@@ -44,7 +44,7 @@ fn automatic_fallback_is_visible_during_inference_and_after_success() {
     for (mode, device) in [
         (
             Mode::Auto,
-            Device::CpuFallback("This build has no GPU backend."),
+            Device::CpuFallback(weedout_application::FallbackCause::Unsupported),
         ),
         (Mode::Cpu, Device::Cpu),
     ] {
@@ -204,12 +204,12 @@ fn failed_cuda_inference_retries_on_cpu_and_explains_why() {
         .unwrap()
         .run(&mut worker, |p| events.push((p.stage, p.device)));
     doc.complete_processing(done).unwrap();
-    let fallback = Device::CpuFallback("CUDA inference failed. Try freeing GPU memory.");
+    let fallback = Device::CpuFallback(weedout_application::FallbackCause::Inference);
     assert_eq!(
         events,
         [
-            (Stage::PreparingModel, Device::Cuda),
-            (Stage::Segmenting, Device::Cuda),
+            (Stage::PreparingModel, Device::TryingCuda),
+            (Stage::Segmenting, Device::TryingCuda),
             (Stage::PreparingModel, fallback),
             (Stage::Segmenting, fallback),
             (Stage::Cleanup, Device::Cpu)
@@ -288,8 +288,20 @@ fn switching_models_and_devices_releases_previous_sessions_and_reuses_general_pr
         .start_processing(Mode::Auto)
         .unwrap()
         .with_model(General);
-    doc.complete_processing(job.run(&mut worker, |_| {}))
-        .unwrap();
+    let mut progress = Vec::new();
+    doc.complete_processing(job.run(&mut worker, |event| {
+        progress.push((event.stage, event.device))
+    }))
+    .unwrap();
+    assert_eq!(
+        progress,
+        [
+            (Stage::PreparingModel, Device::TryingCuda),
+            (Stage::Segmenting, Device::TryingCuda),
+            (Stage::Segmenting, Device::Cuda),
+            (Stage::Cleanup, Device::Cpu),
+        ]
+    );
     assert_eq!(doc.last_device(), Some(Device::Cuda));
     assert_eq!(worker.preload_model(Lite, Mode::Auto), Ok(Device::Cuda));
     assert_eq!(worker.preload_model(Lite, Mode::Cpu), Ok(Device::Cpu));
@@ -325,10 +337,10 @@ fn general_preload_reuses_warm_cpu_when_cuda_loading_fails() {
     })
     .with_cuda_model_loader(|id| {
         assert_eq!(id, General);
-        Err::<Solid, _>("CUDA unavailable")
+        Err::<Solid, _>(weedout_application::FallbackCause::Missing)
     });
     assert_eq!(worker.preload_model(General, Mode::Cpu), Ok(Device::Cpu));
-    let fallback = Device::CpuFallback("CUDA unavailable");
+    let fallback = Device::CpuFallback(weedout_application::FallbackCause::Missing);
     assert_eq!(worker.preload_model(General, Mode::Auto), Ok(fallback));
     let mut doc = Session::open(RgbImage::new(12, 8)).unwrap();
     let job = doc
@@ -350,7 +362,7 @@ fn failed_general_switch_preserves_edited_lite_pixels_and_device() {
     })
     .with_cuda_model_loader(|id| match id {
         Lite => Ok(Solid),
-        _ => Err("CUDA unavailable"),
+        _ => Err(weedout_application::FallbackCause::Missing),
     });
     let mut doc = Session::open(RgbImage::new(16, 16)).unwrap();
     let first = doc.start_processing(Mode::Auto).unwrap().with_model(Lite);
@@ -365,7 +377,9 @@ fn failed_general_switch_preserves_edited_lite_pixels_and_device() {
         .unwrap()
         .with_model(General);
     assert_eq!(
-        doc.complete_processing(retry.run(&mut worker, |_| {})),
+        doc.complete_processing(
+            retry.run(&mut worker, |event| assert_ne!(event.device, Device::Cuda))
+        ),
         Err(ProcessingError::ModelUnavailable)
     );
     assert_eq!(doc.last_device(), Some(Device::Cuda));

@@ -4085,6 +4085,7 @@ dependencies = [
  "image",
  "ort",
  "rayon",
+ "serde",
  "sha2",
  "tempfile",
  "weedout-acceleration",

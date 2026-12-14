@@ -4,24 +4,12 @@ use tokio::sync::mpsc;
 use weedout_setup::{Asset, SegmenterId, Status};
 
 pub struct Models {
-    pub matte: PathBuf,
-    pub lite: PathBuf,
-    pub general: PathBuf,
-    pub portrait: PathBuf,
+    pub paths: weedout_setup::ModelPaths,
     external: bool,
     cancel: Mutex<Option<mpsc::Sender<()>>>,
 }
 
 impl Models {
-    fn path(&self, model: Asset) -> &std::path::Path {
-        match model {
-            Asset::Matte => &self.matte,
-            Asset::Segmenter(SegmenterId::Lite) => &self.lite,
-            Asset::Segmenter(SegmenterId::General) => &self.general,
-            Asset::Segmenter(SegmenterId::Portrait) => &self.portrait,
-        }
-    }
-
     fn external(&self, model: Asset) -> bool {
         self.external && matches!(model, Asset::Segmenter(SegmenterId::Lite))
     }
@@ -33,13 +21,8 @@ impl Models {
             None => app.path().app_local_data_dir()?.join("models"),
         };
         Ok(Self {
-            matte: dir.join("vitmatte.onnx"),
             external: selected.is_some(),
-            portrait: dir.join(SegmenterId::Portrait.filename()),
-            general: dir.join(SegmenterId::General.filename()),
-            lite: selected
-                .map(PathBuf::from)
-                .unwrap_or_else(|| dir.join(SegmenterId::Lite.filename())),
+            paths: weedout_setup::ModelPaths::new(&dir, selected.map(PathBuf::from)),
             cancel: Mutex::default(),
         })
     }
@@ -51,7 +34,7 @@ pub async fn model_status(
     models: State<'_, Models>,
 ) -> Result<(&'static str, u64, &'static str, bool, &'static str), &'static str> {
     let external = models.external(model);
-    let path = models.path(model).to_owned();
+    let path = models.paths.path(model).to_owned();
     let (model, source) = model.release();
     let size = model.size;
     let digest = model.sha256;
@@ -84,7 +67,7 @@ pub async fn download_model(
         }
         *cancel = Some(sender);
     }
-    let result = weedout_setup::download(model, models.path(model), receiver, |bytes| {
+    let result = weedout_setup::download(model, models.paths.path(model), receiver, |bytes| {
         let _ = progress.send(bytes);
     })
     .await;

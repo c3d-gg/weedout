@@ -46,7 +46,7 @@ fn standard_switches_at_full_resolution_and_rejects_replacement() {
                 doc.last_device(),
                 Some(match mode {
                     Mode::Cpu => Device::Cpu,
-                    Mode::Auto => Device::CpuFallback("NVIDIA acceleration is not installed."),
+                    Mode::Auto => Device::CpuFallback(weedout_application::FallbackCause::Missing),
                 })
             );
             select_standard(&mut doc);
@@ -112,7 +112,7 @@ fn portrait_only_then_switch_and_reject_corruption() {
         (Mode::Cpu, Device::Cpu),
         (
             Mode::Auto,
-            Device::CpuFallback("NVIDIA acceleration is not installed."),
+            Device::CpuFallback(weedout_application::FallbackCause::Missing),
         ),
     ] {
         let job = doc.start_processing(mode).unwrap().with_model(Portrait);

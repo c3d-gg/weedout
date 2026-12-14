@@ -169,7 +169,7 @@ fn matte_reports_attempt_before_fallback_and_respects_explicit_cpu() {
                 #[cfg(all(windows, target_arch = "x86_64"))]
                 assert_eq!(stages.remove(0), ("ViTMatte", Device::TryingCuda));
                 assert!(
-                    matches!(stages.as_slice(), [("ViTMatte", Device::CpuFallback(reason))] if !reason.is_empty())
+                    matches!(stages.as_slice(), [("ViTMatte", Device::CpuFallback(reason))] if !reason.to_string().is_empty())
                 );
             }
         }

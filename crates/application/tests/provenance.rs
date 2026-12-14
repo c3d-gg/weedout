@@ -101,7 +101,9 @@ fn offline_reopen_and_failed_retries_preserve_full_size_png_and_reset_baseline()
     assert_eq!(s.last_model(), Some(Portrait));
     assert_eq!(
         s.last_device(),
-        Some(Device::CpuFallback("This build has no GPU backend."))
+        Some(Device::CpuFallback(
+            weedout_application::FallbackCause::Unsupported
+        ))
     );
     assert_eq!(s.adjustments(), ([-17, 1, 2], "standard"));
     assert!(!s.needs_save());
@@ -151,12 +153,13 @@ fn switching_retains_recent_models_and_runs_across_eviction_and_branching() {
 }
 
 #[test]
-fn unrecognized_fallback_diagnostics_are_not_saved_as_a_reason() {
+fn typed_fallback_survives_reopening_without_runtime_diagnostics() {
     let dir = tempfile::tempdir().unwrap();
     let library = Library::new(dir.path());
     let mut session = library.import("safe.png", RgbImage::new(8, 8)).unwrap();
-    let mut worker = Processor::with_loader(|| Ok(Solid))
-        .with_cuda_model_loader(|_| Err::<Solid, _>("private runtime path"));
+    let mut worker = Processor::with_loader(|| Ok(Solid)).with_cuda_model_loader(|_| {
+        Err::<Solid, _>(weedout_application::FallbackCause::Initialization)
+    });
     let job = session.start_processing(Mode::Auto).unwrap();
     session
         .complete_processing(job.run(&mut worker, |_| {}))
@@ -166,15 +169,41 @@ fn unrecognized_fallback_diagnostics_are_not_saved_as_a_reason() {
     let reopened = library.reopen(&library.entries().unwrap()[0].id).unwrap();
     assert_eq!(
         reopened.last_device(),
-        Some(Device::CpuFallback("Reason unavailable for saved cutout."))
+        Some(Device::CpuFallback(
+            weedout_application::FallbackCause::Initialization
+        ))
     );
-    for entry in std::fs::read_dir(dir.path()).unwrap() {
-        let path = entry.unwrap().path();
-        if path.is_file() {
-            assert!(
-                !String::from_utf8_lossy(&std::fs::read(path).unwrap())
-                    .contains("private runtime path")
-            );
-        }
+    let project = std::fs::read_dir(dir.path())
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .find(|path| path.extension() == Some("weedout".as_ref()))
+        .unwrap();
+    let bytes = std::fs::read(project).unwrap();
+    let data = String::from_utf8_lossy(&bytes);
+    assert!(data.contains(r#""cause":"Initialization""#));
+    assert!(!data.contains("CUDA initialization failed"));
+}
+
+#[test]
+fn saved_fallback_codes_are_independent_of_display_copy() {
+    use weedout_application::FallbackCause::*;
+    for (cause, code) in [
+        (Unsupported, "Unsupported"),
+        (Missing, "Missing"),
+        (Damaged, "Damaged"),
+        (CpuLoaded, "CpuLoaded"),
+        (Access, "Access"),
+        (Runtime, "Runtime"),
+        (Weights, "Weights"),
+        (Initialization, "Initialization"),
+        (Inference, "Inference"),
+    ] {
+        assert_eq!(serde_json::to_value(cause).unwrap(), code);
+        assert_eq!(
+            serde_json::from_value::<weedout_application::FallbackCause>(serde_json::json!(code))
+                .unwrap(),
+            cause
+        );
     }
+    assert!(serde_json::to_value(Unknown).is_err());
 }

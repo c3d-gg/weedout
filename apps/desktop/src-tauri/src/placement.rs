@@ -99,7 +99,7 @@ pub fn show(window: tauri::WebviewWindow) -> tauri::Result<()> {
             unsafe {
                 if let Some([left_px, top_px, right, bottom]) = saved.as_ref().and_then(|p| {
                     let origin = monitor.position();
-                    weedout::window_frame::workspace_rect(
+                    weedout::workspace_rect(
                         (origin.x, origin.y),
                         (p.x, p.y),
                         scale,

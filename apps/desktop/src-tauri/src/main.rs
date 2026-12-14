@@ -90,7 +90,7 @@ async fn process_photo(
     photo_id: u32,
     cpu: bool,
     model: SegmenterId,
-    progress: Channel<String>,
+    progress: Channel<(String, bool)>,
     workspace: tauri::State<'_, State>,
     worker: tauri::State<'_, Worker>,
 ) -> Result<bool, &'static str> {
@@ -121,12 +121,13 @@ async fn process_photo(
                 Stage::PreparingModel => "Preparing model",
                 Stage::Segmenting => "Removing background",
                 Stage::Cleanup => {
-                    let _ = progress.send("Cleanup · CPU".into());
+                    let _ = progress.send(("Cleanup · CPU".into(), false));
                     return;
                 }
             };
             let device = label(event.device);
-            let _ = progress.send(format!("{stage} · {} · {device}", model.label()));
+            let pending = event.device == weedout_application::Device::TryingCuda;
+            let _ = progress.send((format!("{stage} · {} · {device}", model.label()),pending));
         });
         drop(processor);
         match workspace.lock().map_err(|_| FAILED)?.stage(request, done) {
@@ -203,6 +204,24 @@ async fn accept_processing(
 }
 
 #[tauri::command]
+async fn brush_patch(
+    photo_id: u32,
+    rect: [u32; 4],
+    workspace: tauri::State<'_, State>,
+) -> Result<Response, &'static str> {
+    let workspace = Arc::clone(workspace.inner());
+    tauri::async_runtime::spawn_blocking(move || {
+        workspace
+            .lock()
+            .map_err(|_| "Editor unavailable.")?
+            .brush_patch(photo_id, rect)
+            .map(Response::new)
+    })
+    .await
+    .map_err(|_| "Editor unavailable.")?
+}
+
+#[tauri::command]
 async fn foreground_preview(
     photo_id: u32,
     workspace: tauri::State<'_, State>,
@@ -268,7 +287,13 @@ async fn preload_model(
             .lock()
             .map_err(|_| ())?
             .preload_model(model, if cpu { Mode::Cpu } else { Mode::Auto })
-            .map(|device| format!("{} · {}", model.label(), label(device)))
+            .map(|device| match device {
+                weedout_application::Device::Cuda => format!(
+                    "{} · CUDA session loaded, inference unverified",
+                    model.label()
+                ),
+                _ => format!("{} · {}", model.label(), label(device)),
+            })
             .map_err(|_| ())
     })
     .await
@@ -344,14 +369,12 @@ fn main() {
             let dir = std::env::var_os("WEEDOUT_CUDA_DIR")
                 .map(std::path::PathBuf::from)
                 .unwrap_or(app.path().app_local_data_dir()?.join("cuda12-v1"));
-            app.manage(Arc::new(Mutex::new(Processor::catalog(
-                models.lite.clone(),
-                models.general.clone(),
-                models.portrait.clone(),
-                dir.clone(),
+            app.manage(Arc::new(Mutex::new(Processor::from_paths(
+                models.paths.segmenters.clone(),
+                Some(dir.clone()),
             ))));
             app.manage(Arc::new(Mutex::new(weedout_application::Matting::new(
-                models.matte.clone(),
+                models.paths.matte.clone(),
                 dir.clone(),
             ))));
             app.manage(acceleration::Setup(dir));
@@ -384,6 +407,7 @@ fn main() {
             process_photo,
             processing_preview,
             accept_processing,
+            brush_patch,
             foreground_preview,
             edit_state,
             edit_photo,

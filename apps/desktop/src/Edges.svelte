@@ -13,9 +13,9 @@
   import { Channel, invoke } from '@tauri-apps/api/core';
   import { Button } from '@weedout/ui';
 
-  let { recovery = $bindable(), run, photoId, cpu, disabled, pending, adjusting = $bindable(), values = $bindable(),
+  let { reconcile, recovery = $bindable(), run, photoId, cpu, disabled, pending, adjusting = $bindable(), values = $bindable(),
     edge = $bindable(), result = $bindable() }: {
-    recovery?: string; run: string | null; photoId: number; cpu: string; disabled: boolean; pending: boolean; adjusting: boolean;
+    reconcile: () => Promise<void>; recovery?: string; run: string | null; photoId: number; cpu: string; disabled: boolean; pending: boolean; adjusting: boolean;
     values: number[]; edge: string; result?: string;
   } = $props();
 
@@ -56,6 +56,7 @@
     const progress = new Channel<[label: string, provisional: boolean]>();
     let provisional = false;
     const id = photoId;
+    const previous = result;
     const run = stages;
     progress.onmessage = ([stage, pending]) => {
       if (disposed || photoId !== id || !refining || run !== stages) return;
@@ -65,11 +66,15 @@
     };
     try {
       const png = await invoke<ArrayBuffer>('refine_photo', { photoId, edge: mode, cpu: cpu === 'cpu', progress });
-      if (disposed || photoId !== id) return;
+      if (disposed || photoId !== id || previous !== result) return;
       edge = mode;
       display(png);
       completed = result;
     } catch (reason) {
+      if (disposed || photoId !== id) return;
+      if (previous !== result) return;
+      refining = false;
+      await reconcile();
       if (disposed || photoId !== id) return;
       failedResult = result;
       if (mode === 'matte') recovery = mode;
@@ -124,20 +129,9 @@
         dragging = undefined;
         values = baseline;
         error = typeof reason === 'string' ? reason : 'Could not adjust edges.';
-        // A commit may have succeeded before its response failed. Reload the
-        // current image so PhotoViewport also reads its authoritative edit_state.
-        try {
-          const png = await invoke<ArrayBuffer>('result_preview', { photoId });
-          if (disposed || photoId !== id) return;
-          if (!queue.length) display(png);
-        } catch {
-          if (disposed || photoId !== id) return;
-          if (!queue.length && committed) {
-            if (result) URL.revokeObjectURL(result);
-            result = committed;
-            committed = undefined;
-          }
-        }
+        await reconcile();
+        if (committed) URL.revokeObjectURL(committed);
+        committed = undefined;
       }
     }
     if (error) failedResult = result;

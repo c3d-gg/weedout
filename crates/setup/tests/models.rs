@@ -143,3 +143,28 @@ fn portrait_uses_the_epoch_150_release() {
     );
     assert_eq!(Portrait.filename(), "birefnet-portrait.onnx");
 }
+
+#[test]
+fn model_directory_and_lite_override_resolve_every_catalog_entry() {
+    use std::path::Path;
+    use weedout_setup::{Asset, ModelPaths, SegmenterId::*};
+    let root = Path::new("models");
+    let paths = ModelPaths::new(root, Some("override.onnx".into()));
+    assert_eq!(
+        paths.path(Asset::Segmenter(Lite)),
+        Path::new("override.onnx")
+    );
+    assert_eq!(
+        paths.path(Asset::Segmenter(General)),
+        root.join("birefnet-general.onnx")
+    );
+    assert_eq!(
+        paths.path(Asset::Segmenter(Portrait)),
+        root.join("birefnet-portrait.onnx")
+    );
+    assert_eq!(paths.path(Asset::Matte), root.join("vitmatte.onnx"));
+    assert_eq!(
+        ModelPaths::new(root, None).path(Asset::Segmenter(Lite)),
+        root.join("birefnet-general-lite.onnx")
+    );
+}
