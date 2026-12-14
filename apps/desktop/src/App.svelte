@@ -499,7 +499,11 @@
 {/if}
 
 <footer class="bottom-0 z-20 flex min-h-12 flex-wrap items-center bg-stage px-3" class:sticky={!home}>
-  <Models recovery={home ? undefined : photo?.recovery} {loadCatalog} bind:model={() => model, chooseModel} {device}>
+  <Models recovery={home ? undefined : photo?.recovery} {loadCatalog} bind:model={() => model, chooseModel} {device}
+    onremoved={id => {
+      if (id === 'matte' && defaultEdge === 'matte') defaultEdge = 'standard';
+      if (id !== 'matte') preloadStatus = '';
+    }}>
     {#snippet children(models)}
       <Preferences bind:this={preferences} bind:retain {busy} bind:device {models} {updates} {tour} />
     {/snippet}

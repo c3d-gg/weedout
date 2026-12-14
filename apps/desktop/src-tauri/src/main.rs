@@ -431,6 +431,8 @@ fn main() {
             models::model_catalog,
             models::model_recommendation,
             models::model_status,
+            models::component_storage,
+            models::remove_component,
             models::download_model,
             models::cancel_model,
             preload_model,

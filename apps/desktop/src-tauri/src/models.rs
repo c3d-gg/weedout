@@ -1,6 +1,8 @@
+use super::acceleration::Setup;
 use std::{path::PathBuf, sync::Mutex};
 use tauri::{Manager, State, ipc::Channel};
 use tokio::sync::mpsc;
+use weedout::storage::{Component, Storage};
 use weedout_setup::{Asset, SegmenterId, Status};
 
 pub struct Models {
@@ -10,6 +12,15 @@ pub struct Models {
 }
 
 impl Models {
+    fn storage<'a>(&'a self, setup: &'a Setup) -> Storage<'a> {
+        Storage::new(
+            self.paths.matte.parent().unwrap(),
+            &setup.0,
+            self.external
+                .then_some(self.paths.segmenters.lite.as_path()),
+        )
+    }
+
     fn external(&self, model: Asset) -> bool {
         self.external && matches!(model, Asset::Segmenter(SegmenterId::Lite))
     }
@@ -26,6 +37,50 @@ impl Models {
             cancel: Mutex::default(),
         })
     }
+}
+
+#[tauri::command]
+pub async fn component_storage(
+    models: State<'_, Models>,
+    setup: State<'_, Setup>,
+) -> Result<Vec<(Component, Option<u64>)>, ()> {
+    let storage = models.storage(&setup);
+    Ok(weedout_setup::catalog()
+        .into_iter()
+        .map(|entry| Component::Model(entry.id))
+        .chain([Component::Nvidia])
+        .map(|id| (id, storage.bytes(id).ok()))
+        .collect())
+}
+
+#[tauri::command]
+pub async fn remove_component(
+    component: Component,
+    expected: u64,
+    models: State<'_, Models>,
+    setup: State<'_, Setup>,
+    worker: State<'_, super::Worker>,
+    matting: State<'_, std::sync::Arc<Mutex<weedout_application::Matting>>>,
+) -> Result<(), &'static str> {
+    const BUSY: &str = "Files in use. Wait for processing and setup to finish, then retry.";
+    let _cuda = super::acceleration::DOWNLOAD.try_lock().map_err(|_| BUSY)?;
+    let transfer = models.cancel.try_lock().map_err(|_| BUSY)?;
+    if transfer.is_some() {
+        return Err(BUSY);
+    }
+    let mut processor = worker.try_lock().map_err(|_| BUSY)?;
+    let mut matte = matting.try_lock().map_err(|_| BUSY)?;
+    models.storage(&setup).remove(component, expected)
+        .map_err(|_| "Could not remove files. Check permissions, close other windows and restart Weedout before retrying.")?;
+    // Drop cached weights without replacing the workspace, undo stack or saved cutout.
+    if !matches!(component, Component::Model(Asset::Matte)) {
+        *processor =
+            super::Processor::from_paths(models.paths.segmenters.clone(), Some(setup.0.clone()));
+    }
+    if !matches!(component, Component::Model(Asset::Segmenter(_))) {
+        *matte = weedout_application::Matting::new(models.paths.matte.clone(), setup.0.clone());
+    }
+    Ok(())
 }
 
 #[tauri::command]

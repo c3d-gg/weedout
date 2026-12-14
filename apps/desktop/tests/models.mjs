@@ -83,9 +83,11 @@ async function launch(offline) {
           await page.getByText('Download interrupted. Check your connection and retry.').waitFor();
           await button('Retry').waitFor();
           assert.equal(await readFile(damaged, 'utf8'), 'bad');
-          await rm(damaged);
-          await button('Rescan').click();
+          await button('Remove BiRefNet ' + (portrait ? 'Portrait' : 'General')).click();
+          await page.getByText(/Free up to 3 bytes/).waitFor();
+          await button('Confirm removal').click();
           await page.getByText('Not installed').waitFor();
+          await assert.rejects(readFile(damaged), { code: 'ENOENT' });
           await page.getByLabel('Model', { exact: true }).selectOption('matte');
           await page.getByText(/cannot remove a background/).waitFor();
           await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
