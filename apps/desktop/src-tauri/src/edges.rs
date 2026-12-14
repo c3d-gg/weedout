@@ -33,6 +33,16 @@ pub async fn adjust_photo(
     .map_err(|_| FAILED)?
 }
 
+pub fn parse_edge(edge: &str) -> Result<Edge, &'static str> {
+    match edge {
+        "standard" => Ok(Edge::Standard),
+        "clean" => Ok(Edge::Clean),
+        "alpha" => Ok(Edge::AlphaMatting),
+        "matte" => Ok(Edge::Matte),
+        _ => Err(FAILED),
+    }
+}
+
 #[tauri::command]
 pub async fn refine_photo(
     window: tauri::Window,
@@ -45,13 +55,7 @@ pub async fn refine_photo(
 ) -> Result<Response, &'static str> {
     let workspace = Arc::clone(workspace.inner());
     let matting = Arc::clone(matting.inner());
-    let edge = match edge.as_str() {
-        "standard" => Edge::Standard,
-        "clean" => Edge::Clean,
-        "alpha" => Edge::AlphaMatting,
-        "matte" => Edge::Matte,
-        _ => return Err(FAILED),
-    };
+    let edge = parse_edge(&edge)?;
     tauri::async_runtime::spawn_blocking(move || {
         let mut worker = matting.lock().map_err(|_| FAILED)?;
         let job = workspace

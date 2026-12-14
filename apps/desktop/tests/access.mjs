@@ -60,7 +60,8 @@ try {
               if (!checks) throw 'Hardware check failed';
               return ['lite', 4, null, false];
             case 'model_status':
-              if (!checks++) throw 'Unavailable';
+              if (args.model === 'lite' && !checks) throw 'Unavailable';
+              if (args.model !== 'lite') checks++;
               return ['https://example.invalid/' + 'x'.repeat(80), 12345, ['extra', 'portrait'].includes(args.model) ? 'invalid' : args.model === 'matte' ? 'verified' : 'missing', false, '0'.repeat(64)];
             case 'open_reference': window.reference = args.url; return;
             case 'download_model':
@@ -255,7 +256,7 @@ try {
       await fits();
       await page.keyboard.press('Escape');
       await modal.waitFor({ state: 'hidden' });
-      await focused(button(title));
+      await focused(title === 'Manage models' ? page.getByRole('banner').getByRole('button', { name: title }) : button(title));
     }
     const animated = reducedMotion === 'no-preference';
     const drop = page.getByText('Drop an image');
@@ -319,24 +320,24 @@ try {
     await modal.waitFor({ state: 'hidden' });
     await button('Erase').waitFor();
     assert.equal(await page.evaluate(() => localStorage.getItem('processing.model')), 'lite');
-    assert.equal(await page.getByLabel('Next model').locator('option:checked').innerText(), 'BiRefNet General');
+    assert.equal(await page.getByLabel('Next model').locator('option:checked').innerText(), 'General');
     await page.getByText('CPU fallback · CUDA unavailable').waitFor();
-    await page.getByText('Edges', { exact: true }).press('Enter');
+    await page.getByText('Adjust mask', { exact: true }).press('Enter');
     const device = animated ? 'CUDA' : 'CPU fallback · CUDA unavailable';
     await page.evaluate(label => window.matteDevice = label, device);
-    await press('Alpha Matting');
+    await press('Soft edges');
     await page.getByText('Alpha Matting · CPU', { exact: true }).waitFor();
     await page.evaluate(() => window.finishAlpha());
     await page.getByText(/did not converge/).waitFor();
     assert.equal(await button('Standard').getAttribute('aria-pressed'), 'true');
     // The error arrives before the authoritative PNG and edit state finish loading.
-    await button('Decontaminate').and(page.locator(':enabled')).waitFor();
-    await press('Decontaminate');
+    await button('Clean edges').and(page.locator(':enabled')).waitFor();
+    await press('Clean edges');
     await page.getByText('Cleanup · CPU', { exact: true }).waitFor();
-    assert.equal(await button('Decontaminate').getAttribute('aria-pressed'), 'true');
+    await button('Clean edges').and(page.locator('[aria-pressed=true]')).waitFor();
     // The new preview can still be loading after the mode changes.
-    await button('ViTMatte').and(page.locator(':enabled')).waitFor();
-    await press('ViTMatte');
+    await button('Fine detail').and(page.locator(':enabled')).waitFor();
+    await press('Fine detail');
     const attempt = page.getByText(/Trying CUDA/);
     await attempt.waitFor();
     await page.evaluate(() => window.finishMatte());

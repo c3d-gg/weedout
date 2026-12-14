@@ -40,7 +40,7 @@ async function launch(offline) {
     page.setDefaultTimeout(8000);
     const button = name => page.getByRole('button', { name, exact: true });
     if (!switching) {
-      await button('Manage models').waitFor();
+      await page.getByRole('banner').getByRole('button', { name: 'Manage models' }).waitFor();
       // Send input only to this launch's WebView, before any mouse interaction.
       // Visibility of a DOM node can precede WebView2's first presented frame.
       await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
@@ -116,7 +116,7 @@ async function launch(offline) {
       return [...new Uint8Array(await blob.arrayBuffer())];
     });
     await (await chooser).setFiles({ name: 'shape.png', mimeType: 'image/png', buffer: Buffer.from(bytes) });
-    if (portrait) assert.equal(await page.getByLabel('Next model').locator('option:checked').innerText(), 'BiRefNet Portrait');
+    if (portrait) assert.equal(await page.getByLabel('Next model').locator('option:checked').innerText(), 'Portrait');
     await page.getByLabel('Processing device').selectOption('cpu');
     await button('Remove background').click();
     await page.getByText('Cutout ready').waitFor({ timeout: 180000 });
@@ -125,7 +125,7 @@ async function launch(offline) {
       await writeFile(resolve(root, 'birefnet-portrait.onnx'), 'corrupt');
       await button('Run again').click();
       await page.getByRole('alert').filter({ hasText: /install or repair BiRefNet Portrait/ }).waitFor();
-      await button('Manage models').click();
+      await page.getByRole('banner').getByRole('button', { name: 'Manage models' }).click();
       await page.getByText('Invalid size or SHA-256').waitFor();
       await button('Repair').waitFor();
     }
@@ -138,7 +138,7 @@ async function launch(offline) {
       await page.getByRole('alert').filter({ hasText: 'install or repair BiRefNet Portrait' }).waitFor();
       await lite.waitFor();
       assert.ok(await button('Save PNG').isEnabled());
-      await button('Manage models').click();
+      await page.getByRole('banner').getByRole('button', { name: 'Manage models' }).click();
       await page.getByText(/People and headshots/).waitFor();
       assert.equal(await page.getByLabel('Model', { exact: true }).inputValue(), 'portrait');
       await page.keyboard.press('Escape');
@@ -146,7 +146,7 @@ async function launch(offline) {
       await page.getByRole('alert').filter({ hasText: 'Open Models to install BiRefNet General' }).waitFor();
       await lite.waitFor();
       assert.ok(await button('Save PNG').isEnabled());
-      await page.getByText('Edges', { exact: true }).click();
+      await page.getByText('Adjust mask', { exact: true }).click();
       const feather = page.getByLabel('Feather');
       await feather.press('ArrowRight');
       await button('Undo').click({ trial: true });

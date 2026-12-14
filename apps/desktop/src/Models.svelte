@@ -1,5 +1,5 @@
 <script module lang="ts">
-  import type references from './references.json';
+  import { checkModel, type Entry, type Info } from './modelStatus';
 
   export function openModels() {
     const trigger = document.querySelector<HTMLButtonElement>('button[aria-keyshortcuts="Control+M"]');
@@ -7,10 +7,7 @@
     trigger?.click();
   }
 
-  export type Entry = {
-    id: string; label: string; purpose: string; refinement: boolean;
-    notice: string; references: (keyof typeof references)[];
-  };
+  export type { Entry } from './modelStatus';
   export type LoadCatalog = () => Promise<Entry[]>;
 </script>
 
@@ -28,7 +25,6 @@
     missing: 'Not installed', invalid: 'Invalid size or SHA-256',
     verified: 'Verified · SHA-256', unreadable: 'Cannot read model. Check permissions.',
   };
-  type Info = [source: string, bytes: number, status: keyof typeof labels, external: boolean, digest: string];
   type Advice = [id: string, threads: number, memory: number | null, eligible: boolean];
   let { model = $bindable(), device, loadCatalog, recovery, children }: { children: Snippet<[Snippet]>; recovery?: string; loadCatalog: LoadCatalog; model: string; device: string } = $props();
   let selector = $state<HTMLSelectElement>();
@@ -104,8 +100,8 @@
       if (opening && recovery && entries.some(item => item.id === recovery)) selected = recovery;
       if (!entries.some(item => item.id === selected)) selected = model;
       if (!entries.some(item => item.id === selected)) selected = entries[0]?.id ?? '';
-      await Promise.all([refreshStorage(), ...entries.map(async ({ id }) => {
-        info[id] = await invoke<Info>('model_status', { model: id }).catch(() => undefined);
+      await Promise.all([refreshStorage(), ...entries.map(async item => {
+        info[item.id] = await checkModel(item);
       })]);
     } catch {
       entries = [];

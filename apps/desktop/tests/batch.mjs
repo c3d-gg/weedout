@@ -148,6 +148,12 @@ try {
   await page.getByText(/Download total.*0 MB/).waitFor();
   assert.deepEqual(await page.evaluate(() => window.transfers), ['portrait', 'lite', 'lite', 'matte']);
 
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  const panel = page.getByRole('complementary', { name: 'Processing' });
+  await panel.getByText(/People and hair/).waitFor();
+  assert.equal(await panel.getByText(/Download Portrait/).count(), 0);
+
   await setup({ fail: 'matte' });
   for (const name of ['Portrait', 'Fine detail / ViTMatte', 'NVIDIA acceleration']) await choice(name).check();
   await submit.click();

@@ -11,12 +11,15 @@
   import Export from './Export.svelte';
   import Storage from './Storage.svelte';
   import Preferences, { type UpdateService } from './Preferences.svelte';
+  import ProcessingPanel from './ProcessingPanel.svelte';
   import Processing from './Processing.svelte';
   import Library, { type Entry } from './Library.svelte';
   import Recent from './Recent.svelte';
   import illustration from './landscape.svg?no-inline';
 
   let { updates }: { updates?: UpdateService } = $props();
+  let viewport = $state<ReturnType<typeof PhotoViewport>>();
+  let defaultEdge = $state('clean');
   let preferences: ReturnType<typeof Preferences>;
   let model = $state(localStorage.getItem('processing.model') || 'lite');
   $effect(() => localStorage.setItem('processing.model', model));
@@ -38,7 +41,7 @@
         ?? entries.find(item => !item.refinement)!;
       model = fallback.id;
     }
-    return entries;
+    return catalog;
   }
   const validated = loadCatalog().catch(() => undefined);
 
@@ -439,55 +442,37 @@
         {@render saveState()}
       {/if}
     </section>
-    <aside aria-label="Processing" class="grid content-start gap-4 self-start rounded-2xl border border-line bg-panel p-4 text-sm shadow-xl">
-      <h2 class="font-semibold">Processing</h2>
-      <label class="grid gap-2 text-muted">Device
-        <select class="rounded-lg border border-line bg-stage p-2 text-ink" bind:value={device}>
-          <option value="auto">Automatic</option>
-          <option value="cpu">CPU only</option>
-        </select>
-      </label>
-      <label class="grid min-w-0 gap-2 text-muted">Removal model
-        <select class="min-w-0 rounded-lg border border-line bg-stage p-2 text-ink" value={model} onchange={event => chooseModel(event.currentTarget.value)} disabled={!catalog.length}>
-          {#each catalog.filter(entry => !entry.refinement) as item}
-            <option value={item.id}>{item.label}</option>
-          {:else}
-            <option value={model}>Catalog unavailable</option>
-          {/each}
-        </select>
-      </label>
-      {#if catalog.length}
-        <p class="text-xs text-muted">{catalog.find(item => item.id === model)?.purpose}</p>
-      {/if}
+    <ProcessingPanel home manageModels={() => preferences.manageModels()} edge={defaultEdge} setEdge={value => defaultEdge = value}
+      {catalog} {model} choose={chooseModel} bind:cpu={device} disabled={busy}>
       {#if fallback}
         <p role="status" class="text-xs text-muted">Preferred model unavailable. New photos use {fallback.label}. Choose another in Models.</p>
       {/if}
       {#if preloadStatus}<p role="status" class="text-xs text-muted">{preloadStatus}</p>{/if}
-    </aside>
+    </ProcessingPanel>
   </main>
 {/if}
 {#if photo}
   {#key photo.url}
     <div hidden={home}>
-      <main class="grid min-h-[calc(100dvh-88px)] grid-cols-1 grid-rows-[1fr_auto_auto] gap-1 p-2 sm:gap-4 sm:p-5">
-        <PhotoViewport bind:reconciling={photo.reconciling} bind:recovery={photo.recovery} bind:metadata={photo.metadata} photoId={photo.id} original={photo.url} bind:displayed={photo.displayed} bind:result={photo.result} name={photo.name}
+      <main class="grid min-h-[calc(100dvh-88px)] grid-cols-1 grid-rows-[1fr_auto_auto] md:grid-cols-[minmax(0,1fr)_19rem] md:grid-rows-[1fr_auto] gap-1 p-2 sm:gap-4 sm:p-5">
+        <PhotoViewport bind:this={viewport} bind:reconciling={photo.reconciling} bind:recovery={photo.recovery} bind:metadata={photo.metadata} photoId={photo.id} original={photo.url} bind:displayed={photo.displayed} bind:result={photo.result} name={photo.name}
           bind:adjusting cpu={device} bind:editing={photo.editing} disabled={home || photo.running || exporting} />
-        <div class="grid gap-2">
+        <div class="flex min-w-0 flex-col items-center gap-2 md:max-h-[max(22rem,100dvh-164px)]">
           {#if previewFailed}
             <div role="alert" class="text-error">
               Couldn’t load the saved preview. Your edits are still in the project.
               <Button disabled={loadingPreview} onclick={() => photo && loadResult(photo.id)}>Retry preview</Button>
             </div>
           {:else}
-            <Processing {catalog} bind:recovery={photo.recovery} bind:model={() => model, chooseModel} metadata={photo.metadata} bind:cpu={device} photoId={photo.id} bind:result={photo.result} bind:running={photo.running} disabled={photo.editing || photo.reconciling || exporting || adjusting} />
+            <Processing manageModels={() => preferences.manageModels()} {defaultEdge} refine={mode => viewport?.refine(mode)} {catalog} bind:recovery={photo.recovery} bind:model={() => model, chooseModel} metadata={photo.metadata} bind:cpu={device} photoId={photo.id} bind:result={photo.result} bind:running={photo.running} disabled={photo.editing || photo.reconciling || exporting || adjusting} />
           {/if}
           {#if photo.result}
-            <fieldset disabled={photo.running || photo.editing || adjusting || photo.displayed !== photo.result} class="min-w-0">
+            <fieldset disabled={photo.running || photo.editing || adjusting || photo.displayed !== photo.result} class="min-w-0 shrink-0">
               <Export photoId={photo.id} bind:busy={exporting} />
             </fieldset>
           {/if}
         </div>
-        <p class="flex min-w-0 flex-wrap justify-center gap-3 text-sm">
+        <p class="flex min-w-0 flex-wrap justify-center gap-3 text-sm md:col-span-2">
           <span class="truncate">{photo.name}</span>{@render saveState()}
         </p>
       </main>

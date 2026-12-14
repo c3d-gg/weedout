@@ -87,6 +87,8 @@ async fn open_photo(
 async fn process_photo(
     request: u32,
     confirmed: bool,
+    edge: String,
+    matting: tauri::State<'_, Arc<Mutex<weedout_application::Matting>>>,
     photo_id: u32,
     cpu: bool,
     model: SegmenterId,
@@ -96,6 +98,8 @@ async fn process_photo(
 ) -> Result<bool, &'static str> {
     let workspace = Arc::clone(workspace.inner());
     let worker = Arc::clone(worker.inner());
+    let edge = edges::parse_edge(&edge)?;
+    let matting = Arc::clone(matting.inner());
     const FAILED: &str = "Processing failed. Retry the cutout.";
     let mode = if cpu { Mode::Cpu } else { Mode::Auto };
     let Ok(job) = workspace
@@ -110,7 +114,8 @@ async fn process_photo(
         if !workspace.lock().map_err(|_| FAILED)?.pending(photo_id, request) {
             return Ok(false);
         }
-        let done = job.with_model(model).run(&mut processor, |event| {
+        let mut matte = matting.lock().map_err(|_| FAILED)?;
+        let done = job.with_model(model).run_with_edge(&mut processor, edge, &mut matte, |event| {
             if !workspace
                 .lock()
                 .is_ok_and(|w| w.active().is_some_and(|s| s.accepts(&event)))
@@ -120,6 +125,11 @@ async fn process_photo(
             let stage = match event.stage {
                 Stage::PreparingModel => "Preparing model",
                 Stage::Segmenting => "Removing background",
+                Stage::Refining(name) => {
+                    let device = weedout::stage_device(name, event.device);
+                    let _ = progress.send((format!("{name} · {device}"), event.device == weedout_application::Device::TryingCuda));
+                    return;
+                }
                 Stage::Cleanup => {
                     let _ = progress.send(("Cleanup · CPU".into(), false));
                     return;
@@ -129,6 +139,7 @@ async fn process_photo(
             let pending = event.device == weedout_application::Device::TryingCuda;
             let _ = progress.send((format!("{stage} · {} · {device}", model.label()),pending));
         });
+        drop(matte);
         drop(processor);
         match workspace.lock().map_err(|_| FAILED)?.stage(request, done) {
             Ok(()) => Ok(true),
@@ -144,6 +155,7 @@ async fn process_photo(
                 "Extract the full package or set ORT_DYLIB_PATH to ONNX Runtime 1.26, then restart. ",
                 "Retry if you replaced a missing or damaged file."
             )),
+            Err(ProcessingError::Refinement(reason)) => Err(reason),
             Err(ProcessingError::Inference) => Err(FAILED),
         }
     })
