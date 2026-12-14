@@ -57,18 +57,18 @@ pub async fn component_storage(app: tauri::AppHandle) -> Result<Vec<(Component, 
 }
 
 #[tauri::command]
-pub async fn remove_component(
+pub async fn remove_component<R: tauri::Runtime>(
     component: Component,
     expected: u64,
-    app: tauri::AppHandle,
+    app: tauri::AppHandle<R>,
 ) -> Result<(), &'static str> {
     tauri::async_runtime::spawn_blocking(move || remove_files(&app, component, expected))
         .await
         .map_err(|_| "Could not complete removal. Verify the installation.")?
 }
 
-fn remove_files(
-    app: &tauri::AppHandle,
+fn remove_files<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
     component: Component,
     expected: u64,
 ) -> Result<(), &'static str> {
@@ -135,30 +135,59 @@ fn begin_download(
 }
 
 #[test]
-fn nvidia_setup_and_model_download_exclude_each_other() {
+fn component_removal_and_model_download_exclude_each_other() {
+    use std::sync::Arc;
+    use tauri::async_runtime::block_on;
+
     let root = tempfile::tempdir().unwrap();
-    let models = Models {
-        paths: weedout_setup::ModelPaths::new(root.path(), None),
+    let app = tauri::test::mock_app();
+    let dir = root.path().join("models");
+    // Block network access even if cancellation regresses.
+    std::fs::write(&dir, b"occupied").unwrap();
+    let paths = weedout_setup::ModelPaths::new(&dir, None);
+    let cuda = root.path().join("cuda");
+    std::fs::create_dir(&cuda).unwrap();
+    let file = cuda.join("nvrtc64_120_0.dll");
+    std::fs::write(&file, b"old").unwrap();
+    app.manage(Arc::new(Mutex::new(super::Processor::from_paths(
+        paths.segmenters.clone(),
+        Some(cuda.clone()),
+    ))));
+    app.manage(Arc::new(Mutex::new(weedout_application::Matting::new(
+        paths.matte.clone(),
+        cuda.clone(),
+    ))));
+    app.manage(Setup(cuda));
+    app.manage(Models {
+        paths,
         external: false,
         cancel: Mutex::default(),
-    };
-    let nvidia = super::acceleration::reserve_transfer().unwrap();
-    assert!(begin_download(&models).is_err());
-    assert!(models.cancel.lock().unwrap().is_none());
-    drop(nvidia);
-    let (transfer, mut receiver) = begin_download(&models).unwrap();
-    assert!(super::acceleration::reserve_transfer().is_err());
-    models
-        .cancel
-        .lock()
-        .unwrap()
-        .take()
-        .unwrap()
-        .try_send(())
-        .unwrap();
-    assert_eq!(receiver.try_recv(), Ok(()));
-    drop(transfer);
-    assert!(super::acceleration::reserve_transfer().is_ok());
+    });
+
+    let handle = app.handle().clone();
+    let progress = Channel::new(move |_| {
+        // Run the competing command outside the download's async runtime context.
+        let other = handle.clone();
+        let removal =
+            std::thread::spawn(move || block_on(remove_component(Component::Nvidia, 3, other)));
+        assert_eq!(
+            removal.join().unwrap(),
+            Err("Files in use. Wait for processing and setup to finish, then retry.")
+        );
+        cancel_model(handle.state());
+        Ok(())
+    });
+    assert_eq!(
+        block_on(download_model(
+            Asset::Segmenter(SegmenterId::Lite),
+            app.state(),
+            progress
+        )),
+        Err("Download cancelled.")
+    );
+    assert_eq!(std::fs::read(&file).unwrap(), b"old");
+    block_on(remove_component(Component::Nvidia, 3, app.handle().clone())).unwrap();
+    assert!(!file.exists());
 }
 
 #[tauri::command]
@@ -172,6 +201,7 @@ pub async fn download_model(
     }
     // Keep the slot through verification and cancellation teardown.
     let (_transfer, receiver) = begin_download(&models)?;
+    let _ = progress.send(0);
     let result = weedout_setup::download(model, models.paths.path(model), receiver, |bytes| {
         let _ = progress.send(bytes);
     })

@@ -1,10 +1,13 @@
 {
-  "CUDA agreement": "https://docs.nvidia.com/cuda/archive/12.9.1/eula/index.html",
-  "cuDNN agreement": "https://docs.nvidia.com/deeplearning/cudnn/backend/latest/reference/eula.html",
   "BiRefNet v1": "https://github.com/ZhengPeng7/BiRefNet/releases/tag/v1",
+  "MIT for weights": "https://github.com/ZhengPeng7/BiRefNet/issues/316#issuecomment-5120372022",
+  "MIT notice": "https://github.com/ZhengPeng7/BiRefNet/blob/main/LICENSE",
+  "P3M terms": "https://github.com/JizhiziLi/P3M",
+  "humans dataset": "https://huggingface.co/datasets/schirrmacher/humans",
   "rembg release": "https://github.com/danielgatis/rembg/releases/tag/v0.0.0",
   "rembg upload": "https://github.com/danielgatis/rembg/pull/665",
   "DIS5K terms": "https://github.com/xuebinqin/DIS/blob/main/DIS5K-Dataset-Terms-of-Use.pdf",
+  "ViTMatte code": "https://github.com/hustvl/ViTMatte/blob/main/LICENSE",
   "ViTMatte export": "https://github.com/danielgatis/rembg/pull/846",
   "checkpoint card": "https://huggingface.co/hustvl/vitmatte-small-distinctions-646/blob/6a0e75d7214b01f4d1163ede0f15b23afbbd480b/README.md",
   "Distinctions-646": "https://github.com/yuhaoliu7456/CVPR2020-HAttMatting"

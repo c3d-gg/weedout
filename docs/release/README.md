@@ -1,6 +1,6 @@
 # Portable releases
 
-Publication approved for v0.1.1
+Publication pending for v0.1.2
 
 Start with a rehearsal. Review the [distribution audit](audit.md),
 [open checks](verification.md) and [release notes](notes.md) before
@@ -25,6 +25,7 @@ GPU, system ONNX installation or personal files are needed.
 
 ```sh
 node scripts/source.mjs
+node scripts/notices.test.mjs --inputs
 pnpm install --frozen-lockfile
 pnpm -r build
 node scripts/package.test.mjs
@@ -37,8 +38,10 @@ Runtime v1.26.0 GitHub release. The packager needs only its own platform's
 archive and verifies SHA-256 before extracting the two libraries, MIT
 license and ThirdPartyNotices.txt. The explicit model flag downloads
 224,005,088 bytes from the rembg v0.0.0 BiRefNet General Lite release
-into `target/package/lite.onnx`. The smoke test verifies SHA-256 before
-use. See [third-party notices](../../THIRD_PARTY.md) for unresolved redistribution questions.
+into `target/package/lite.onnx`. The packager keeps ZhengPeng’s MIT notice
+beside that file and verifies SHA-256 before use. Review the
+[model catalog](../../THIRD_PARTY.md#model-downloads) for the author export,
+weight terms and separate training data questions.
 
 To repeat offline with the dependencies and downloads cached, disconnect
 the test machine, set `CARGO_NET_OFFLINE=true` and run
@@ -57,7 +60,7 @@ launches Home with isolated storage, then runs a separate Rust integration
 test beside those same libraries. It verifies the CPU fallback reason,
 processes generated pixels, restores and erases, writes a full-size PNG,
 reopens from the Library and checks identical pixels. The test executable,
-model and NVIDIA downloads stay outside the archive. Uninstall removes
+model and NVIDIA files stay outside the archive. Uninstall removes
 only the new program directory and checks a neighboring sentinel file.
 
 ## Required acceptance on each platform
@@ -91,10 +94,28 @@ cutout and closing. A successful export can precede a shutdown crash.
    old files had no access or changes.
 5. Record failures and skips. Review the final dependency licenses,
    notices and source obligations separately for each binary. Include
-   the project MIT license, shadcn-svelte, PyMatting, both ONNX notices
+   the project MIT license, rembg, shadcn-svelte, PyMatting, both ONNX notices
    and `DEPENDENCIES.txt`. Run `node scripts/notices.test.mjs <extracted-folder>`
-   to repeat the attribution check against the extracted archive.
+   from the matching checkout to repeat the attribution check against
+   the extracted archive. Append `--fixtures` to also test damaged copies.
    The source attribution index alone cannot clear binary distribution.
+
+## Reviewing a notice failure
+
+Contributor CI checks both lockfiles, the CUDA manifest and the reviewed
+source, SDK, model and acceleration sections of `THIRD_PARTY.md` offline. Both portable jobs check the
+extracted files and exercise omissions, stale links, changed versions,
+weights and NVIDIA libraries on a temporary copy before upload.
+Publication depends on both jobs passing.
+
+Compare a changed report with the [distribution audit](audit.md) on
+its native target. After removal of ZIP extraction the Windows and Ubuntu
+reports dropped only `zip` and `zlib-rs`, leaving 259 and 287 Rust entries.
+Check the dependency graph, complete upstream texts, source downloads,
+checksums and patches before revising the [reviewed hashes](../../scripts/notices.test.mjs).
+The checks normalize CRLF to LF and ignore the desktop version line in
+`Cargo.lock`. Review even prose changes within pinned sections. Record
+live source verification and licensing decisions separately in the audit.
 
 ## Update rehearsal
 
@@ -104,7 +125,7 @@ in `archives`. Independently compare lengths and hashes with the build
 record. From the candidate checkout in Bash with cached dependencies run
 
 ```sh
-git -c core.autocrlf=false archive 457b91f0ffccfd859ef5ac19083e9117c1521a2c | tar -x -C "$scratch"
+git -c core.autocrlf=false archive bf20dbff85950fa889767d88405e9aba83581918 | tar -x -C "$scratch"
 cat scripts/update-fixture.rs >> "$scratch/apps/desktop/src-tauri/src/updates.rs"
 (cd "$scratch" && WEEDOUT_ARCHIVES="$archives" cargo test --release --offline --locked -p weedout --bin weedout updates::)
 ```

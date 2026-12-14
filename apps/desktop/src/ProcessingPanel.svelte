@@ -1,9 +1,8 @@
 <script lang="ts">
   import { names, descriptions } from './modelCopy';
-  import { accelerationBusy, offlineSetup } from './Acceleration.svelte';
+  import { offlineSetup, nvidiaStatus, type NvidiaStatus } from './Acceleration.svelte';
   import { modes } from './Edges.svelte';
   import type { Snippet } from 'svelte';
-  import { invoke } from '@tauri-apps/api/core';
   import { checkModel } from './modelStatus';
   import type { Entry } from './Models.svelte';
 
@@ -12,10 +11,8 @@
 
   const segmenters = $derived(catalog.filter(item => !item.refinement));
   const selected = $derived(segmenters.find(item => item.id === model));
-  const readiness: Record<string, string> = {
-    Install: 'NVIDIA acceleration needs a download.',
-    Repair: 'NVIDIA acceleration needs repair.',
-    Verify: 'NVIDIA files verified. GPU use is checked at runtime.',
+  const readiness: Record<NvidiaStatus, string> = {
+    Verified: 'NVIDIA files verified. GPU use is checked at runtime.',
     Unavailable: 'GPU unavailable. Processing uses CPU.',
   };
   let gpu = $state('');
@@ -23,10 +20,10 @@
   const status = $derived(selected?.info?.[2]);
   $effect(() => {
     if (!catalog.length || cpu === 'cpu') { gpu = ''; return; }
-    if (offlineSetup.running || offlineSetup.single || accelerationBusy()) { gpu = 'Setup in progress.'; return; }
+    if (offlineSetup.running || offlineSetup.single) { gpu = 'Setup in progress.'; return; }
     let current = true;
-    invoke<[string, number]>('nvidia_status')
-      .then(([action]) => { if (current) gpu = readiness[action]; })
+    nvidiaStatus()
+      .then((result) => { if (current) gpu = readiness[result]; })
       .catch(() => { if (current) gpu = 'GPU readiness unknown.'; });
     return () => { current = false; };
   });
@@ -81,10 +78,8 @@
       {/each}
     </div>
     <p>{modes.find(([id]) => id === edge)?.[2]}</p>
-    {#if matte?.info?.[2] === 'missing'}
-      <p>Download ViTMatte in Manage models.</p>
-    {:else if matte?.info && matte.info[2] !== 'verified'}
-      <p>Check ViTMatte in Manage models.</p>
+    {#if matte?.info && matte.info[2] !== 'verified'}
+      <p>Fine detail needs a verified local copy of ViTMatte. Use Standard or Clean edges to continue without it.</p>
     {/if}
   </div>
   {@render children?.()}

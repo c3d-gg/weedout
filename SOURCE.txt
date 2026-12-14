@@ -1,3 +1,4 @@
+.gitattributes
 .github/ISSUE_TEMPLATE/bug.yml
 .github/ISSUE_TEMPLATE/config.yml
 .github/ISSUE_TEMPLATE/feature.yml
@@ -108,6 +109,20 @@ Cargo.lock
 Cargo.toml
 CONTEXT.md
 CONTRIBUTING.md
+corrections/v0.1.0/frontend.txt
+corrections/v0.1.0/headers.txt
+corrections/v0.1.0/rembg.txt
+corrections/v0.1.0/rust-a-i.txt
+corrections/v0.1.0/rust-j-s.txt
+corrections/v0.1.0/rust-t-z.txt
+corrections/v0.1.0/rust-ubuntu.txt
+corrections/v0.1.0/rust-windows.txt
+corrections/v0.1.0/SHA256SUMS
+corrections/v0.1.0/source.md
+corrections/v0.1.0/ubuntu.md
+corrections/v0.1.0/webview2-license.txt
+corrections/v0.1.0/webview2-notice.txt
+corrections/v0.1.0/windows.md
 crates/acceleration/Cargo.toml
 crates/acceleration/README.md
 crates/acceleration/src/cuda.json
@@ -147,6 +162,7 @@ crates/processing/src/alpha.rs
 crates/processing/src/lib.rs
 crates/processing/src/matte.rs
 crates/processing/tests/offline.rs
+crates/setup/BiRefNet-LICENSE.txt
 crates/setup/Cargo.toml
 crates/setup/src/lib.rs
 crates/setup/tests/models.rs

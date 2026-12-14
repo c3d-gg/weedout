@@ -38,17 +38,14 @@ try {
               return 1;
             case 'library_entries': return [project];
             case 'organize_project': Object.assign(project, args); return;
-            case 'install_nvidia':
-              await new Promise((_, reject) => window.interrupt = () => reject('Check connection and retry.'));
-              return;
-            case 'nvidia_status': return window.unsupported ? ['Unavailable', 0] : ['Install', 2000000000];
+            case 'nvidia_status': return 'Unavailable';
             case 'preload_model':
               window.preload = args;
               return 'BiRefNet General · CPU only';
             case 'model_catalog':
               if (sessionStorage.failCatalog) throw 'Unavailable';
               return [
-              { id: 'lite', label: 'BiRefNet General Lite', notice: 'Review terms.', references: ['BiRefNet v1'], purpose: 'Small', refinement: false },
+              { id: 'lite', label: 'BiRefNet General Lite', notice: 'MIT covers the weights.', references: ['BiRefNet v1', 'MIT for weights'], purpose: 'Small', refinement: false },
               { id: 'general', label: 'BiRefNet General', notice: 'Review terms.', references: ['BiRefNet v1'], purpose: 'Full', refinement: false },
               { id: 'portrait', label: 'BiRefNet Portrait', purpose: 'People and headshots', notice: 'Review provenance.', references: ['rembg release'], refinement: false },
               { id: 'extra', label: 'Extra model', notice: 'Extra usage conditions.', references: ['checkpoint card'], purpose: 'Another segmenter', refinement: false },
@@ -190,21 +187,9 @@ try {
       assert.ok(await modal.evaluate(el => el.contains(document.activeElement)));
       if (title === 'Settings') {
         const panel = modal.getByRole('tabpanel', { name: 'General' });
-        const install = button('Install NVIDIA acceleration');
-        await install.scrollIntoViewIfNeeded();
+        await modal.getByText(/Automatic NVIDIA installation/).scrollIntoViewIfNeeded();
         assert.ok(await panel.evaluate(el => el.scrollTop > 0 && el.scrollWidth <= el.clientWidth));
-        await install.focus();
-        await page.keyboard.press('Tab');
-        assert.ok(await modal.evaluate(el => el.contains(document.activeElement)));
-        await press('Install NVIDIA acceleration');
-        await focused(button('Cancel'));
         await fits();
-        await press('Accept both and download');
-        await modal.getByRole('progressbar').waitFor();
-        await fits();
-        await page.evaluate(() => window.interrupt());
-        await modal.getByRole('alert').waitFor();
-        await focused(button('Retry NVIDIA setup'));
       }
       if (title === 'Manage models') {
         await modal.getByText('Could not check the model.').waitFor();
@@ -219,7 +204,10 @@ try {
         assert.deepEqual(await groups(), { Available: ['lite', 'general', 'portrait', 'extra'], 'Optional refinement': ['matte'] });
         await modal.getByRole('link', { name: 'BiRefNet v1' }).press('Enter');
         assert.equal(await page.evaluate(() => window.reference), 'https://github.com/ZhengPeng7/BiRefNet/releases/tag/v1');
-        await modal.getByText(/ONNX.*rights/).waitFor();
+        await modal.getByText('MIT covers the weights.').waitFor();
+        await modal.getByRole('link', { name: 'MIT for weights' }).press('Enter');
+        assert.equal(await page.evaluate(() => window.reference), 'https://github.com/ZhengPeng7/BiRefNet/issues/316#issuecomment-5120372022');
+        assert.equal(await page.evaluate(() => !!window.acquired), false);
         await model.selectOption('general');
         await modal.getByText(/Recommended · BiRefNet General Lite/).waitFor();
         await model.selectOption('extra');
@@ -251,9 +239,9 @@ try {
         await page.getByText(/Verified · SHA/).waitFor();
         await focused(page.getByLabel('Model', { exact: true }));
         assert.deepEqual(await groups(), { Installed: ['general'], Available: ['lite', 'portrait', 'extra'], 'Optional refinement': ['matte'] });
-        await page.evaluate(() => { window.unsupported = true; window.capable = true; });
+        await page.evaluate(() => { window.capable = true; });
         await press('Rescan');
-        await modal.getByText(/Optional CUDA setup requires/).waitFor();
+        await modal.getByText(/Automatic NVIDIA installation/).waitFor();
         assert.equal(await modal.getByText('Check connection and retry.').count(), 0);
         await modal.getByText('Recommended · BiRefNet General', { exact: true }).waitFor();
         await modal.getByText(/NVIDIA eligible · CUDA unconfirmed/).waitFor();

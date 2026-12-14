@@ -2,23 +2,20 @@ use std::{env, fs, path::PathBuf};
 use weedout_application::{Device, Mode, Processor, Session};
 
 #[test]
-#[ignore = "requires the pinned wheels, NVIDIA hardware, Lite weights and reference inputs"]
+#[ignore = "requires verified NVIDIA files, NVIDIA hardware, Lite weights and reference inputs"]
 fn automatic_cuda_reuses_preloaded_session() {
     let path = |key| PathBuf::from(env::var_os(key).expect(key));
     // Windows keeps loaded DLLs locked until this process exits.
     let output = path("WEEDOUT_OUTPUT");
     let dir = tempfile::tempdir_in(output.parent().unwrap()).unwrap();
-    let wheels = path("WEEDOUT_WHEELS");
-    weedout_acceleration::install(
-        dir.path(),
-        true,
-        |url| fs::File::open(wheels.join(url.rsplit('/').next().unwrap())),
-        |_| true,
-    )
-    .unwrap();
+    let cuda = path("WEEDOUT_CUDA_DIR");
+    assert_eq!(
+        weedout_acceleration::inspect(&cuda),
+        weedout_acceleration::State::Verified
+    );
     let weights = dir.path().join("model.onnx");
     fs::copy(path("WEEDOUT_WEIGHTS"), &weights).unwrap();
-    let mut worker = Processor::accelerated(weights.clone(), dir.path().to_owned());
+    let mut worker = Processor::accelerated(weights.clone(), cuda);
     assert_eq!(worker.preload(Mode::Auto), Ok(Device::Cuda));
     fs::remove_file(weights).unwrap();
     fs::create_dir(&output).unwrap();

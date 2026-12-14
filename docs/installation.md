@@ -1,7 +1,17 @@
 # Install Weedout
 
 Weedout runs from an extracted folder. Each download includes the CPU
-runtime. Models and optional Windows NVIDIA acceleration install separately.
+runtime. Download background removal models separately. See `THIRD_PARTY.md`
+in the archive for the notices shipped with your version.
+
+- **Latest release (v0.1.1)** offers ViTMatte download and repair and, on
+  supported Windows PCs, NVIDIA installation and repair. Those terms are
+  under review. You can skip both and use Lite with Standard edges on CPU.
+  Keep a copy of [ZhengPeng’s MIT notice](https://github.com/ZhengPeng7/BiRefNet/blob/main/LICENSE)
+  with BiRefNet weights. This version does not save it automatically.
+- **Candidate (v0.1.2)** disables those ViTMatte and NVIDIA downloads and
+  repairs. Existing verified files still work. New and repaired BiRefNet
+  downloads include a separate `.onnx.LICENSE.txt` file beside the weights.
 
 ## Choose a download
 
@@ -14,10 +24,14 @@ into the same directory.
 | Windows x64 | `-windows-x64.zip` | WebView2 and Microsoft Visual C++ x64 runtime |
 | Ubuntu amd64 | `-ubuntu-amd64.tar.gz` | Graphical session, WebKitGTK 4.1, GTK 3, OpenSSL, `libdbus-1.so.3`, CA certificates and Zenity for Save PNG |
 
+The retired v0.1.0 packages lacked dependency notices and source instructions.
+Existing users can get corrections for [Windows](https://github.com/c3d-gg/weedout/blob/main/corrections/v0.1.0/windows.md)
+or [Ubuntu](https://github.com/c3d-gg/weedout/blob/main/corrections/v0.1.0/ubuntu.md).
+
 ## Verify and launch
 
 From the download directory, replace `VERSION` below with the version in
-the filename, such as `0.1.0`. Stop if verification fails.
+the filename, such as `0.1.1`. Stop if verification fails.
 
 **Windows** — Run these commands in PowerShell. Compare the hash in
 the first result with the first field in the second, ignoring letter case.
@@ -42,7 +56,8 @@ cd Weedout-VERSION-ubuntu-amd64
 
 ## First cutout
 
-1. Press **Ctrl+M** to open Models and download Lite. Wait for verification before
+1. Press **Ctrl+M** to open Models and review Lite’s source and terms
+   in `THIRD_PARTY.md`. Download Lite and wait for verification before
    going offline. The CPU works without NVIDIA software.
 2. Choose whether to save new photos and edits to the Library **before**
    importing. Private edits stay in memory until replaced or closed.

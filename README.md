@@ -20,6 +20,11 @@ Weedout is a free, open-source photo editor for Windows and Ubuntu.
 Your photos stay on your device. Once you've downloaded a model, you can
 remove backgrounds offline with just your CPU.
 
+Thank you to Daniel Gatis and the rembg contributors for
+[rembg](https://github.com/danielgatis/rembg), Weedout’s biggest inspiration.
+It shaped how Weedout uses segmentation to separate the subject from the
+background and edge refinement to preserve fine details like hair.
+
 ## Download
 
 Get the archive for your computer and its matching `.sha256` file from
@@ -35,10 +40,18 @@ the **entire folder** before opening Weedout.
 See the [installation guide](docs/installation.md) for system requirements,
 updates and removal.
 
+We retired the v0.1.0 downloads because the packages lacked dependency notices
+and source instructions. If you already have a copy, use the
+[archive checksums](docs/release/audit.md#published-v010) to identify your build.
+Get the missing notices and source instructions for
+[Windows x64](corrections/v0.1.0/windows.md) or
+[Ubuntu amd64](corrections/v0.1.0/ubuntu.md) without upgrading or downloading the app again.
+
 ## Your first cutout
 
 1. **Get a model.** Open **Settings → Models** (Ctrl+M). Choose
-   **BiRefNet General Lite** (about 224 MB), select **Download** and wait
+   **BiRefNet General Lite** (about 224 MB). Review the source and
+   [model terms](THIRD_PARTY.md#model-downloads), select **Download** and wait
    for verification. Choose **Use for new photos** if prompted.
 2. **Open a photo.** Click **Select image**, drop a JPEG, PNG or WebP
    onto the window, or paste an image with Ctrl+V.
@@ -70,9 +83,13 @@ for storage locations and help with interrupted saves.
 - Switch to **Mask** to inspect fine details. Try different
   [preview backgrounds](apps/desktop/README.md#photo-inspection) to spot
   halos around hair or fur.
-- The portable app includes the CPU runtime. On Windows you can also
-  [set up NVIDIA acceleration](crates/acceleration/README.md).
-- Model downloads, optional acceleration setup and update checks use the
+- The portable app includes the CPU runtime. On Windows, Automatic can
+  use [existing verified NVIDIA libraries](crates/acceleration/README.md).
+  The latest release (v0.1.1) offers NVIDIA installation and repair and
+  ViTMatte downloads and repair. The v0.1.2 candidate disables these
+  options pending review. See [setup by version](docs/installation.md)
+  for BiRefNet license files and CPU use.
+- Model downloads and update checks use the
   network. Processing runs locally. You can opt into startup update checks
   in **Settings → Updates**.
 

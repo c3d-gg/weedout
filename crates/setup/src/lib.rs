@@ -5,7 +5,10 @@ use std::{
     path::{Path, PathBuf},
 };
 
+const BIREFNET_LICENSE: &str = include_str!("../BiRefNet-LICENSE.txt");
+
 pub struct Model {
+    pub license: Option<&'static str>,
     pub size: u64,
     pub sha256: &'static str,
 }
@@ -94,6 +97,13 @@ impl Download<'_> {
         if self.model.status(self.temp.path()) != Status::Verified {
             return Err(io::ErrorKind::InvalidData.into());
         }
+        // Publish the notice first so an I/O failure cannot install unaccompanied weights.
+        if let Some(license) = self.model.license {
+            let mut notice =
+                NamedTempFile::new_in(self.path.parent().ok_or(io::ErrorKind::InvalidInput)?)?;
+            notice.write_all(license.as_bytes())?;
+            notice.persist(self.path.with_added_extension("LICENSE.txt"))?;
+        }
         self.temp.persist(self.path)?;
         Ok(())
     }
@@ -125,6 +135,7 @@ impl SegmenterId {
                 filename: "birefnet-general.onnx",
                 release: (
                     Model {
+                        license: Some(BIREFNET_LICENSE),
                         size: 972_666_916,
                         sha256: "58f621f00f5d756097615970a88a791584600dcf7c45b18a0a6267535a1ebd3c",
                     },
@@ -136,6 +147,7 @@ impl SegmenterId {
                 filename: "birefnet-portrait.onnx",
                 release: (
                     Model {
+                        license: Some(BIREFNET_LICENSE),
                         size: 972_666_916,
                         sha256: "1ba1c8ff5a7bbfadc8d8d13fb11d7be793f91f23d9d466549e37a854f6668f99",
                     },
@@ -198,12 +210,14 @@ impl ModelPaths {
 }
 
 pub const LITE: Model = Model {
+    license: Some(BIREFNET_LICENSE),
     size: 224_005_088,
     sha256: "5600024376f572a557870a5eb0afb1e5961636bef4e1e22132025467d0f03333",
 };
 pub const SOURCE: &str = "https://github.com/danielgatis/rembg/releases/download/v0.0.0/BiRefNet-general-bb_swin_v1_tiny-epoch_232.onnx";
 
 pub const MATTE: Model = Model {
+    license: None,
     size: 114_423_212,
     sha256: "d232841ac9d9657df3e62f6c92ed425ee25df18d337245cd8b903fc1ba183631",
 };
@@ -249,7 +263,10 @@ pub async fn download(
     const NETWORK: &str = "Download interrupted. Check your connection and retry.";
     const STORAGE: &str = "Cannot save the model. Check free space and folder permissions.";
     const INVALID: &str = "Size or SHA-256 verification failed. Retry the download.";
-    let (model, source) = asset.release();
+    let Asset::Segmenter(id) = asset else {
+        return Err("ViTMatte downloads are unavailable while conversion rights are under review.");
+    };
+    let (model, source) = id.release();
     let transfer = async {
         let mut download = model.begin(path).map_err(|_| STORAGE)?;
         let client = reqwest::Client::builder()
@@ -325,40 +342,62 @@ pub struct CatalogEntry {
 
 pub fn catalog() -> Vec<CatalogEntry> {
     use SegmenterId::{General, Lite, Portrait};
-    let segmenter = |id: SegmenterId, purpose, notice, references| CatalogEntry {
+    let segmenter = |id: SegmenterId, purpose, references| CatalogEntry {
         id: Asset::Segmenter(id),
         label: id.label(),
         purpose,
         refinement: false,
-        notice,
+        notice: "ZhengPeng’s BiRefNet v1 ONNX export, hosted by rembg on GitHub. MIT covers the weights. Keep the accompanying notice with copies. Review training data terms separately before commercial use.",
         references,
     };
     vec![
         segmenter(
             Lite,
             "Remove backgrounds with a smaller download and lower memory use.",
-            "Coverage of this export under the code’s MIT license is unconfirmed. Review the dataset terms.",
-            &["rembg upload", "BiRefNet v1", "DIS5K terms"][..],
+            &[
+                "BiRefNet v1",
+                "MIT for weights",
+                "MIT notice",
+                "rembg release",
+                "rembg upload",
+                "DIS5K terms",
+            ][..],
         ),
         segmenter(
             General,
             "Remove backgrounds in varied scenes with the full-size model.",
-            "Provenance, training data terms and license coverage for the General export remain unconfirmed.",
-            &["rembg release"],
+            &[
+                "BiRefNet v1",
+                "MIT for weights",
+                "MIT notice",
+                "rembg release",
+                "DIS5K terms",
+            ],
         ),
         segmenter(
             Portrait,
             "People and headshots. Remove the background from portrait photos.",
-            "Provenance, training data terms and license coverage for the Portrait export remain unconfirmed.",
-            &["rembg release"],
+            &[
+                "BiRefNet v1",
+                "MIT for weights",
+                "MIT notice",
+                "rembg release",
+                "P3M terms",
+                "humans dataset",
+            ],
         ),
         CatalogEntry {
             id: Asset::Matte,
             label: "ViTMatte",
             purpose: "Refines the edges of an existing mask. It cannot remove a background by itself.",
             refinement: true,
-            notice: "The rembg export uses a fixed 1024 × 1024 input. The checkpoint card lists Apache-2.0. Distinctions-646 describes academic, noncommercial dataset access.",
-            references: &["ViTMatte export", "checkpoint card", "Distinctions-646"],
+            notice: "Hust Vision Lab’s ViTMatte code is MIT. The checkpoint card lists Apache-2.0. Daniel Gatis documents the fixed 1024 × 1024 rembg export on GitHub. Its exact input revision and conversion rights remain unresolved. Review Distinctions-646 dataset access separately.",
+            references: &[
+                "ViTMatte code",
+                "ViTMatte export",
+                "checkpoint card",
+                "Distinctions-646",
+            ],
         },
     ]
 }

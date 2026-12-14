@@ -1,6 +1,6 @@
 [package]
 name = "weedout"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 license = "MIT"
 publish = false
@@ -38,3 +38,6 @@ windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem", "Win32
 
 [target.'cfg(windows)'.dev-dependencies]
 windows-sys = { version = "0.61", features = ["Win32_System_StationsAndDesktops", "Win32_Security", "Win32_Graphics_Gdi"] }
+
+[dev-dependencies]
+tauri = { version = "2", features = ["test"] }

@@ -1,6 +1,8 @@
 # Weedout desktop
 
-This guide covers the editor, local storage and recovery. For a first
+This guide covers the v0.1.2 candidate. The latest release (v0.1.1)
+offers ViTMatte and NVIDIA acquisition and repair and does not save a
+BiRefNet license file. See [setup by version](../../docs/installation.md). For a first
 cutout, see [installation](../../docs/installation.md#first-cutout). For development, see
 [setup](../../docs/development.md) and [desktop checks](../../docs/testing.md).
 
@@ -114,9 +116,34 @@ retains the device of the original run. Switching edges replays the sliders
 and brush strokes even after the segmenter has been removed. Reopening a saved
 cutout does not invent timing or device information.
 
-To install the optional model, select ViTMatte in **Models**, review the
-source and size (114,423,212 bytes), then choose **Download**. Weedout
-verifies SHA-256 before installation and again when loading vitmatte.onnx.
+### Fine detail availability
+
+Weedout cannot download or repair ViTMatte while rights for the ONNX
+conversion remain unresolved. Choose **Standard**, **Clean edges** or
+**Soft edges** to remove backgrounds without it. **Models → ViTMatte**
+checks an existing `vitmatte.onnx` offline. Weedout verifies its size and
+SHA-256 before inference. Removing it disables Fine detail until you
+restore a verified copy. `WEEDOUT_WEIGHTS` overrides only Lite.
+
+- **Implementation.** Hust Vision Lab publishes [ViTMatte code under MIT](https://github.com/hustvl/ViTMatte/blob/main/LICENSE).
+- **Checkpoint.** The [Small Distinctions-646 card](https://huggingface.co/hustvl/vitmatte-small-distinctions-646/blob/6a0e75d7214b01f4d1163ede0f15b23afbbd480b/README.md)
+  lists Apache-2.0. That card revision does not establish which checkpoint
+  bytes the exporter used.
+- **Conversion.** [rembg PR 846](https://github.com/danielgatis/rembg/pull/846)
+  describes a fixed 1024 × 1024 input. GitHub reports [release asset 517615076](https://api.github.com/repos/danielgatis/rembg/releases/assets/517615076)
+  as `vitmatte-small-distinctions-646.onnx`, 114,423,212 bytes, SHA-256
+  `d232841ac9d9657df3e62f6c92ed425ee25df18d337245cd8b903fc1ba183631`.
+  The PR does not establish the exact checkpoint revision and hash,
+  exporter script and version, dependencies, remaining settings or changes.
+  Before enabling acquisition, verify those inputs and the resulting digest,
+  review permission for this export and provide applicable licenses,
+  attributions, modification notices and any required NOTICE text.
+- **Dataset.** The [Distinctions-646 authors](https://github.com/yuhaoliu7456/CVPR2020-HAttMatting)
+  describe public access and requests for academic or noncommercial use.
+  Dataset access terms alone establish neither a ban on inference nor
+  clearance for commercial use of these weights.
+
+Weedout does not package or mirror the weights.
 
 ## Windows and Linux export
 
@@ -157,7 +184,7 @@ Changing models, Run again and Retry ask before replacing corrections or an
 edge treatment. Cancel keeps the selection and history. Undo restores the old
 result, including its corrections. A failed switch leaves the displayed cutout
 available for editing and export. Open Models from the editor to inspect the
-failed model, install or repair it, then retry. Export waits for the selected run and its preview.
+failed segmenter, install or repair it, then retry. Export waits for the selected run and its preview.
 The editor decodes the staged PNG before accepting the replacement and
 scheduling autosave. If the commit reply is lost, it checks which result
 Rust accepted before enabling edits or export. History keeps the most recent
@@ -186,24 +213,26 @@ doesn't establish CUDA execution. Check the device reported during processing.
 
 Open **Manage models** from Processing. **Verify** and **Rescan** check files
 offline. Installed storage counts managed weights and extracted NVIDIA files,
-including damaged files. Downloads use archive or model sizes. Shared and
+including damaged files. Download totals count selected models only. Shared and
 external files are excluded. Confirm removal after reviewing the space estimate.
 If files are busy, finish processing or restart with preloading off and retry.
 Removing the default model switches new photos to another verified model when
 available. Saved edits still open, edit and export without any weights.
 
-**Repair** replaces damaged weights
+**Repair** replaces damaged segmentation weights
 only after verification. Reopen Models to see progress or a transfer failure.
 Rescan clears the previous transfer error and checks the current installation.
 If the catalog fails to load at startup, preload is skipped and the saved
 choice is preserved for validation when the catalog becomes available.
-NVIDIA setup is optional and requires accepting both agreements.
-Review the model source, usage notices and SHA-256, then
+Automatic NVIDIA installation and repair are disabled pending license review.
+Review the segmentation model source, [usage notices](../../THIRD_PARTY.md#model-downloads) and SHA-256, then
 choose **Download** to fetch that file from the displayed rembg release.
 Cancel stops the transfer. Retry starts from scratch. Only a complete file
 with the expected SHA-256 replaces the model in the model directory, which on Windows defaults to
 `%LOCALAPPDATA%\gg.c3d.weedout\models`. After setup, choose Retry on an
-open photo or Remove background on a new one, even offline.
+open photo or Remove background on a new one, even offline. Keep the
+accompanying MIT notice with copies of the BiRefNet weights. New downloads
+and repairs save it as `<model>.onnx.LICENSE.txt`.
 
 For isolated storage set `WEEDOUT_MODEL_DIR` before launch. An explicit
 `WEEDOUT_WEIGHTS` file overrides Lite and disables Lite downloads only. Restart
@@ -212,7 +241,7 @@ after changing environment variables. Weedout never searches other installs.
 ### Storage after an update
 
 On Windows the default data folder is `%LOCALAPPDATA%\gg.c3d.weedout`.
-Models use stable filenames under `models`. NVIDIA packages are extracted
+Models use stable filenames under `models`. Existing NVIDIA files are checked
 under `cuda12-v1`. A verified replacement takes the same path, so app upgrades
 do not create per-release copies of model weights. Use Settings → Models to
 review installed sizes and confirm removal of components you no longer need.
@@ -243,7 +272,7 @@ to the previous screen with the active edit intact. The WebView saves preference
 locally. The device selector beside Remove background updates the same choice.
 Automatic tries CUDA on Windows x64 and explains any CPU fallback. CPU only
 skips CUDA. The app reports preparation and inference and reuses loaded sessions.
-See [NVIDIA setup and hardware checks](../../crates/acceleration/README.md).
+See [NVIDIA verification and hardware checks](../../crates/acceleration/README.md).
 Home stays available during inference. A new photo can queue behind a running
 cutout, and replacing the photo discards the previous job's result.
 A failed retry leaves the previous cutout visible. The original and cutout

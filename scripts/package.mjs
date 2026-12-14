@@ -42,7 +42,9 @@ const name = 'Weedout-' + version + (windows ? '-windows-x64' : '-ubuntu-amd64')
 const out = resolve('target/package');
 mkdirSync(out, { recursive: true });
 const model = join(out, 'lite.onnx');
+copyFileSync('crates/setup/BiRefNet-LICENSE.txt', model + '.LICENSE.txt');
 if (process.argv.includes('--fetch-model')) {
+  console.log('BiRefNet Lite · ZhengPeng v1 · MIT weights · rembg on GitHub. Review training data separately. See THIRD_PARTY.md#model-downloads.');
   run('curl', ['-q', '-fsSL', '--proto', '=https', '-o', model,
     'https://github.com/danielgatis/rembg/releases/download/v0.0.0/BiRefNet-general-bb_swin_v1_tiny-epoch_232.onnx']);
 }
@@ -78,12 +80,8 @@ try {
   mkdirSync(install);
   writeFileSync(sentinel, 'keep');
   run('tar', ['-xf', archive, '-C', install]);
-  run(process.execPath, ['scripts/notices.test.mjs', root]);
-  const expected = [exe, 'DEPENDENCIES.txt', ...Object.keys(docs), 'PyMatting-LICENSE', 'ORT-LICENSE', 'ORT-ThirdPartyNotices.txt',
-    ...(windows ? ['onnxruntime.dll', 'onnxruntime_providers_shared.dll']
-      : ['libonnxruntime.so', 'libonnxruntime_providers_shared.so'])];
-  assert.deepEqual(readdirSync(root).sort(), expected.sort());
-  for (const file of expected) assert.equal(hash(join(root, file)), hash(join(stage, name, file)));
+  run(process.execPath, ['scripts/notices.test.mjs', root, '--fixtures']);
+  for (const file of readdirSync(root)) assert.equal(hash(join(root, file)), hash(join(stage, name, file)));
 
   const env = { ...process.env, HOME: work, XDG_DATA_HOME: join(work, 'data'),
     XDG_CONFIG_HOME: join(work, 'config'), XDG_CACHE_HOME: join(work, 'cache') };

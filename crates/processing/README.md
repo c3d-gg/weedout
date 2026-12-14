@@ -100,5 +100,5 @@ Adapted Matheus Costa's Rust photo decoding, fixed-point Lanczos resampling,
 BiRefNet preprocessing, CPU session and mask conversion, plus the offline
 error and reference checks. The model identity comes from the same
 verified catalog. This crate includes closed-form CPU Alpha Matting and
-ViTMatte inference. Model downloads and GPU setup live in separate crates. Confirm reuse and redistribution rights
+ViTMatte inference. Model downloads and GPU file verification live in separate crates. Confirm reuse and redistribution rights
 for code, models and runtime separately before release.
