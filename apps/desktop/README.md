@@ -56,7 +56,9 @@ Check physical dragging and edge resizing separately.
 
 ## Retention and recovery
 
-Private mode is the default at launch. Home can resume the current private
+New profiles start in private mode. Changing **Save imports to Library** in
+**Settings → General** also updates Home and persists across restarts.
+Home can resume the current private
 photo in memory. Closing or replacing it prompts before discarding unexported
 work. The Library setting applies to the next import, including drops and pastes.
 The active photo keeps its own retention choice.
@@ -192,7 +194,7 @@ preview URL and Rust session. The illustrated comparison is an example.
 ## Switching models
 
 **Next model** runs the selected segmenter immediately and remembers it for
-new photos and startup preload. The Models dialog changes the default for
+new photos and startup preload. The Models tab changes the default for
 new photos independently. **Showing** identifies the current cutout and device.
 A reopened project starts **Next model** at the saved segmenter and shows
 the saved edge treatment. Reopening leaves the new-photo preference alone.
@@ -226,7 +228,8 @@ missing Portrait and General, cancellation, reprocessing and undo on synthetic p
 
 Before launch, set `ORT_DYLIB_PATH` to the absolute path of a trusted
 [ONNX Runtime 1.26 CPU library](../../crates/processing/README.md).
-Open **Models** with Ctrl+M from Home or the editor. Browse installed and
+Choose **Manage models** or press Ctrl+M from Home or the editor to open
+**Settings → Models**. Browse installed and
 available segmenters or optional ViTMatte refinement. Choose Portrait
 (972,666,916 bytes) for people and headshots. **Use for new photos**
 sets the default for future opens and startup preload. Browsing, downloading
@@ -271,8 +274,11 @@ with an isolated copy of General as the only model. Use `WEEDOUT_PORTRAIT` and
 verification and CPU inference after restart with WebView DNS blocked and
 an unreachable HTTPS proxy. The test removes its temporary model directory.
 
-On Home, open **Processing settings** to choose Automatic or CPU only and
-optionally preload the model at startup. The WebView saves these choices
+Open the lower-left **Settings** gear from Home or the editor. In **General**,
+choose Automatic or CPU only and optionally preload the model at startup.
+Preloading uses extra memory to speed up the first cutout. **Updates** shows
+the installed version and whether update checks are available. Escape returns
+to the previous screen with the active edit intact. The WebView saves preferences
 locally. The device selector beside Remove background updates the same choice.
 Automatic tries CUDA on Windows x64 and explains any CPU fallback. CPU only
 skips CUDA. The app reports preparation and inference and reuses loaded sessions.
