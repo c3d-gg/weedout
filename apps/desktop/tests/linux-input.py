@@ -17,15 +17,26 @@ if (os.getenv("DISPLAY") != ":157" or not Path("/tmp/.X11-unix/X157").is_socket(
     sys.exit("Private Xvfb required")
 
 
+def exit_status(code):
+    if code >= 0:
+        return str(code)
+    try:
+        return signal.Signals(-code).name
+    except ValueError:
+        return f"signal {-code}"
+
+
 def supervise():
     # Adopt orphaned WebKit helpers in a process with no other children.
     # The driver bounds the entire shutdown, including late helper exits.
     PR_SET_CHILD_SUBREAPER = 36
     libc = ctypes.CDLL(None, use_errno=True)
+    libc.prctl.argtypes = [ctypes.c_int] + [ctypes.c_ulong] * 4
+    libc.prctl.restype = ctypes.c_int
     if libc.prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) != 0:
         raise OSError(ctypes.get_errno(), "Cannot monitor Weedout descendants")
     status = sp.call(["/test/app/weedout"], cwd="/test/app")
-    print("Weedout exit", status)
+    print("Weedout exit", exit_status(status))
     failed = status != 0
     web_seen = False
     while True:
@@ -36,16 +47,18 @@ def supervise():
         # Read comm before reaping. Linux can truncate it to 15 characters.
         name = Path(f"/proc/{child.si_pid}/comm").read_text().strip()
         code = os.waitstatus_to_exitcode(os.waitpid(child.si_pid, 0)[1])
-        print(name, "exit", signal.Signals(-code).name if code < 0 else code)
+        print(name, "exit", exit_status(code))
         # The picker leaves sandbox wrappers that are killed on teardown
         # even when Weedout and both WebKit processes exit cleanly.
-        if name == "bwrap" and code == -signal.SIGKILL:
+        if status == 0 and name == "bwrap" and code == -signal.SIGKILL:
             continue
         web_seen |= name.startswith("WebKitWebProces")
         failed |= code != 0
+    if failed:
+        sys.exit(1)
     if not web_seen:
         sys.exit("No WebKit web process exit observed")
-    sys.exit(int(failed))
+    sys.exit(0)
 
 
 if sys.argv[1:] == ["supervise"]:
@@ -57,8 +70,14 @@ def launch():
 
 
 def check_shutdown(app):
-    if app.wait(timeout=10) != 0:
-        raise AssertionError("Weedout or helper shutdown failed")
+    try:
+        status = app.wait(timeout=10)
+    except sp.TimeoutExpired as error:
+        raise AssertionError(
+            f"Timed out after {error.timeout} seconds waiting for Weedout and its helpers to exit"
+        ) from None
+    if status != 0:
+        raise AssertionError(f"Weedout or helper shutdown failed (supervisor exit {exit_status(status)})")
 
 
 gi.require_version("Gtk", "3.0")

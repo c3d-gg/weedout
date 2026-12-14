@@ -90,10 +90,15 @@ It needs no model. It does not cover Wayland or clipboard export.
 
 Each launch has its own Linux child subreaper. After closing the window,
 the journey waits up to ten seconds for Weedout and its adopted descendants.
-A nonzero exit, signal, timeout or missing WebKit web process exit fails the
-journey. The only exception is SIGKILL from a `bwrap` sandbox wrapper at
-teardown, which is logged. Check both shutdowns. A single clean run cannot rule
-out an intermittent crash. Repeat the shell command with the same build.
+A timeout, nonzero exit or signal fails the journey. The supervisor logs and
+ignores SIGKILL for a process named exactly `bwrap` only when Weedout exits
+with status zero. All other helper failures still count.
+
+The supervisor must observe a WebKit web process exit. A missing exit means
+coverage is incomplete. The original parent may have reaped the helper
+before the supervisor could adopt it. Network helper exits are checked when
+observed. Check both shutdowns. A single clean run cannot rule out an
+intermittent crash. Repeat the shell command with the same build.
 
 ## Windows header and placement
 
