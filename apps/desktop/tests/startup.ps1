@@ -1,7 +1,21 @@
 # Run in a dedicated Windows PowerShell process via pnpm smoke.
-param([string]$Executable = '.\target\debug\weedout.exe', [string]$ProfileRoot = (Resolve-Path target))
+param([string]$Executable, [string]$ProfileRoot)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
+
+$targetDir = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { '.\target' }
+if (!$Executable) { $Executable = Join-Path $targetDir 'debug\weedout.exe' }
+if (!$ProfileRoot) { $ProfileRoot = $targetDir }
+
+# Windows PowerShell 5.1 can follow nested junctions during recursive removal.
+function Assert-ProfileTree([IO.DirectoryInfo]$Directory) {
+    foreach ($entry in $Directory.EnumerateFileSystemInfos()) {
+        if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+            throw "Unexpected link in smoke profile: $($entry.FullName)"
+        }
+        if ($entry -is [IO.DirectoryInfo]) { Assert-ProfileTree $entry }
+    }
+}
 
 $parent = (Get-Item -LiteralPath $ProfileRoot).FullName
 $name = "smoke-$([guid]::NewGuid())"
@@ -36,6 +50,9 @@ try {
         }
     } while ([DateTime]::UtcNow -lt $deadline)
     throw 'Weedout did not render Home and the window controls within 20 seconds.'
+} catch {
+    Write-Warning "Startup failed before cleanup: $_"
+    throw
 } finally {
     try {
         if ($app -and !$app.HasExited) {
@@ -55,6 +72,7 @@ try {
                 throw 'Unexpected smoke profile path.'
             }
             try {
+                Assert-ProfileTree $folder
                 Remove-Item -LiteralPath $folder.FullName -Force -Recurse
                 break
             } catch {

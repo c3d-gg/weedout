@@ -35,8 +35,9 @@ pnpm start
 The first build downloads dependencies. The check runs Svelte and TypeScript
 diagnostics, builds the frontend and runs the locked Cargo workspace tests.
 The smoke test launches the embedded app with a fresh WebView2 profile under
-`target/`, disables GPU acceleration and external hostname resolution, checks
-the visible launch text through Windows UI Automation and closes the window.
+Cargo's target directory (`CARGO_TARGET_DIR` or `target/`), disables GPU acceleration
+and external hostname resolution, checks the visible launch text through Windows
+UI Automation, closes the window and removes the temporary profile.
 
 `pnpm start` builds and opens the embedded app. Once built, launch
 `target\debug\weedout.exe` directly offline. No model, GPU or prior app data
