@@ -160,7 +160,8 @@
     } else await showNotice(message);
   }
 
-  let closePending = false;
+  let closePending = $state(false);
+  const openingPhoto = $derived(busy && !closePending);
   let closeBlocked = $state(false);
   async function requestClose() {
     if (closePending) return;
@@ -464,7 +465,7 @@
     <div hidden={home}>
       <main class="editor">
         <PhotoViewport bind:this={viewport} bind:reconciling={photo.reconciling} bind:recovery={photo.recovery} bind:metadata={photo.metadata} photoId={photo.id} original={photo.url} bind:displayed={photo.displayed} bind:result={photo.result} name={photo.name}
-          bind:adjusting cpu={device} bind:editing={photo.editing} disabled={home || busy || photo.running || exporting}>
+          bind:adjusting cpu={device} bind:editing={photo.editing} disabled={home || openingPhoto || photo.running || exporting}>
           {#snippet replaceControl()}
             <input hidden type="file" accept="image/jpeg,image/png,image/webp" bind:this={replacement}
               onchange={event => {
@@ -479,7 +480,7 @@
         </PhotoViewport>
         <div class="editor-panel">
           {#if photo.result}
-            <fieldset disabled={busy || photo.running || photo.editing || adjusting || photo.displayed !== photo.result} class="min-w-0 shrink-0 rounded-2xl border border-line bg-panel p-2 md:order-last">
+            <fieldset disabled={openingPhoto || photo.running || photo.editing || adjusting || photo.displayed !== photo.result} class="min-w-0 shrink-0 rounded-2xl border border-line bg-panel p-2 md:order-last">
               <Export photoId={photo.id} bind:busy={exporting} />
             </fieldset>
           {/if}
@@ -489,7 +490,7 @@
               <Button disabled={loadingPreview} onclick={() => photo && loadResult(photo.id)}>Retry preview</Button>
             </div>
           {:else}
-            <Processing manageModels={() => preferences.manageModels()} {defaultEdge} refine={mode => viewport?.refine(mode)} {catalog} bind:recovery={photo.recovery} bind:model={() => model, chooseModel} metadata={photo.metadata} bind:cpu={device} photoId={photo.id} bind:result={photo.result} bind:running={photo.running} disabled={busy || photo.editing || photo.reconciling || exporting || adjusting} />
+            <Processing manageModels={() => preferences.manageModels()} {defaultEdge} refine={mode => viewport?.refine(mode)} {catalog} bind:recovery={photo.recovery} bind:model={() => model, chooseModel} metadata={photo.metadata} bind:cpu={device} photoId={photo.id} bind:result={photo.result} bind:running={photo.running} disabled={openingPhoto || photo.editing || photo.reconciling || exporting || adjusting} />
           {/if}
         </div>
       </main>
