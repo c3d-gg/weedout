@@ -1,6 +1,6 @@
 # Portable releases
 
-Publication pending for v0.1.2
+Publication approved for v0.1.2
 
 Start with a rehearsal. Review the [distribution audit](audit.md),
 [open checks](verification.md) and [release notes](notes.md) before

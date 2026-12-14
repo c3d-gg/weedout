@@ -280,8 +280,8 @@ and dpi. This source index does not clear any binary for distribution.
 
 ## Model downloads
 
-The latest release (v0.1.1) offers ViTMatte downloads and repairs. Its
-in-app notices predate this review. In the v0.1.2 candidate, review the
+Weedout v0.1.1 offers ViTMatte downloads and repairs. Its
+in-app notices predate this review. In v0.1.2, review the
 terms in **Models** or **Set up offline use** before downloading.
 Weedout checks byte length and SHA-256 before installing a file. Weights stay
 outside portable packages, source and project mirrors. The download host for
@@ -292,7 +292,7 @@ all entries is [Daniel Gatis’s rembg release on GitHub](https://github.com/dan
 ZhengPeng published the [BiRefNet v1 ONNX exports](https://github.com/ZhengPeng7/BiRefNet/releases/tag/v1)
 and [confirmed that MIT covers the weights](https://github.com/ZhengPeng7/BiRefNet/issues/316#issuecomment-5120372022).
 Keep the [complete MIT notice](https://github.com/ZhengPeng7/BiRefNet/blob/main/LICENSE)
-with copies. In v0.1.1, save the notice yourself. The v0.1.2 candidate
+with copies. In v0.1.1, save the notice yourself. Weedout v0.1.2
 writes `<model>.onnx.LICENSE.txt` beside new and repaired downloads.
 Keep the notice separately for existing or externally supplied weights.
 
@@ -319,7 +319,7 @@ no commercial-use assurance.
 
 ### Fine detail
 
-The v0.1.2 candidate cannot download or repair ViTMatte while conversion rights remain
+Weedout v0.1.2 cannot download or repair ViTMatte while conversion rights remain
 unresolved. Verified local copies still work.
 
 - **ViTMatte Small**. [rembg asset 517615076](https://api.github.com/repos/danielgatis/rembg/releases/assets/517615076)
@@ -370,16 +370,16 @@ or [GitLab source archive](https://gitlab.com/api/v4/projects/libeigen%2Feigen/r
 The 1,891 files matched byte for byte after removing the archive root.
 Weedout makes no changes to these libraries.
 
-**Likely release route for Windows and Linux CPU and the optional Windows GPU wheel.**
+**Windows CPU and likely Linux CPU and Windows GPU source.**
 Extract the source without applying either patch below. Microsoft's
 [vcpkg configuration](https://github.com/microsoft/onnxruntime/blob/v1.26.0/cmake/vcpkg-configuration.json)
 selects the [Eigen port](https://github.com/microsoft/onnxruntime/blob/v1.26.0/cmake/vcpkg-ports/eigen3/portfile.cmake).
 It lists no source patches. It adjusts the installed CMake target check and
-copies headers into the include directory. The three runtime binaries report
-commit `8c546c37b4` and contain vcpkg paths for other dependencies.
-The [build switch](https://github.com/microsoft/onnxruntime/blob/v1.26.0/cmake/external/onnxruntime_external_deps.cmake#L557-L561)
-and release templates support this interpretation. We lack a per-build
-record confirming the exact Eigen headers and modifications for each binary.
+copies headers into the include directory. All 365 Eigen header checksums recorded in the Windows x64 CPU
+debug symbols matched the unpatched source. The Linux CPU build recipe
+also selects vcpkg. The exact Linux and optional Windows GPU inputs
+remain unconfirmed. See the [build evidence](https://github.com/c3d-gg/weedout/blob/v0.1.2/docs/release/audit.md#corresponding-source-and-outstanding-evidence)
+and [preserved source ZIP](https://github.com/c3d-gg/weedout/releases/download/v0.1.2/eigen-1d8b82b0740839c0de7f1242a3585e3390ff5f33.zip).
 
 **Default FetchContent route.** The
 [dependency manifest](https://github.com/microsoft/onnxruntime/blob/v1.26.0/cmake/deps.txt)
@@ -396,11 +396,11 @@ patch --binary --ignore-whitespace -p1 < ../s390x-build-werror.patch
 
 ## Optional Windows x64 acceleration
 
-The latest release (v0.1.1) offers installation and repair on supported
+Weedout v0.1.1 offers installation and repair on supported
 Windows PCs. Both can download and extract wheels. You can decline both
 and use CPU only.
 
-**Decision for the v0.1.2 candidate (#61).** Installation and repair are disabled.
+**Decision for v0.1.2 (#61).** Installation and repair are disabled.
 Weedout no longer downloads or extracts wheels. Automatic can still use a
 [verified local installation](https://github.com/c3d-gg/weedout/blob/3b9fadd53de40943b23ec22b823021700d8ba528/crates/acceleration/README.md) or fall back
 to CPU. Keep wheels and their contents out of packages and mirrors.

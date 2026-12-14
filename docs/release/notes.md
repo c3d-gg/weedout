@@ -19,6 +19,14 @@ We retired v0.1.0 downloads. Earlier recipients can get missing notices
 and source instructions for [Windows](https://github.com/c3d-gg/weedout/blob/v0.1.2/corrections/v0.1.0/windows.md)
 or [Ubuntu](https://github.com/c3d-gg/weedout/blob/v0.1.2/corrections/v0.1.0/ubuntu.md).
 
+## Eigen source
+
+The separate [Eigen source ZIP](https://github.com/c3d-gg/weedout/releases/download/v0.1.2/eigen-1d8b82b0740839c0de7f1242a3585e3390ff5f33.zip)
+is for source access only. You do not need it to run Weedout. See the
+[revision, checksum and patch instructions](https://github.com/c3d-gg/weedout/blob/v0.1.2/THIRD_PARTY.md#eigen-source-for-onnx-runtime-1260).
+All recorded Windows CPU Eigen headers matched. The Linux build recipe
+points to the same source, pending upstream confirmation.
+
 ## Installation
 
 Download the Windows x64 ZIP or Ubuntu amd64 tarball and its matching
@@ -62,5 +70,5 @@ model picker and physical desktop interactions.
 - Full online setup and updates from the previous executable over HTTPS
   still need verification.
 
-See the [candidate audit](https://github.com/c3d-gg/weedout/blob/v0.1.2/docs/release/audit.md)
+See the [release audit](https://github.com/c3d-gg/weedout/blob/v0.1.2/docs/release/audit.md)
 for the tested builds, remaining distribution reviews and evidence limits.

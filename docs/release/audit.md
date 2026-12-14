@@ -6,8 +6,12 @@ Never rewrite history to satisfy the original [#24](https://github.com/c3d-gg/we
 
 ## v0.1.2 distribution decision
 
-**Hold publication.** The [decisions still required](#decisions-still-required)
-apply to both rehearsals.
+**Approved for v0.1.2.** On 14 December 2026 the maintainer authorized
+publication with the [documented limitations](notes.md) and Linux Eigen
+confirmation outstanding. Keep automatic NVIDIA installation and repair
+and ViTMatte downloads and repair disabled. The [follow-up items](#decisions-still-required)
+remain open. Approval applies only to this release and does not establish
+legal clearance or completion of outstanding tests.
 
 ### Review follow-up for #54
 
@@ -179,9 +183,9 @@ result with [#25](https://github.com/c3d-gg/weedout/issues/25).
   and source delivery for each CPU runtime and the optional GPU runtime.
   Decide how to notify earlier recipients and address omissions. Download
   counts do not identify recipients.
-- **Maintainer, public guidance.** Integrate the corrections and credit,
-  then repeat the anonymous checks on the default branch. The versioned
-  links in the [draft notes](notes.md) require a future tag.
+- **Public guidance verified.** After #64 merged at dddd950, the README on
+  main credited rembg and linked the corrections. All 13 files downloaded
+  anonymously and matched the published checksums.
 - **Model maintainer and counsel.** Review training inputs and claims
   separately for all three BiRefNet exports. Make no commercial-use
   assurance. Keep Fine detail downloads off until checkpoint, conversion
@@ -193,8 +197,8 @@ result with [#25](https://github.com/c3d-gg/weedout/issues/25).
   [open checks](verification.md#open-checks), including clean systems,
   physical input, Wayland shutdown, performance, private reporting and
   [updates over HTTPS](README.md#update-rehearsal), or record which
-  limitations the maintainer accepts. Obtain separate
-  [authorization](README.md#publication-procedure) for the exact release commit.
+  limitations remain for subsequent releases. The [publication procedure](README.md#publication-procedure)
+  requires the exact reviewed commit.
 
 ## First release evidence
 
@@ -367,13 +371,26 @@ The evidence agrees with the following Azure build templates.
 | Linux CPU | Release, vcpkg buildtrees for ONNX | [c-api-linux-cpu](https://github.com/microsoft/onnxruntime/blob/v1.26.0/tools/ci_build/github/azure-pipelines/templates/c-api-linux-cpu.yml#L84) |
 | Windows GPU | Release, vcpkg_installed protobuf headers in onnxruntime.dll | [py-win-gpu](https://github.com/microsoft/onnxruntime/blob/v1.26.0/tools/ci_build/github/azure-pipelines/stages/py-win-gpu-stage.yml#L126-L127) |
 
-**Open for the release maintainer under #63.** Obtain Microsoft's resolved
-Eigen port, source digest and patch record for each build, including the
-CUDA provider. Other dependencies' paths cannot establish Eigen selection.
-The overlay labels itself 3.4.0 but fetches the revision above. No patch
-list appears in its portfile. Seek counsel on source delivery to v0.1.0
-and v0.1.1 recipients and any release using these same inputs before
-claiming clearance. Recheck changed inputs and final v0.1.2 packages.
+**Windows x64 CPU evidence.** The DLL SHA-256 was
+`b2ba7ca16e0e4fe71ad5148744ab885a2f5809e52a0c3de4d9ba3853a03977f9`.
+Use its CodeView GUID and age to retrieve the
+[Microsoft PDB](https://msdl.microsoft.com/download/symbols/onnxruntime.pdb/EB14B78FAF8743699CFCE1A8B725A7ED1/onnxruntime.pdb)
+(SHA-256 `db0b2fc3f04537086310ecf260ed737c56341b2a9de40f7186d8af97c847e133`).
+The GUID matched. The DLL and DBI link age were 1 and the PDB info age
+was 2. We mapped the module C13 file checksums through the PDB name
+table to paths under `vcpkg_installed/x64-windows-static-md/include`.
+All 365 recorded Eigen header SHA-256 values matched the unpatched
+[Eigen ZIP](../../THIRD_PARTY.md#eigen-source-for-onnx-runtime-1260).
+This includes RandomImpl.h. Two ONNX Runtime wrapper headers were excluded.
+This comparison covers recorded headers only.
+
+**Linux CPU and optional GPU follow-up.** The Linux library SHA-256 was
+`5bd5bedf736fc501692435d0ec4f6e8b2bdf48cd30af8e6d00d61b3ddc9a7ab8`.
+Its build recipe selects the same overlay but the binary lacks equivalent
+header evidence. We [asked Microsoft](https://github.com/microsoft/onnxruntime/discussions/34596)
+to confirm Linux inputs. Verify any differences and update source delivery
+for affected recipients. The Windows CPU results do not establish the GPU
+wheel inputs. No GPU libraries ship in the portable packages.
 
 ## Candidate and remaining decisions
 

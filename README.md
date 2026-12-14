@@ -85,8 +85,8 @@ for storage locations and help with interrupted saves.
   halos around hair or fur.
 - The portable app includes the CPU runtime. On Windows, Automatic can
   use [existing verified NVIDIA libraries](crates/acceleration/README.md).
-  The latest release (v0.1.1) offers NVIDIA installation and repair and
-  ViTMatte downloads and repair. The v0.1.2 candidate disables these
+  Weedout v0.1.1 offers NVIDIA installation and repair and
+  ViTMatte downloads and repair. Weedout v0.1.2 disables these
   options pending review. See [setup by version](docs/installation.md)
   for BiRefNet license files and CPU use.
 - Model downloads and update checks use the
