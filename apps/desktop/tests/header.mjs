@@ -80,6 +80,8 @@ try {
   await page.getByRole('button', { name: 'Get started' }).press('Enter');
   await page.getByRole('dialog', { name: 'Welcome to Weedout' }).waitFor();
   await page.getByRole('button', { name: 'Skip tour' }).click();
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Quick tour', null, { timeout: 3000 });
+  await page.evaluate(() => localStorage.removeItem('processing.model'));
   await page.reload();
   await select.waitFor();
   assert.equal(await page.getByRole('button', { name: 'Skip for now' }).count(), 0);
@@ -87,6 +89,7 @@ try {
   await page.reload();
   await page.getByRole('button', { name: 'Skip for now' }).press('Enter');
   assert.ok(await select.evaluate(el => document.activeElement === el));
+  await page.evaluate(() => localStorage.removeItem('processing.model'));
   await page.reload();
   await select.waitFor();
   assert.equal(await page.getByRole('button', { name: 'Skip for now' }).count(), 0);

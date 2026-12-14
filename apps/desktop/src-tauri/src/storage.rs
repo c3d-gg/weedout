@@ -176,17 +176,37 @@ fn exclusive_file(path: &Path) -> io::Result<fs::File> {
     }
     let file = options.open(path)?;
     check_links(&file)?;
-    if !file.metadata()?.is_file() {
+    let meta = file.metadata()?;
+    if !meta.is_file() {
         return Err(protected());
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        use windows_sys::Win32::Storage::FileSystem::FILE_ATTRIBUTE_REPARSE_POINT;
+        if meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+            return Err(protected());
+        }
     }
     file.try_lock()?;
     Ok(file)
 }
 
 fn discard_abandoned(path: &Path) -> io::Result<()> {
+    const GRACE: std::time::Duration = std::time::Duration::from_secs(24 * 3600);
+    // Don't contend with a new writer between staging-file creation and locking.
+    if path
+        .symlink_metadata()?
+        .modified()?
+        .elapsed()
+        .unwrap_or_default()
+        < GRACE
+    {
+        return Ok(());
+    }
     let file = exclusive_file(path)?;
     let meta = file.metadata()?;
-    if meta.modified()?.elapsed().unwrap_or_default() < std::time::Duration::from_secs(24 * 3600) {
+    if meta.modified()?.elapsed().unwrap_or_default() < GRACE {
         return Ok(());
     }
     #[cfg(windows)]

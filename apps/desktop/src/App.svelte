@@ -27,6 +27,12 @@
     welcome = false;
     localStorage.setItem('tour.seen', 'true');
   }
+  function startWelcomeTour() {
+    // Opening the dialog removes the welcome card. Restore focus to its persistent trigger.
+    const trigger = document.querySelector<HTMLButtonElement>('[data-quick-tour]');
+    trigger?.focus({ preventScroll: true });
+    trigger?.click();
+  }
   const savedEdge = localStorage.getItem('processing.edge');
   let defaultEdge = $state(modes.find(([id]) => id === savedEdge)?.[0] ?? 'clean');
   $effect(() => localStorage.setItem('processing.edge', defaultEdge));
@@ -481,7 +487,7 @@
           <p class="text-muted">Take a quick tour and choose models for your PC.</p>
           <div class="flex flex-wrap justify-center gap-3">
             <button class="cursor-pointer rounded p-1 font-semibold text-accent hover:underline"
-              onclick={() => document.querySelector<HTMLButtonElement>('[data-quick-tour]')?.click()}>Get started</button>
+              onclick={startWelcomeTour}>Get started</button>
             <button class="cursor-pointer rounded p-1 text-muted hover:underline"
               onclick={() => { dismissWelcome(); document.getElementById('select-image')?.focus(); }}>Skip for now</button>
           </div>
