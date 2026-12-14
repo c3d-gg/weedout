@@ -18,6 +18,8 @@ const crates = new Map(packages.map(p => [p.name + ' v' + p.version, p]));
 const selected = new Set(tree.trim().split(/\r?\n/).map(line => line.split(' ').slice(0, 2).join(' ')));
 
 // These published crates omit the root license. See THIRD_PARTY.md for revisions.
+// Pin supplements and license donors to reviewed versions. Recheck the published
+// files and license terms before updating either side of a match.
 const supplements = new Map([
   ['alloc-stdlib v0.3.0', 'rust-alloc-no-stdlib'],
   ['dlopen2 v0.8.2', 'dlopen2'],
