@@ -163,19 +163,19 @@ live source verification and licensing decisions separately in the audit.
 
 ## Update rehearsal
 
-On each x64 target use an empty disposable directory in `scratch` and
-the absolute directory containing both candidate archives and sidecars
-in `archives`. Independently compare lengths and hashes with the build
-record. From the candidate checkout in Bash with cached dependencies run
+Run `cargo test --locked -p weedout --test updates` for four-format synthetic
+metadata, interrupted transfers, digest failures and file conflicts. For a
+candidate rehearsal, independently compare lengths and hashes with the build
+record. Set `WEEDOUT_PACKAGES` to the absolute directory containing all four
+current packages and their SHA-256 sidecars. From the candidate checkout run
 
 ```sh
-git -c core.autocrlf=false archive bf20dbff85950fa889767d88405e9aba83581918 | tar -x -C "$scratch"
-cat scripts/update-fixture.rs >> "$scratch/apps/desktop/src-tauri/src/updates.rs"
-(cd "$scratch" && WEEDOUT_ARCHIVES="$archives" cargo test --release --offline --locked -p weedout --bin weedout updates::)
+cargo test --release --offline --locked -p weedout --test updates candidate_packages -- --ignored
 ```
 
-The test derives synthetic metadata from sidecars and lengths and exercises
-tagged selection and saving with local streams and temporary destinations.
+The test uses a synthetic newer tag and asset names with the current files’
+lengths and sidecar digests. It streams the unchanged candidate bytes into
+temporary Downloads without executing them.
 Production reads GitHub asset digests. Run the [desktop tests](../../apps/desktop/tests/updates.mjs)
 separately for opt-in, offline and private editing behavior with a simulated
 Tauri bridge. Neither test exercises the shipped executable over HTTPS.

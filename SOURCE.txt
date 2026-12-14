@@ -36,6 +36,7 @@ apps/desktop/src-tauri/src/package.rs
 apps/desktop/src-tauri/src/placement.rs
 apps/desktop/src-tauri/src/storage.rs
 apps/desktop/src-tauri/src/switching.rs
+apps/desktop/src-tauri/src/update.rs
 apps/desktop/src-tauri/src/updates.rs
 apps/desktop/src-tauri/src/window_frame.rs
 apps/desktop/src-tauri/tauri.conf.json
@@ -49,6 +50,7 @@ apps/desktop/src-tauri/tests/process.rs
 apps/desktop/src-tauri/tests/retention.rs
 apps/desktop/src-tauri/tests/save.rs
 apps/desktop/src-tauri/tests/storage.rs
+apps/desktop/src-tauri/tests/updates.rs
 apps/desktop/src-tauri/tests/window_frame.rs
 apps/desktop/src/About.svelte
 apps/desktop/src/Acceleration.svelte
@@ -215,7 +217,6 @@ scripts/runtime.test.mjs
 scripts/source.mjs
 scripts/source.test.mjs
 scripts/startup.py
-scripts/update-fixture.rs
 scripts/windows.mjs
 scripts/windows.nsi
 scripts/windows.test.mjs

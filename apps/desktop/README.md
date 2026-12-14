@@ -259,14 +259,19 @@ automatic check. Cleanup failures do not block editing.
 Open **Settings** from Home or the editor. In **General**,
 choose Automatic or CPU only and optionally preload the model at startup.
 Preloading uses extra memory to speed up the first cutout. **Updates** shows
-the installed version and the last check result for that version. Use **Check now** to check
-GitHub Releases for a newer stable portable package for this platform.
+the running version. Use **Check now** to look for a newer stable release
+on GitHub. Weedout reads this copy’s `PACKAGE_FORMAT` beside the executable.
+If the marker is missing or incompatible, or the release lacks a matching
+package, the check stops. Installed and portable copies can share settings
+without changing each other’s download format. Only up-to-date and offline
+results carry over between launches of the same version.
 Startup checks and automatic downloads are independent opt-ins, both off by
-default. With both enabled, a startup check saves newer archives to Downloads.
-The app verifies the size and SHA-256 digest reported by GitHub, reuses a
-matching archive and never overwrites a different file. This checks integrity
-against GitHub, not a separate publisher signature. Close Weedout and extract
-the entire verified package into a fresh folder to install the new version.
+default. With both enabled, a startup check saves the matching package to
+Downloads. Weedout verifies the size and SHA-256 digest reported by GitHub,
+reuses a verified file and never overwrites a different file. This checks
+integrity against GitHub, not a separate publisher signature. Save your work
+and close Weedout before running Setup, installing the local Debian package
+with APT or extracting the entire portable archive into a fresh folder.
 The editor never installs an update or restarts itself. Escape returns
 to the previous screen with the active edit intact. The WebView saves preferences
 locally. The device selector beside Remove background updates the same choice.
