@@ -252,7 +252,7 @@ try {
     await page.getByText('Cutout ready').waitFor({timeout:120000});
     await page.getByText('Adjust mask', {exact:true}).click();
     await page.getByRole('button', {name:'Clean edges',exact:true}).click();
-    await page.getByText('Cleanup · CPU', {exact:true}).waitFor();
+    await page.getByText(/32 × 16 px.*Cleanup · CPU/).waitFor();
     await page.locator('button[aria-pressed=true]').filter({hasText:'Clean edges'}).waitFor();
     const feather = page.getByRole('slider', {name:'Feather'});
     await feather.press('ArrowRight');
