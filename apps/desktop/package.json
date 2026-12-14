@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test:ui": "vite build && node tests/processing.mjs && node tests/ui.mjs && node tests/viewport.mjs && node tests/access.mjs && node tests/gallery.mjs && node tests/header.mjs",
+    "test:ui": "vite build && node tests/processing.mjs && node tests/ui.mjs && node tests/viewport.mjs && node tests/access.mjs && node tests/gallery.mjs && node tests/header.mjs && node tests/batch.mjs",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "tauri": "tauri"
   },

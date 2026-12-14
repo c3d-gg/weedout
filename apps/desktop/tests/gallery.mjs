@@ -40,7 +40,7 @@ try {
   const button = name => page.getByRole('button', { name, exact: true });
   const press = name => button(name).press('Enter');
   const focused = async locator => assert.ok(await locator.evaluate(el => el.matches(':focus-visible')));
-  await press('View library →');
+  await press('View library');
   const search = page.getByLabel('Search filenames');
   await focused(search);
   await search.fill(' SuN ');
@@ -74,9 +74,9 @@ try {
   await button('sun.png').waitFor({ state: 'hidden' });
   await focused(search);
   await press('Back to Home');
-  await focused(button('View library →'));
+  await focused(button('View library'));
   assert.equal(await button('sun.png').count(), 0);
-  await press('View library →');
+  await press('View library');
   for (const name of ['sunset.jpg', 'sunrise.png', 'moon.png']) {
     await press('Remove ' + name);
     await press('Remove');

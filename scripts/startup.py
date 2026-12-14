@@ -12,7 +12,7 @@ from gi.repository import Atspi, GLib
 def rendered(element):
     if not element:
         return False
-    if element.get_role() == Atspi.Role.PUSH_BUTTON and element.get_name() == "Open photo":
+    if element.get_role() == Atspi.Role.PUSH_BUTTON and element.get_name() == "Select image":
         return True
     return any(rendered(element.get_child_at_index(i))
                for i in range(element.get_child_count()))

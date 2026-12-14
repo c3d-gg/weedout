@@ -74,13 +74,13 @@ to failure and set HTTPS_PROXY to a closed loopback port. No host network
 disconnect, downloads, clipboard or personal data are needed.
 
 1. Attach Playwright to the new WebView2 via its ephemeral debugging port.
-   Measure spawn to visible Open photo plus two animation callbacks. This
+   Measure spawn to visible Select image plus two animation callbacks. This
    includes attachment, uses a cold process and leaves OS file caches warm.
 2. Sample process and recursive child working sets and GPU Process Memory
    dedicated bytes by PID about every 100 ms. At 30 seconds after readiness,
    also sum Windows WorkingSetPrivateSize. Shared pages can count repeatedly
    in the total. Brief peaks can fall between samples.
-3. Import large via Open photo, remove the background on Automatic and
+3. Import large via Select image, remove the background on Automatic and
    require CUDA. Zoom to 125%. Exercise pan, alternating wheel zoom and divider
    drag for ten seconds each. Check the divider reaches 100% original.
 4. Fit, select Erase, set Diameter to 40 source pixels and Hardness to 100%.

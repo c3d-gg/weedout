@@ -46,7 +46,7 @@ try {
     };
   });
   await page.goto(server.resolvedUrls.local[0]);
-  const panel = page.getByRole('region', { name: 'Processing' });
+  const panel = page.getByRole('complementary', { name: 'Processing' });
   const model = panel.getByRole('combobox', { name: 'Next model' });
   await panel.getByText(/GPU unavailable/).waitFor();
   await panel.getByText(/lower memory/i).waitFor();

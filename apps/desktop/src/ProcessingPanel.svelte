@@ -4,8 +4,8 @@
   import { invoke } from '@tauri-apps/api/core';
   import { checkModel, type Entry } from './Models.svelte';
 
-  let { manageModels, edge, setEdge, edgesLocked = false, catalog, model, choose, cpu = $bindable(), disabled, running = false, children }:
-    { manageModels: () => void; edge: string; setEdge: (mode: string) => void; edgesLocked?: boolean; catalog: Entry[]; model: string; choose: (id: string) => void; cpu: string; disabled: boolean; running?: boolean; children?: Snippet } = $props();
+  let { home = false, manageModels, edge, setEdge, edgesLocked = false, catalog, model, choose, cpu = $bindable(), disabled, running = false, children }:
+    { home?: boolean; manageModels: () => void; edge: string; setEdge: (mode: string) => void; edgesLocked?: boolean; catalog: Entry[]; model: string; choose: (id: string) => void; cpu: string; disabled: boolean; running?: boolean; children?: Snippet } = $props();
 
   const names: Record<string, [string, string]> = {
     general: ['General', 'Objects, pets and scenes.'],
@@ -37,14 +37,14 @@
   });
 </script>
 
-<section aria-label="Processing" class="processing">
+<aside aria-label="Processing" class="processing">
   <div class="flex flex-wrap items-center justify-between gap-2">
     <h2 class="text-base font-semibold">Processing</h2>
     <button class="cursor-pointer text-xs text-accent hover:underline" onclick={manageModels}>Manage models</button>
   </div>
   <div>
     <label>Device
-      <select aria-label={children ? 'Processing device' : 'Preferred device'} disabled={running} bind:value={cpu}>
+      <select aria-label={home ? 'Preferred device' : 'Processing device'} disabled={running} bind:value={cpu}>
         <option value="auto">GPU</option>
         <option value="cpu">CPU only</option>
       </select>
@@ -89,7 +89,7 @@
     {/if}
   </div>
   {@render children?.()}
-</section>
+</aside>
 
 <style>
   .processing {

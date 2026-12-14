@@ -33,7 +33,7 @@ async function launch(run, journey) {
     const context = browser.contexts()[0];
     const page = context.pages()[0] ?? await context.waitForEvent('page');
     page.setDefaultTimeout(6000);
-    await page.getByText('Local background removal').waitFor();
+    await page.getByText('Remove a background').waitFor();
     await journey(page, name => page.getByRole('button', { name, exact: true }));
     execFileSync('powershell.exe', ['-NoProfile', '-Command',
       '(Get-Process -Id ' + app.pid + ').CloseMainWindow()'], { windowsHide: true });
@@ -90,7 +90,7 @@ await launch(2, async (page, button) => {
   await page.locator('canvas').click();
   await button('Retry save').waitFor();
   await button('← Home').click();
-  await button('View library →').click();
+  await button('View library').click();
   await button('moon.png').click();
   await button('Keep editing').click();
   await button('Back to Home').click();
@@ -229,7 +229,7 @@ await launch(5, async (page, button) => {
   assert.ok(await button('Undo').isDisabled());
 });
 await launch('remove', async (page, button) => {
-  await button('View library →').click();
+  await button('View library').click();
   await button('sun.png').locator('img').evaluate(img => img.decode());
   await button('sun.png').click();
   await button('← Home').click();

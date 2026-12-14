@@ -69,8 +69,10 @@ Wait for **Saved to Library** before closing. If a write fails, reconnect the
 storage or resolve the reported problem and choose **Retry save**. Exporting
 a PNG preserves the rendered result but leaves a failed project save pending.
 
-Home lists up to five recently saved or updated edits. Open **Library** or
-**View library** to search filenames, combine favorite and tag filters, or
+Home shows up to five recently saved or updated Library projects. Hover or focus
+a thumbnail to see its name, then activate it to reopen the project. Private
+imports stay out of this stack. Open **Library** or **View library** to
+search filenames, combine favorite and tag filters, or
 edit comma-separated tags. Clear the tag field and save to remove all tags.
 **Remove** asks before deleting a saved edit and leaves the original file
 alone. If the edit is open, it stays in memory as a private photo.
@@ -189,7 +191,7 @@ passes encoded bytes through raw IPC. Rust decodes and orients the photo on
 a worker, creates a PNG preview up to 1536 pixels per side, then replaces
 the active RGB session. The preview retains source transparency. The input
 limit is 64 MiB encoded and 256 MiB decoded. Home and Resume share the same
-preview URL and Rust session. The illustrated comparison is an example.
+preview URL and Rust session.
 
 ## Switching models
 
