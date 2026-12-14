@@ -39,6 +39,14 @@ and exports in place.
 Settings → Updates checks and downloads are opt-in. Verify the downloaded
 archive and extract it yourself.
 
+## Tested behavior
+
+The portable smoke test launches the extracted app with isolated storage.
+It uses a separate test program beside the packaged CPU libraries to run
+BiRefNet General Lite on synthetic pixels, check Automatic fallback, edit
+the mask, export a PNG and reopen the saved project. It skips the online
+model picker and physical desktop interactions.
+
 ## Known limitations
 
 - Earlier Linux builds showed file picker warnings and intermittent crashes on shutdown,

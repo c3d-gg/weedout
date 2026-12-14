@@ -33,7 +33,7 @@ function reviewed(label, text, digest) {
 const chapters = thirdParty.split(/(?=^## )/m);
 for (const [heading, digest] of [
   ['rembg', '23f11c9b2654bf82dd9ab6cba6b2454714e7241ba5312e66e7fe2332be5cfc8b'],
-  ['Dependency review', 'e03d258a4b9a91496ca00e8e7df34d63f941b93c0f8bb7483020d944d6bae638'],
+  ['Dependency review', 'c0008fad73d1dc37fda36ca75218c8d6925f499be466499bd91ea1b2bf3e90c9'],
   ['CPU runtime', '6836da867fd6a235a16aca822db61cdc873338ec4b922c8b6aefd6b89811965e'],
   ['Eigen source for ONNX Runtime 1.26.0', '01f078a8b071cc2e0051347a8708a8c869a7da63c364d461b79da95eea07359f'],
 ]) {

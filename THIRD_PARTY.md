@@ -70,7 +70,7 @@ In `DEPENDENCIES.txt`, find the name and version, then download the URL
 on the next line. Each .crate file is a gzip-compressed tar archive.
 Compare its SHA-256 with the matching `checksum` in the release tag's
 `Cargo.lock` and extract with `tar -xzf source.crate`. Weedout applies
-no changes to the five MPL-2.0 crates in v0.1.1 (cssparser 0.38.0,
+no changes to the five MPL-2.0 crates in v0.1.1 and v0.1.2 (cssparser 0.38.0,
 cssparser-macros 0.7.1, dtoa-short 0.3.5, option-ext 0.2.0 and
 selectors 0.41.0). The cssparser section includes the full MPL text.
 
