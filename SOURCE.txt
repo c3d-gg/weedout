@@ -177,6 +177,7 @@ scripts/licenses/webview2-rs.txt
 scripts/notices.mjs
 scripts/notices.test.mjs
 scripts/package.mjs
+scripts/package.test.mjs
 scripts/parity/memory.ps1
 scripts/parity/reference.rs
 scripts/parity/run.ps1

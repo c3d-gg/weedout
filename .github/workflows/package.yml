@@ -42,6 +42,7 @@ jobs:
         run: pnpm check
       - if: runner.os == 'Linux'
         run: pnpm -r build
+      - run: node scripts/package.test.mjs
       - run: node scripts/runtime.test.mjs
       - run: node scripts/package.mjs --fetch-model
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -61,8 +62,8 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: |
-            RELEASE.md
-            RELEASE-NOTES.md
+            /RELEASE.md
+            /RELEASE-NOTES.md
           sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
@@ -74,6 +75,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          REVIEWED_SHA: ${{ vars.REVIEWED_RELEASE_SHA }}
         run: |
           set -euo pipefail
           win=(Weedout-*-windows-x64.zip)
@@ -83,6 +85,10 @@ jobs:
           [[ "$(head -n 1 ../RELEASE-NOTES.md)" == "# Weedout $version" ]]
           grep -Fxq "Publication approved for $tag" ../RELEASE.md || {
             echo "Review release notes and obtain maintainer authorization per RELEASE.md."
+            exit 1
+          }
+          [[ "$REVIEWED_SHA" == "$GITHUB_SHA" ]] || {
+            echo "Maintainer review must cover this exact release commit."
             exit 1
           }
           linux="Weedout-$version-ubuntu-amd64.tar.gz"

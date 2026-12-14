@@ -11,7 +11,8 @@ and installed separately.
 - Windows requires WebView2 and the Microsoft Visual C++ x64 runtime.
   Launch `weedout.exe`.
 - Ubuntu requires a graphical session, WebKitGTK 4.1, GTK 3, OpenSSL,
-  CA certificates and Zenity for Save PNG. Launch `./weedout`.
+  `libdbus-1.so.3`, CA certificates and Zenity for Save PNG. Launch
+  `./weedout`.
 
 See the [installation requirements](https://github.com/c3d-gg/weedout/blob/v0.1.1/PACKAGING.md).
 Removing the portable folder leaves your Library, preferences, models
@@ -19,11 +20,12 @@ and exports in place.
 
 ## Tested behavior
 
-The 0.1.1 candidate packages include dependency notices and source links.
-On Windows and Ubuntu 26.04 under WSL2 with X11, local tests used a cached
-Lite model and synthetic images. CPU processing, mask edits, PNG export
-and reopening saved projects passed. Removal preserved the checked files,
-including the earlier installation.
+The local 0.1.1 rehearsal used packages with dependency notices and source
+links. Release CI rebuilds and tests the archives, so their checksums may
+differ from the local builds. On Windows and Ubuntu 26.04 under WSL2 with
+X11, local tests used a cached Lite model and synthetic images. CPU
+processing, mask edits, PNG export and reopening saved projects passed.
+Removal preserved the checked files, including the earlier installation.
 
 Settings → Updates checks and downloads are opt-in. Open the verified
 archive in Downloads and extract it yourself. Tests with the 0.1.0 updater
@@ -36,8 +38,13 @@ continue through success and failure.
 - Linux showed file picker warnings and intermittent crashes on shutdown,
   even when exports matched. Save your work before closing.
 - Clean installs, Ubuntu 24.04 and Wayland, physical input, mixed-DPI
-  displays and hardware coverage remain incomplete. Some inference
-  and export measurements missed performance targets.
+  displays and hardware coverage remain incomplete.
+- Windows failed the idle memory target. In an unpaired comparison,
+  median summed RSS increased by 301.9 MiB against a target of less
+  than 200 MiB. No exception applies to this release.
+- Matched startup comparisons, cold launch and physical 60 Hz interaction
+  remain unresolved. Some inference and export measurements missed their
+  targets. Linux performance remains unmeasured.
 - The local rehearsal did not exercise the published executable over
   HTTPS or repeat online model acquisition.
 

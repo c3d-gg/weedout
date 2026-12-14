@@ -4,9 +4,10 @@ Extract the complete Weedout folder to a fresh writable location. Launch
 `weedout.exe` on Windows x64 or `./weedout` on Ubuntu amd64. Keep the CPU
 libraries beside the executable. The Windows ZIP requires WebView2 and the
 Microsoft Visual C++ x64 runtime. The Ubuntu tarball needs a graphical
-session, WebKitGTK 4.1, GTK 3, OpenSSL, CA certificates and Zenity for Save
-PNG. Confirm before replacing an existing PNG. On Linux, paste the copied
-PNG before exiting Weedout because the desktop may clear it on exit.
+session, WebKitGTK 4.1, GTK 3, OpenSSL, `libdbus-1.so.3`, CA certificates
+and Zenity for Save PNG. Confirm before replacing an existing PNG. On Linux,
+paste the copied PNG before exiting Weedout because the desktop may clear
+it on exit.
 
 On Ubuntu, drop one local JPEG, PNG or WebP file onto Home, or press
 Ctrl+V with image data on the clipboard. Copying a filename or URL
@@ -36,6 +37,7 @@ GPU, system ONNX installation or personal files are needed.
 node scripts/source.mjs
 pnpm install --frozen-lockfile
 pnpm -r build
+node scripts/package.test.mjs
 node scripts/runtime.test.mjs
 node scripts/package.mjs --fetch-model
 ```

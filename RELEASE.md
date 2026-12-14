@@ -90,7 +90,12 @@ including versioned links, prerequisites, tested behavior and unresolved
 limitations. Obtain explicit maintainer authorization before tagging or
 publication. Only then replace the pending line above with the single line
 `Publication approved for vX.Y.Z` using the reviewed version and record
-the authorization. Reset to pending when preparing the next candidate.
+the authorization. A maintainer must verify the final commit including
+that line and set the repository variable `REVIEWED_RELEASE_SHA` to its
+full commit SHA. Both publication paths require an exact match. A later
+commit needs fresh review even if the version is unchanged. Clear the
+variable after publication or withdrawal and reset the line to pending
+when preparing the next candidate. Rehearsals need neither approval.
 
 On approval use the reviewed main revision with **Publish** selected or
 push its matching stable vX.Y.Z tag. Both jobs build and test packages.
