@@ -108,6 +108,10 @@ try {
     assert.equal(bounds.width, width > 760 ? 46 : 36);
     assert.equal(bounds.x + bounds.width, width);
     assert.equal((await header.boundingBox()).height, 40);
+    assert.ok(await header.getByRole('button').evaluateAll(controls => controls.every(control => {
+      const { top, bottom } = control.getBoundingClientRect();
+      return top >= 0 && bottom <= 40;
+    })), `Header button outside the caption at ${width}px`);
     assert.ok(await header.evaluate(el => {
       let run = 0;
       for (let x = 0; x < innerWidth; x++) {
@@ -117,7 +121,7 @@ try {
       return false;
     }));
   }
-  for (const width of [960, 760, 480, 320]) await checkLayout(width);
+  for (const width of [960, 761, 760, 720, 719, 640, 639, 480, 320]) await checkLayout(width);
   for (const name of ['Minimize', 'Maximize', 'Close'])
     assert.equal(await button(name).evaluate(el => el.type), 'button');
   await button('Maximize').hover();

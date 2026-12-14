@@ -13,6 +13,7 @@
   let caption = $state<ReturnType<typeof getCurrentWindow>>();
   let maximized = $state(false);
   let label = $derived(maximized ? 'Restore' : 'Maximize');
+  let compactLabel = $derived(home && caption ? 'max-[720px]:sr-only' : 'max-sm:sr-only');
   let request = 0;
 
   async function sync() {
@@ -56,11 +57,11 @@
       </span>
     {/if}
     <Dialog title="About Weedout">
-      {#snippet trigger()}<Icon name="info" /><span class="max-sm:sr-only">Help</span>{/snippet}
+      {#snippet trigger()}<Icon name="info" /><span class={compactLabel}>Help</span>{/snippet}
       <About />
     </Dialog>
     <Button variant="ghost" aria-keyshortcuts="Control+M" aria-label="Manage models" title="Manage models (Ctrl+M)" onclick={manageModels}>
-      <span><span class="max-sm:sr-only">Manage</span> models</span>
+      <span><span class={compactLabel}>Manage</span> models</span>
     </Button>
     {#if home}{@render tour()}{/if}
   </div>
