@@ -8,8 +8,8 @@
   import { Button } from '@weedout/ui';
   import { Channel, invoke } from '@tauri-apps/api/core';
 
-  let { defaultEdge, refine, catalog, recovery = $bindable(), model = $bindable(), metadata, cpu = $bindable(), photoId, result = $bindable(), running = $bindable(false), disabled = false }:
-    { defaultEdge: string; refine: (mode: string) => void; catalog: Entry[]; recovery?: string; model: string; metadata?: Cutout; cpu: string; photoId: number; result?: string; running?: boolean; disabled?: boolean } = $props();
+  let { manageModels, defaultEdge, refine, catalog, recovery = $bindable(), model = $bindable(), metadata, cpu = $bindable(), photoId, result = $bindable(), running = $bindable(false), disabled = false }:
+    { manageModels: () => void; defaultEdge: string; refine: (mode: string) => void; catalog: Entry[]; recovery?: string; model: string; metadata?: Cutout; cpu: string; photoId: number; result?: string; running?: boolean; disabled?: boolean } = $props();
   // The manager sets a default for new photos. This editor owns its next request.
   let pendingEdge = $state(untrack(() => defaultEdge));
   const edge = $derived(metadata?.edge ?? pendingEdge);
@@ -133,7 +133,7 @@
   </div>
 </dialog>
 
-<ProcessingPanel {catalog} model={next} {choose} bind:cpu {running} {edge}
+<ProcessingPanel {manageModels} {catalog} model={next} {choose} bind:cpu {running} {edge}
   setEdge={mode => result ? refine(mode) : pendingEdge = mode}
   edgesLocked={!!result && !visible}
   disabled={disabled || committing || (running && protect)}>

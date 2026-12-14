@@ -2,10 +2,10 @@
   import { modes } from './Edges.svelte';
   import type { Snippet } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
-  import { openModels, type Entry } from './Models.svelte';
+  import type { Entry } from './Models.svelte';
 
-  let { edge, setEdge, edgesLocked = false, catalog, model, choose, cpu = $bindable(), disabled, running = false, children }:
-    { edge: string; setEdge: (mode: string) => void; edgesLocked?: boolean; catalog: Entry[]; model: string; choose: (id: string) => void; cpu: string; disabled: boolean; running?: boolean; children?: Snippet } = $props();
+  let { manageModels, edge, setEdge, edgesLocked = false, catalog, model, choose, cpu = $bindable(), disabled, running = false, children }:
+    { manageModels: () => void; edge: string; setEdge: (mode: string) => void; edgesLocked?: boolean; catalog: Entry[]; model: string; choose: (id: string) => void; cpu: string; disabled: boolean; running?: boolean; children?: Snippet } = $props();
 
   const names: Record<string, [string, string]> = {
     general: ['General', 'Objects, pets and scenes.'],
@@ -44,7 +44,7 @@
 <section aria-label="Processing" class="processing">
   <div class="flex flex-wrap items-center justify-between gap-2">
     <h2 class="text-base font-semibold">Processing</h2>
-    <button class="cursor-pointer text-xs text-accent hover:underline" onclick={openModels}>Manage models</button>
+    <button class="cursor-pointer text-xs text-accent hover:underline" onclick={manageModels}>Manage models</button>
   </div>
   <div>
     <label>Device

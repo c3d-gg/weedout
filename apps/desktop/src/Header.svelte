@@ -3,11 +3,10 @@
   import { invoke, isTauri } from '@tauri-apps/api/core';
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import { Button, Dialog, Icon } from '@weedout/ui';
-  import Models, { type LoadCatalog } from './Models.svelte';
   import About from './About.svelte';
   import logo from './weedout.svg?no-inline';
 
-  let { model = $bindable(), device, home, disabled, goHome, loadCatalog, recovery }: { recovery?: string; loadCatalog: LoadCatalog; model: string; device: string; home: boolean; disabled: boolean; goHome: () => void } = $props();
+  let { manageModels, home, disabled, goHome }: { manageModels: () => void; home: boolean; disabled: boolean; goHome: () => void } = $props();
   let caption = $state<ReturnType<typeof getCurrentWindow>>();
   let maximized = $state(false);
   let label = $derived(maximized ? 'Restore' : 'Maximize');
@@ -52,7 +51,9 @@
       {#snippet trigger()}<Icon name="info" /><span class="max-sm:sr-only">About<span class="sr-only"> Weedout</span></span>{/snippet}
       <About />
     </Dialog>
-    <Models {recovery} bind:model {device} {loadCatalog} />
+    <Button variant="ghost" aria-keyshortcuts="Control+M" aria-label="Manage models" title="Manage models (Ctrl+M)" onclick={manageModels}>
+      <span><span class="max-sm:sr-only">Manage</span> models</span>
+    </Button>
   </div>
   {#if caption}
     <div class="caption">

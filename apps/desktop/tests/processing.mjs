@@ -52,9 +52,10 @@ try {
   await panel.getByText(/people and hair/i).waitFor();
   await panel.getByText(/Download Portrait/).waitFor();
   await panel.getByRole('button', { name: 'Manage models' }).press('Enter');
-  await page.getByRole('dialog').waitFor();
-  await page.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('tab', { name: 'Models', selected: true }).waitFor();
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).press('Enter');
   await page.getByRole('dialog').waitFor({state:'hidden'});
+  assert.ok(await panel.getByRole('button', { name: 'Manage models' }).evaluate(el => el === document.activeElement));
   const edge = name => panel.getByRole('button', { name, exact: true });
   await edge('Soft edges').press('Enter');
   const png = await page.evaluate(() => document.createElement('canvas').toDataURL().split(',')[1]);

@@ -172,13 +172,20 @@ try {
       document.documentElement.scrollWidth <= innerWidth &&
       [...document.querySelectorAll('[role=dialog], dialog[open]')].every(el =>
         el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().bottom <= innerHeight)));
-    for (const title of ['Processing settings', 'Library storage', 'Models']) {
-      if (title === 'Models') await page.keyboard.press('Control+m');
+    for (const title of ['Settings', 'Library storage', 'Manage models']) {
+      if (title === 'Manage models') await page.keyboard.press('Control+m');
       else await press(title);
       await modal.waitFor();
       await page.keyboard.press('Tab');
       assert.ok(await modal.evaluate(el => el.contains(document.activeElement)));
-      if (title === 'Processing settings') {
+      if (title === 'Settings') {
+        const panel = modal.getByRole('tabpanel', { name: 'General' });
+        const install = button('Install NVIDIA acceleration');
+        await install.scrollIntoViewIfNeeded();
+        assert.ok(await panel.evaluate(el => el.scrollTop > 0 && el.scrollWidth <= el.clientWidth));
+        await install.focus();
+        await page.keyboard.press('Tab');
+        assert.ok(await modal.evaluate(el => el.contains(document.activeElement)));
         await press('Install NVIDIA acceleration');
         await focused(button('Cancel'));
         await fits();
@@ -189,7 +196,7 @@ try {
         await modal.getByRole('alert').waitFor();
         await focused(button('Retry NVIDIA setup'));
       }
-      if (title === 'Models') {
+      if (title === 'Manage models') {
         await modal.getByText('Could not check the model.').waitFor();
         assert.equal(await modal.getByText('Checking local model…').count(), 0);
         assert.equal(await modal.getByText(/Recommended ·|No eligible GPU/).count(), 0);
@@ -244,7 +251,7 @@ try {
       await fits();
       await page.keyboard.press('Escape');
       await modal.waitFor({ state: 'hidden' });
-      await focused(button(title));
+      await focused(title === 'Manage models' ? page.getByRole('banner').getByRole('button', { name: title }) : button(title));
     }
     const animated = reducedMotion === 'no-preference';
     const drop = page.getByText('Drop a photo here');

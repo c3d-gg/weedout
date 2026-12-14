@@ -41,7 +41,7 @@ try {
   assert.match(await page.evaluate(() => window.copied), /^Weedout \d+\.\d+\.\d+/);
   await dialog.getByRole('button', { name: 'Close' }).click();
   await page.keyboard.press('Tab');
-  assert.ok(await page.getByRole('button', { name: 'Models', exact: true }).evaluate(el => el.matches(':focus-visible')));
+  assert.ok(await page.getByRole('banner').getByRole('button', { name: 'Manage models' }).evaluate(el => el.matches(':focus-visible')));
   await page.keyboard.press('Tab');
   const retention = page.getByRole('checkbox', { name: /Save new photos/ });
   assert.ok(await retention.evaluate(el => el.matches(':focus-visible')));
@@ -49,9 +49,28 @@ try {
   await page.keyboard.press('Tab');
   const open = page.getByRole('button', { name: 'Open photo' });
   assert.ok(await open.evaluate(el => el.matches(':focus-visible')));
-  const settings = page.getByRole('button', { name: 'Processing settings' });
+  const settings = page.getByRole('button', { name: 'Settings' });
+  await settings.click();
+  const preferences = page.getByRole('dialog', { name: 'Settings' });
+  const tab = name => preferences.getByRole('tab', { name, selected: true });
+  await tab('General').waitFor();
+  await tab('General').press('ArrowLeft');
+  await tab('Updates').waitFor();
+  await preferences.getByText(/^Weedout \d+\.\d+\.\d+/).waitFor();
+  await preferences.getByText(/Update checks are unavailable/).waitFor();
+  await page.keyboard.press('Escape');
+  await preferences.waitFor({ state: 'hidden' });
+  assert.ok(await settings.evaluate(el => el === document.activeElement));
+  await settings.click();
+  await tab('General').press('ArrowRight');
+  await tab('Models').waitFor();
+  await preferences.getByText('Background removal', { exact: true }).waitFor();
+  await page.keyboard.press('Escape');
   await settings.click();
   await page.getByLabel('Processing device').selectOption('cpu');
+  const saveImports = preferences.getByRole('checkbox', { name: /Save imports to Library/ });
+  assert.equal(await saveImports.isChecked(), false);
+  await saveImports.check();
   await page.getByLabel('Preload model at startup').check();
   await page.addInitScript(() => {
     localStorage.setItem('processing.model', 'matte');
@@ -91,11 +110,14 @@ try {
   });
   await page.reload();
   await page.getByText(/Preloaded.*CPU only/).waitFor();
+  assert.ok(await retention.isChecked());
+  await page.getByText(/keeps a local copy/).waitFor();
   const fallback = page.getByText(/Preferred model unavailable.*BiRefNet General Lite.*Models/);
   await fallback.waitFor();
   assert.equal(await page.evaluate(() => window.preloaded), 'lite');
   assert.equal(await page.evaluate(() => !!window.checked), false);
-  await page.getByRole('button', { name: 'Models', exact: true }).click();
+  await page.getByRole('banner').getByRole('button', { name: 'Manage models' }).click();
+  await tab('Models').waitFor();
   for (const [id, label] of [['general', 'BiRefNet General'], ['lite', 'BiRefNet General Lite']]) {
     await page.getByLabel('Model', { exact: true }).selectOption(id);
     await page.getByRole('button', { name: 'Use for new photos' }).click();
@@ -110,6 +132,8 @@ try {
   await settings.click();
   assert.equal(await page.getByLabel('Processing device').inputValue(), 'cpu');
   assert.ok(await page.getByLabel('Preload model at startup').isChecked());
+  assert.ok(await saveImports.isChecked());
+  await saveImports.uncheck();
   await page.getByLabel('Processing device').selectOption('auto');
   await page.getByLabel('Preload model at startup').uncheck();
   assert.equal(await page.evaluate(() => window.downloads), 0);
@@ -273,9 +297,17 @@ try {
   assert.ok(await viewport.evaluate(el => el.clientHeight >= 60 && document.documentElement.scrollWidth <= innerWidth));
   await viewport.press('=');
   await page.getByText('125%').waitFor();
+  await settings.click();
+  await saveImports.check();
+  await page.keyboard.press('Escape');
+  await preferences.waitFor({ state: 'hidden' });
+  await page.getByText('Private · in memory only', { exact: true }).waitFor();
+  await page.getByText('125%').waitFor();
+  assert.deepEqual(await page.evaluate(() => window.commands), ['open_photo']);
   await page.keyboard.press('Escape');
   const resume = page.getByRole('button', { name: /Resume edit/ });
   await resume.waitFor();
+  assert.ok(await retention.isChecked());
   await fallback.waitFor();
   await resume.evaluate(el => {
     const clipboardData = new DataTransfer();

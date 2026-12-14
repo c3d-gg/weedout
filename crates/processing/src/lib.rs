@@ -35,7 +35,7 @@ impl std::fmt::Display for FallbackCause {
         f.write_str(match self {
             Self::Unsupported => "This build has no GPU backend.",
             Self::Missing => "NVIDIA acceleration is not installed.",
-            Self::Damaged => "Repair NVIDIA acceleration in Processing settings.",
+            Self::Damaged => "Repair NVIDIA acceleration in Settings → General.",
             Self::CpuLoaded => {
                 "CPU runtime already loaded. Restart with Automatic selected to try CUDA."
             }
