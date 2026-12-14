@@ -424,7 +424,7 @@
       </div>
       <div class="flex flex-wrap justify-center gap-1">
         <Storage refresh={refreshLibrary} />
-        <Button id="library" disabled={busy} variant="ghost" onclick={openLibrary}>Library ({entries.length})</Button>
+        <Button id="library" disabled={busy} variant="ghost" onclick={openLibrary}>Library{entries.length ? ' (' + entries.length + ')' : ''}</Button>
       </div>
       {#if fallback}
         <p role="status" class="text-xs text-muted">Preferred model unavailable. New photos use {fallback.label}. Choose another in Models.</p>
@@ -439,7 +439,7 @@
         {#each entries.slice(0, 5) as entry (entry.id)}
           <Button variant="ghost" disabled={busy} onclick={() => replace(entry)}>{entry.name}</Button>
         {/each}
-        <Button id="view-library" variant="ghost" disabled={busy} onclick={openLibrary}>View library</Button>
+        <Button id="view-library" variant="ghost" disabled={busy} onclick={openLibrary}>View library →</Button>
       </section>
     {:else}
       <Comparison />

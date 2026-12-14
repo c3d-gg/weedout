@@ -217,9 +217,9 @@ try {
     }
   }
   await page.getByRole('button', {name: /Home/}).click();
-  await page.getByRole('button', { name: 'Library (0)' }).click();
-  await page.getByText('No saved edits yet.').waitFor();
-  await page.getByRole('button', { name: '← Home' }).click();
+  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await page.getByText('No saved photos yet.').waitFor();
+  await page.getByRole('button', { name: 'Back to Home' }).click();
   await page.getByRole('checkbox', {name:/Save new photos/}).check();
   await drop('café.png', Buffer.from(fixture));
   await discard.click();
@@ -250,7 +250,7 @@ try {
     await page.getByRole('button', {name:/Home/}).click();
     if (name === 'search.png') await page.getByText('Library (1)').click();
     else {
-      await page.getByRole('button', {name:'View library'}).click();
+      await page.getByRole('button', {name:'View library →'}).click();
       await page.getByRole('button', {name:'Tags for search.png'}).click();
     }
     const field = page.getByLabel(label);

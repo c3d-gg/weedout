@@ -40,7 +40,7 @@ try {
   const button = name => page.getByRole('button', { name, exact: true });
   const press = name => button(name).press('Enter');
   const focused = async locator => assert.ok(await locator.evaluate(el => el.matches(':focus-visible')));
-  await press('View library');
+  await press('View library →');
   const search = page.getByLabel('Search filenames');
   await focused(search);
   await search.fill(' SuN ');
@@ -66,23 +66,25 @@ try {
   await dialog.getByRole('alert').waitFor();
   await press('Cancel');
   await button('sun.png').waitFor();
-  await page.evaluate(() => window.allowRemoval = true);
   await press('Remove sun.png');
   await press('Remove');
+  await dialog.getByRole('alert').waitFor();
+  await page.evaluate(() => window.allowRemoval = true);
+  await press('Retry');
   await button('sun.png').waitFor({ state: 'hidden' });
   await focused(search);
-  await press('← Home');
-  await focused(button('View library'));
+  await press('Back to Home');
+  await focused(button('View library →'));
   assert.equal(await button('sun.png').count(), 0);
-  await press('View library');
+  await press('View library →');
   for (const name of ['sunset.jpg', 'sunrise.png', 'moon.png']) {
     await press('Remove ' + name);
     await press('Remove');
     await dialog.waitFor({ state: 'hidden' });
   }
-  await page.getByText('No saved edits yet.').waitFor();
-  await press('← Home');
-  await focused(button('Library (0)'));
+  await page.getByText('No saved photos yet.').waitFor();
+  await press('Back to Home');
+  await focused(button('Library'));
 } finally {
   await browser.close();
   server.httpServer.close();

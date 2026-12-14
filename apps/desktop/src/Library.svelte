@@ -113,7 +113,7 @@
 }} />
 
 <main class="mx-auto max-w-7xl px-4 py-6 text-sm sm:px-8">
-  <Button variant="ghost" disabled={busy || writing} onclick={back}>← Home</Button>
+  <Button variant="ghost" disabled={busy || writing} id="back-home" onclick={back}>Back to Home</Button>
   <div class="my-4 flex flex-wrap items-center justify-between gap-3">
     <h1 class="text-3xl font-semibold tracking-tight">Library</h1>
     <Button aria-keyshortcuts="Control+O" disabled={busy || writing} onclick={select}>Select image</Button>
@@ -188,7 +188,7 @@
       </li>
     {:else}
       <li class="col-span-full py-16 text-center text-muted">
-        <span role="status">{entries.length ? 'No matching photos.' : 'No saved edits yet.'}</span>
+        <span role="status">{entries.length ? 'No matching photos.' : 'No saved photos yet.'}</span>
       </li>
     {/each}
   </ul>

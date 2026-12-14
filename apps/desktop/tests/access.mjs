@@ -169,7 +169,7 @@ try {
     await tags.press('Enter');
     await button('Coast').waitFor();
     await focused(button('Tags for sun.png'));
-    await press('← Home');
+    await press('Back to Home');
     await focused(button('Library (1)'));
     const modal = page.getByRole('dialog');
     const fits = async () => assert.ok(await page.evaluate(() =>
@@ -374,7 +374,7 @@ try {
       await modal.getByRole('alert').filter({ hasText: /try closing again/i }).waitFor();
       await focused(button('Keep editing'));
     };
-    await press('View library');
+    await press('View library →');
     await focused(search);
     await press('sun.png');
     await closeDuringReplace();
@@ -383,8 +383,8 @@ try {
     await modal.waitFor({ state: 'hidden' });
     await button('sun.png').and(page.locator(':enabled')).waitFor();
     await focused(button('sun.png'));
-    await press('← Home');
-    await focused(button('View library'));
+    await press('Back to Home');
+    await focused(button('View library →'));
     await button('Resume edit sun.png').waitFor();
     const chooser = page.waitForEvent('filechooser');
     await page.keyboard.press('Control+o');
