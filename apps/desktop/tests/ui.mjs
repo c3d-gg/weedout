@@ -41,7 +41,7 @@ try {
   assert.match(await page.evaluate(() => window.copied), /^Weedout \d+\.\d+\.\d+/);
   await dialog.getByRole('button', { name: 'Close' }).click();
   await page.keyboard.press('Tab');
-  assert.ok(await page.getByRole('button', { name: 'Models' }).evaluate(el => el.matches(':focus-visible')));
+  assert.ok(await page.getByRole('button', { name: 'Models', exact: true }).evaluate(el => el.matches(':focus-visible')));
   await page.keyboard.press('Tab');
   const retention = page.getByRole('checkbox', { name: /Save new photos/ });
   assert.ok(await retention.evaluate(el => el.matches(':focus-visible')));
@@ -95,7 +95,7 @@ try {
   await fallback.waitFor();
   assert.equal(await page.evaluate(() => window.preloaded), 'lite');
   assert.equal(await page.evaluate(() => !!window.checked), false);
-  await page.getByRole('button', { name: 'Models' }).click();
+  await page.getByRole('button', { name: 'Models', exact: true }).click();
   for (const [id, label] of [['general', 'BiRefNet General'], ['lite', 'BiRefNet General Lite']]) {
     await page.getByLabel('Model', { exact: true }).selectOption(id);
     await page.getByRole('button', { name: 'Use for new photos' }).click();
@@ -154,6 +154,7 @@ try {
   await page.getByText(/Restart Weedout/).waitFor();
   await page.keyboard.press('Escape');
   const slider = page.getByRole('slider');
+  await slider.scrollIntoViewIfNeeded();
   const box = await slider.boundingBox();
   await page.mouse.move(box.x + box.width * .39, box.y + box.height / 2);
   await page.mouse.down();
@@ -167,6 +168,8 @@ try {
     window.__TAURI_INTERNALS__ = {
       transformCallback: callback => { window.report = callback; return 1; },
       invoke: async (command, bytes) => {
+        if (command === 'model_status') return ['https://example.invalid', 10, 'verified', false, '0'.repeat(64)];
+        if (command === 'nvidia_status') return ['Unavailable', 0];
         window.commands.push(command);
         if (command === 'open_photo') return window.preview = bytes;
         if (command === 'process_photo') {
@@ -376,12 +379,12 @@ try {
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
   await page.mouse.up();
   assert.ok(await reset.isEnabled());
-  await page.getByText('Edges', { exact:true }).click();
+  await page.getByText('Adjust mask', { exact:true }).click();
   async function checkPending() {
     assert.ok(await reset.isDisabled());
     assert.ok(await erase.isDisabled());
     assert.ok(await page.getByLabel('Feather').isDisabled());
-    assert.ok(await page.getByRole('button', { name: 'Decontaminate' }).isDisabled());
+    assert.ok(await page.getByRole('button', { name: 'Clean edges' }).isDisabled());
     await viewport.click();
     await page.keyboard.press('Control+z');
     await page.keyboard.press('Control+y');
@@ -457,7 +460,7 @@ try {
   assert.deepEqual(await page.evaluate(() => window.lastExport), { photoId: 1, copy: true, background: [18, 52, 86] });
 
   await page.setViewportSize({ width: 960, height: 720 });
-  await page.getByText('Edges', { exact:true }).click();
+  await page.getByText('Adjust mask', { exact:true }).click();
   const feather = page.getByRole('slider', { name: 'Feather' });
   await feather.evaluate(el => {
     el.value = '1';
@@ -523,7 +526,7 @@ try {
   }
   await feather.press('ArrowRight');
   await page.waitForFunction(() => window.settings[2] === 5);
-  await page.getByRole('button', {name:'ViTMatte',exact:true}).click();
+  await page.getByRole('button', {name:'Fine detail',exact:true}).click();
   await page.getByText(/Check ViTMatte/).waitFor();
   assert.ok(await page.getByRole('button', { name: 'Set up ViTMatte' }).isVisible());
   await save.click({ trial: true });
@@ -531,7 +534,7 @@ try {
   assert.ok(await page.getByRole('button', { name: 'Standard', exact: true }).getAttribute('title').then(text => text?.includes('source colors')));
   assert.ok(await save.isEnabled());
 
-  const clean = page.getByRole('button', { name: 'Decontaminate' });
+  const clean = page.getByRole('button', { name: 'Clean edges' });
   async function loseReply(button) {
     await page.evaluate(() => window.lost = true);
     await button.click();

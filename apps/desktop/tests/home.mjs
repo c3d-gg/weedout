@@ -186,21 +186,21 @@ try {
     await canvas.click();
     await button('Undo').click({ trial: true });
     await expectAlpha(255);
-    await page.getByText('Edges', { exact: true }).click();
+    await page.getByText('Adjust mask', { exact: true }).click();
     const feather = page.getByRole('slider', {name:'Feather'});
     await feather.press('ArrowRight');
     await button('Undo').click();
     await page.waitForFunction(() => document.querySelector('[aria-label="Feather"]').value === '0');
     await button('Redo').click();
     await page.waitForFunction(() => document.querySelector('[aria-label="Feather"]').value === '1');
-    await button('Decontaminate').click();
+    await button('Clean edges').click();
     await page.getByText('Cleanup · CPU').waitFor();
-    const matte = button('ViTMatte');
+    const matte = button('Fine detail');
     for (let i=0; i<2; i++) {
       await matte.click();
       await page.getByText(/Check ViTMatte in Models/).waitFor();
       assert.ok(await button('Save PNG').isEnabled());
-      assert.equal(await button('Decontaminate').getAttribute('aria-pressed'), 'true');
+      assert.equal(await button('Clean edges').getAttribute('aria-pressed'), 'true');
     }
     if (process.env.WEEDOUT_MATTE) {
       await copyFile(process.env.WEEDOUT_MATTE, resolve(profile, 'vitmatte.onnx'));
@@ -213,7 +213,7 @@ try {
       await page.getByText(/ViTMatte · CPU fallback.*NVIDIA acceleration is not installed.*Cleanup · CPU/).waitFor({timeout:120000});
       await button('Undo').click();
       await button('Redo').click();
-      await page.locator('button[aria-pressed=true]').filter({hasText:'ViTMatte'}).waitFor();
+      await page.locator('button[aria-pressed=true]').filter({hasText:'Fine detail'}).waitFor();
     }
   }
   await page.getByRole('button', {name: /Home/}).click();
@@ -225,10 +225,10 @@ try {
   if (process.argv.includes('--inference')) {
     await remove.click();
     await page.getByText('Cutout ready').waitFor({timeout:120000});
-    await page.getByText('Edges', {exact:true}).click();
-    await page.getByRole('button', {name:'Decontaminate',exact:true}).click();
+    await page.getByText('Adjust mask', {exact:true}).click();
+    await page.getByRole('button', {name:'Clean edges',exact:true}).click();
     await page.getByText('Cleanup · CPU', {exact:true}).waitFor();
-    await page.locator('button[aria-pressed=true]').filter({hasText:'Decontaminate'}).waitFor();
+    await page.locator('button[aria-pressed=true]').filter({hasText:'Clean edges'}).waitFor();
     const feather = page.getByRole('slider', {name:'Feather'});
     await feather.press('ArrowRight');
     assert.equal(await feather.inputValue(), '1');
@@ -240,8 +240,8 @@ try {
   await page.getByRole('button', {name:'café.png',exact:true}).click();
   await page.getByRole('img', {name:'café.png'}).waitFor();
   if (process.argv.includes('--inference')) {
-    await page.getByText('Edges', {exact:true}).click();
-    await page.locator('button[aria-pressed=true]').filter({hasText:'Decontaminate'}).waitFor();
+    await page.getByText('Adjust mask', {exact:true}).click();
+    await page.locator('button[aria-pressed=true]').filter({hasText:'Clean edges'}).waitFor();
     assert.equal(await page.getByRole('slider', {name:'Feather'}).inputValue(), '1');
   }
   for (const [label, name] of [['Search filenames', 'search.png'], ['Comma-separated tags', 'tags.png']]) {

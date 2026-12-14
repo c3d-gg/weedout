@@ -91,7 +91,7 @@ impl Snapshot {
 }
 
 /// Computed on the processing worker, before taking the editor lock.
-pub struct Cleanup(Arc<Edge>);
+pub struct Cleanup(Option<Arc<Edge>>);
 
 impl Cleanup {
     pub fn snapshot(
@@ -101,7 +101,11 @@ impl Cleanup {
         source: Option<Arc<GrayImage>>,
     ) -> Snapshot {
         let segmentation = Arc::new(mask.clone());
-        let mut mask = segmentation.clone();
+        let mut mask = self
+            .0
+            .as_ref()
+            .and_then(|edge| edge.matte.clone())
+            .unwrap_or_else(|| segmentation.clone());
         if let Some(alpha) = &source {
             for (a, &limit) in Arc::make_mut(&mut mask).iter_mut().zip(alpha.iter()) {
                 *a = (*a).min(limit);
@@ -112,22 +116,40 @@ impl Cleanup {
             mask,
             segmentation,
             source,
-            edge: Some(self.0.clone()),
+            edge: self.0.clone(),
         }
     }
 
     fn empty() -> Self {
-        Self(Arc::new(Edge {
+        Self(Some(Arc::new(Edge {
             closed_form: false,
             matte: None,
             foreground: OnceLock::new(),
-        }))
+        })))
+    }
+
+    pub fn standard() -> Self {
+        Self(None)
     }
 
     pub fn prepare(photo: &RgbImage, mask: &GrayImage, source: Option<&GrayImage>) -> Self {
-        let edge = Self::empty();
-        edge.0.foreground(photo, mask, source);
-        edge
+        Self::with_matte(photo, mask, source, None, false)
+    }
+
+    pub fn with_matte(
+        photo: &RgbImage,
+        mask: &GrayImage,
+        source: Option<&GrayImage>,
+        matte: Option<GrayImage>,
+        closed_form: bool,
+    ) -> Self {
+        let edge = Arc::new(Edge {
+            closed_form,
+            matte: matte.map(Arc::new),
+            foreground: OnceLock::new(),
+        });
+        edge.foreground(photo, mask, source);
+        Self(Some(edge))
     }
 }
 
@@ -323,11 +345,15 @@ impl Document {
 
     /// Attach cleanup to a fresh segmentation without adding an undo step.
     pub fn default_cleanup(&mut self, cleanup: Cleanup) {
-        let edge = Some(cleanup.0);
+        let edge = cleanup.0;
+        let refined = edge.as_ref().is_some_and(|e| e.matte.is_some());
         match self.history[..self.cursor].last_mut() {
             Some(Edit::Reprocess(_, base)) => *base = edge,
             None => self.initial_edge = edge,
-            _ => {}
+            _ => return,
+        }
+        if refined {
+            self.replay();
         }
     }
 
@@ -345,16 +371,15 @@ impl Document {
     }
 
     pub fn edge_changed(&self) -> bool {
-        self.refinement()
-            != if self.default_edge().is_some() {
-                "clean"
-            } else {
-                "standard"
-            }
+        self.refinement() != Self::edge_name(self.default_edge())
     }
 
     pub fn refinement(&self) -> &'static str {
-        match self.edge() {
+        Self::edge_name(self.edge())
+    }
+
+    fn edge_name(edge: Option<&Arc<Edge>>) -> &'static str {
+        match edge {
             Some(edge) if edge.closed_form => "alpha",
             Some(edge) if edge.matte.is_some() => "matte",
             Some(_) => "clean",
@@ -403,7 +428,11 @@ impl Document {
                     }
                     _ => None,
                 })
-                .or_else(|| self.default_edge().filter(|_| matte.is_none()).cloned())
+                .or_else(|| {
+                    self.default_edge()
+                        .filter(|edge| edge.closed_form == closed_form && edge.matte == matte)
+                        .cloned()
+                })
                 .unwrap_or_else(|| {
                     Arc::new(Edge {
                         closed_form,

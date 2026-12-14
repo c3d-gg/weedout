@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ProcessingPanel from './ProcessingPanel.svelte';
   import { untrack } from 'svelte';
   import { replacePreview } from './preview';
   import { modes } from './Edges.svelte';
@@ -7,9 +8,11 @@
   import { Button } from '@weedout/ui';
   import { Channel, invoke } from '@tauri-apps/api/core';
 
-  let { catalog, recovery = $bindable(), model = $bindable(), metadata, cpu = $bindable(), photoId, result = $bindable(), running = $bindable(false), disabled = false }:
-    { catalog: Entry[]; recovery?: string; model: string; metadata?: Cutout; cpu: string; photoId: number; result?: string; running?: boolean; disabled?: boolean } = $props();
+  let { defaultEdge, refine, catalog, recovery = $bindable(), model = $bindable(), metadata, cpu = $bindable(), photoId, result = $bindable(), running = $bindable(false), disabled = false }:
+    { defaultEdge: string; refine: (mode: string) => void; catalog: Entry[]; recovery?: string; model: string; metadata?: Cutout; cpu: string; photoId: number; result?: string; running?: boolean; disabled?: boolean } = $props();
   // The manager sets a default for new photos. This editor owns its next request.
+  let pendingEdge = $state(untrack(() => defaultEdge));
+  const edge = $derived(metadata?.edge ?? pendingEdge);
   const initial = untrack(() => catalog.length ? model : 'lite');
   let requested = $state<string>();
   const next = $derived(requested ?? metadata?.segmenter ?? initial);
@@ -73,7 +76,7 @@
     let candidate: string | undefined;
     let accepted = false;
     try {
-      const ready = await invoke<boolean>('process_photo', { ...args, confirmed, model: value, cpu: cpu === 'cpu', progress });
+      const ready = await invoke<boolean>('process_photo', { ...args, confirmed, edge, model: value, cpu: cpu === 'cpu', progress });
       if (!current()) return;
       if (!ready) {
         stages = [];
@@ -130,30 +133,13 @@
   </div>
 </dialog>
 
-<section class="grid justify-items-center gap-2 text-sm" aria-label="Background removal">
-  <div class="flex flex-wrap items-center justify-center gap-3">
-    <select aria-label="Processing device" class="rounded border border-line bg-panel p-2" disabled={running} bind:value={cpu}>
-      <option value="auto">Automatic</option>
-      <option value="cpu">CPU only</option>
-    </select>
-    <label>Next model
-      <select class="rounded border border-line bg-panel p-2" value={next} disabled={disabled || committing || (running && protect)}
-        onchange={event => {
-          const value = event.currentTarget.value;
-          event.currentTarget.value = next;
-          choose(value);
-        }}>
-        {#each segmenters as item (item.id)}
-          <option value={item.id}>{item.label}</option>
-        {:else}
-          <option value={next}>{next} (catalog unavailable)</option>
-        {/each}
-      </select>
-    </label>
+<ProcessingPanel {catalog} model={next} {choose} bind:cpu {running} {edge}
+  setEdge={mode => result ? refine(mode) : pendingEdge = mode}
+  edgesLocked={!!result && !visible}
+  disabled={disabled || committing || (running && protect)}>
     <Button aria-disabled={running || disabled} aria-busy={running} onclick={() => !running && choose(next)}>
       {running ? 'Processing…' : failed ? 'Retry' : result ? 'Run again' : 'Remove background'}
     </Button>
-  </div>
   <div role="status" class="text-center text-xs text-muted">
     {#if visible}
       <p>Showing · {visible.model ?? 'Model unknown'}{visible.device ? ' · ' + visible.device : ''}</p>
@@ -166,4 +152,4 @@
     {:else if visible && !failed}<span class="complete">Cutout ready</span>{/if}
   </div>
   {#if failed}<p class="text-center text-error" role="alert">{error}</p>{/if}
-</section>
+</ProcessingPanel>

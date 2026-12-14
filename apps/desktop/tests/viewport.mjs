@@ -241,7 +241,7 @@ try {
     const page = await browser.newPage();
     page.setDefaultTimeout(5000);
     await page.goto(server.resolvedUrls.local[0] + 'tests/fixtures/viewport.html');
-    await page.getByText('Edges', { exact: true }).click();
+    await page.getByText('Adjust mask', { exact: true }).click();
     const feather = page.getByLabel('Feather');
     const waitForColor = channel => page.waitForFunction(channel => {
       const canvas = document.querySelector('canvas');

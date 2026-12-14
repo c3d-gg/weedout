@@ -11,10 +11,13 @@
   import Export from './Export.svelte';
   import Storage from './Storage.svelte';
   import Preferences from './Preferences.svelte';
+  import ProcessingPanel from './ProcessingPanel.svelte';
   import Processing from './Processing.svelte';
   import Library, { type Entry } from './Library.svelte';
   import Comparison from './Comparison.svelte';
 
+  let viewport = $state<ReturnType<typeof PhotoViewport>>();
+  let defaultEdge = $state('clean');
   let model = $state(localStorage.getItem('processing.model') || 'lite');
   $effect(() => localStorage.setItem('processing.model', model));
   let device = $state(localStorage.getItem('processing.device') === 'cpu' ? 'cpu' : 'auto');
@@ -365,7 +368,7 @@
 <input hidden type="file" accept="image/jpeg,image/png,image/webp" bind:this={picker}
   onchange={() => { open(picker.files); picker.value = ''; }} />
 {#if home}
-  <main class="mx-auto grid min-h-[calc(100dvh-40px)] max-w-6xl content-center items-center gap-8 px-5 py-8 md:grid-cols-2 md:gap-12 md:px-12">
+  <main class="mx-auto grid min-h-[calc(100dvh-40px)] max-w-6xl content-center items-center gap-8 px-5 py-8 md:grid-cols-[1fr_18rem] md:gap-8 md:px-12">
     <section class="mx-auto grid min-w-0 w-full max-w-md gap-5">
       <div>
         <p class="mb-2 font-mono text-xs tracking-widest text-accent">Local background removal</p>
@@ -402,6 +405,7 @@
       {#if preloadStatus}<p role="status" class="text-xs text-muted">{preloadStatus}</p>{/if}
       {#if error}<p role="alert" class="text-sm text-error">{error}</p>{/if}
     </section>
+    <ProcessingPanel edge={defaultEdge} setEdge={value => defaultEdge = value} {catalog} {model} choose={chooseModel} bind:cpu={device} disabled={busy} />
     {#if libraryError}
       <p role="alert" class="text-error">{libraryError} <button class="underline" onclick={refreshLibrary}>Retry</button></p>
     {:else if entries.length}
@@ -414,17 +418,17 @@
 {#if photo}
   {#key photo.url}
     <div hidden={home}>
-      <main class="grid min-h-[calc(100dvh-40px)] grid-cols-1 grid-rows-[1fr_auto_auto] gap-1 p-2 sm:gap-4 sm:p-5">
-        <PhotoViewport bind:reconciling={photo.reconciling} bind:recovery={photo.recovery} bind:metadata={photo.metadata} photoId={photo.id} original={photo.url} bind:displayed={photo.displayed} bind:result={photo.result} name={photo.name}
+      <main class="grid min-h-[calc(100dvh-40px)] grid-cols-1 grid-rows-[1fr_auto_auto] md:grid-cols-[minmax(0,1fr)_19rem] md:grid-rows-[1fr_auto] gap-1 p-2 sm:gap-4 sm:p-5">
+        <PhotoViewport bind:this={viewport} bind:reconciling={photo.reconciling} bind:recovery={photo.recovery} bind:metadata={photo.metadata} photoId={photo.id} original={photo.url} bind:displayed={photo.displayed} bind:result={photo.result} name={photo.name}
           bind:adjusting cpu={device} bind:editing={photo.editing} disabled={home || photo.running || exporting} />
-        <div class="grid gap-2">
+        <div class="grid min-w-0 content-start gap-2">
           {#if previewFailed}
             <div role="alert" class="text-error">
               Couldn’t load the saved preview. Your edits are still in the project.
               <Button disabled={loadingPreview} onclick={() => photo && loadResult(photo.id)}>Retry preview</Button>
             </div>
           {:else}
-            <Processing {catalog} bind:recovery={photo.recovery} bind:model={() => model, chooseModel} metadata={photo.metadata} bind:cpu={device} photoId={photo.id} bind:result={photo.result} bind:running={photo.running} disabled={photo.editing || photo.reconciling || exporting || adjusting} />
+            <Processing {defaultEdge} refine={mode => viewport?.refine(mode)} {catalog} bind:recovery={photo.recovery} bind:model={() => model, chooseModel} metadata={photo.metadata} bind:cpu={device} photoId={photo.id} bind:result={photo.result} bind:running={photo.running} disabled={photo.editing || photo.reconciling || exporting || adjusting} />
           {/if}
           {#if photo.result}
             <fieldset disabled={photo.running || photo.editing || adjusting || photo.displayed !== photo.result} class="min-w-0">
@@ -432,7 +436,7 @@
             </fieldset>
           {/if}
         </div>
-        <p class="flex min-w-0 flex-wrap justify-center gap-3 text-sm">
+        <p class="flex min-w-0 flex-wrap justify-center gap-3 text-sm md:col-span-2">
           <span class="truncate">{photo.name}</span>{@render saveState()}
         </p>
       </main>

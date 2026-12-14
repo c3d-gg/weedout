@@ -1,4 +1,4 @@
-use super::{FallbackCause, Run, RunStage, Session};
+use super::{Edge, FallbackCause, Matting, Run, RunStage, Session};
 use image::{GrayImage, RgbImage};
 use std::time::Instant;
 use std::{fmt, path::PathBuf, sync::Arc};
@@ -16,6 +16,7 @@ pub enum Mode {
 pub enum ProcessingError {
     ModelUnavailable,
     Inference,
+    Refinement(&'static str),
     Obsolete,
 }
 
@@ -26,6 +27,7 @@ impl fmt::Display for ProcessingError {
                 "Install BiRefNet General Lite, General or Portrait and check the ONNX Runtime setup."
             }
             Self::Obsolete => "Processing request is no longer current.",
+            Self::Refinement(reason) => reason,
             Self::Inference => "Processing failed. Retry the cutout.",
         })
     }
@@ -46,6 +48,7 @@ pub enum Stage {
     PreparingModel,
     Segmenting,
     Cleanup,
+    Refining(&'static str),
 }
 
 pub struct Progress {
@@ -348,9 +351,25 @@ impl ProcessingJob {
         self
     }
 
-    pub fn run(
+    pub fn run(self, worker: &mut Processor, report: impl FnMut(Progress)) -> ProcessingCompletion {
+        self.process(worker, Edge::Clean, None, report)
+    }
+
+    pub fn run_with_edge(
         self,
         worker: &mut Processor,
+        edge: Edge,
+        matte: &mut Matting,
+        report: impl FnMut(Progress),
+    ) -> ProcessingCompletion {
+        self.process(worker, edge, Some(matte), report)
+    }
+
+    fn process(
+        self,
+        worker: &mut Processor,
+        edge: Edge,
+        matte: Option<&mut Matting>,
         mut report: impl FnMut(Progress),
     ) -> ProcessingCompletion {
         let start = Instant::now();
@@ -390,28 +409,73 @@ impl ProcessingJob {
             if mask.dimensions() != self.photo.dimensions() {
                 return Err(ProcessingError::Inference);
             }
-            let segmentation = start.elapsed();
-            report(Progress {
-                ticket: self.ticket.clone(),
-                stage: Stage::Cleanup,
-                device: Device::Cpu,
-            });
+            let mut stages = vec![RunStage {
+                name: "Segmentation",
+                device: Some(device),
+                cached: false,
+                elapsed: start.elapsed(),
+            }];
             let timer = Instant::now();
-            let cleanup = Cleanup::prepare(&self.photo, &mask, self.alpha.as_deref());
-            let stages = vec![
-                RunStage {
-                    name: "Segmentation",
-                    device: Some(device),
+            let mut refinement_device = Device::Cpu;
+            let mut progress = |(name, d)| {
+                refinement_device = d;
+                report(Progress {
+                    ticket: self.ticket.clone(),
+                    stage: Stage::Refining(name),
+                    device: d,
+                });
+            };
+            let refined = match edge {
+                Edge::AlphaMatting => {
+                    progress(("Alpha Matting", Device::Cpu));
+                    Some(weedout_processing::alpha_matte(&self.photo, &mask))
+                }
+                Edge::Matte => Some(matte.unwrap().predict(
+                    &self.photo,
+                    &mask,
+                    self.mode,
+                    &mut progress,
+                )),
+                _ => None,
+            }
+            .transpose()
+            .map_err(ProcessingError::Refinement)?;
+            if refined.is_some() {
+                stages.push(RunStage {
+                    name: if edge == Edge::Matte {
+                        "ViTMatte"
+                    } else {
+                        "Alpha Matting"
+                    },
+                    device: Some(refinement_device),
                     cached: false,
-                    elapsed: segmentation,
-                },
-                RunStage {
+                    elapsed: timer.elapsed(),
+                });
+            }
+            let cleanup = if edge == Edge::Standard {
+                Cleanup::standard()
+            } else {
+                report(Progress {
+                    ticket: self.ticket.clone(),
+                    stage: Stage::Cleanup,
+                    device: Device::Cpu,
+                });
+                let timer = Instant::now();
+                let cleanup = Cleanup::with_matte(
+                    &self.photo,
+                    &mask,
+                    self.alpha.as_deref(),
+                    refined,
+                    edge == Edge::AlphaMatting,
+                );
+                stages.push(RunStage {
                     name: "Cleanup",
                     device: Some(Device::Cpu),
                     cached: false,
                     elapsed: timer.elapsed(),
-                },
-            ];
+                });
+                cleanup
+            };
             Ok((
                 mask,
                 cleanup,

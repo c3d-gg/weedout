@@ -116,7 +116,7 @@ async function launch(offline) {
       return [...new Uint8Array(await blob.arrayBuffer())];
     });
     await (await chooser).setFiles({ name: 'shape.png', mimeType: 'image/png', buffer: Buffer.from(bytes) });
-    if (portrait) assert.equal(await page.getByLabel('Next model').locator('option:checked').innerText(), 'BiRefNet Portrait');
+    if (portrait) assert.equal(await page.getByLabel('Next model').locator('option:checked').innerText(), 'Portrait');
     await page.getByLabel('Processing device').selectOption('cpu');
     await button('Remove background').click();
     await page.getByText('Cutout ready').waitFor({ timeout: 180000 });
@@ -146,7 +146,7 @@ async function launch(offline) {
       await page.getByRole('alert').filter({ hasText: 'Open Models to install BiRefNet General' }).waitFor();
       await lite.waitFor();
       assert.ok(await button('Save PNG').isEnabled());
-      await page.getByText('Edges', { exact: true }).click();
+      await page.getByText('Adjust mask', { exact: true }).click();
       const feather = page.getByLabel('Feather');
       await feather.press('ArrowRight');
       await button('Undo').click({ trial: true });

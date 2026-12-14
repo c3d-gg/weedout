@@ -520,3 +520,44 @@ fn edge_runs_report_only_work_done_and_replay_without_another_segmentation() {
     assert_eq!(s.last_run().unwrap().stages.len(), 1);
     assert_eq!(calls.load(Ordering::Relaxed), 1);
 }
+
+#[test]
+fn staged_edge_choice_is_part_of_one_undoable_run() {
+    use weedout_application::{Edge, Matting};
+    let dir = tempfile::tempdir().unwrap();
+    let mut matte = Matting::new(dir.path().join("missing.onnx"), dir.path().into());
+    struct Split;
+    impl CpuModel for Split {
+        fn segment(&mut self, _: &RgbImage) -> Result<GrayImage, ProcessingError> {
+            Ok(GrayImage::from_fn(128, 64, |x, _| {
+                Luma([if x < 64 { 255 } else { 0 }])
+            }))
+        }
+    }
+    let mut worker = Processor::with_loader(|| Ok(Split));
+    let mut doc = Session::open(RgbImage::new(128, 64)).unwrap();
+    doc.apply_mask(GrayImage::new(128, 64));
+    for edge in [Edge::Standard, Edge::AlphaMatting] {
+        let done = doc.start_processing(Mode::Cpu).unwrap().run_with_edge(
+            &mut worker,
+            edge,
+            &mut matte,
+            |_| {},
+        );
+        let staged = doc.processing_snapshot(&done).unwrap();
+        assert_eq!(doc.mask().unwrap().as_raw()[0], 0);
+        doc.complete_processing(done).unwrap();
+        assert_eq!(
+            doc.adjustments().1,
+            if edge == Edge::Standard {
+                "standard"
+            } else {
+                "alpha"
+            }
+        );
+        assert_eq!(staged.pixels(), doc.snapshot().unwrap().pixels());
+        assert!(!doc.has_corrections());
+        assert!(doc.undo());
+        assert_eq!(doc.mask().unwrap().as_raw()[0], 0);
+    }
+}

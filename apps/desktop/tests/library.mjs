@@ -56,7 +56,7 @@ await launch(1, async (page, button) => {
   const showing = page.getByText('Showing · BiRefNet Portrait · CPU only', { exact: true });
   await showing.waitFor();
   assert.equal(await page.getByLabel('Next model').inputValue(), 'portrait');
-  await page.getByText(/Saved cutout · Decontaminate/).waitFor();
+  await page.getByText(/Saved cutout · Clean edges/).waitFor();
   await button('Run again').click();
   await page.getByRole('alert').filter({ hasText: /install or repair BiRefNet Portrait/ }).waitFor();
   await showing.waitFor();
