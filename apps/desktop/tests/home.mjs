@@ -35,7 +35,7 @@ try {
   await page.getByText(/only in memory/i).waitFor();
 
   await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByText(/Optional NVIDIA and ONNX|Optional CUDA setup requires/).waitFor();
+  await page.getByText(/Automatic NVIDIA installation/).waitFor();
   await page.keyboard.press('Escape');
   await page.getByRole('dialog').waitFor({ state: 'hidden' });
   const open = page.getByRole('button', { name: 'Select image' });

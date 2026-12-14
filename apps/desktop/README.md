@@ -27,9 +27,8 @@ a tag draft or returns from the editor to Home. Tab moves between controls.
   successful selection. Journeys cover keeping a working model, changing the
   choice mid-transfer, reopening Manage models before completion, and blocking
   overlapping single and batch requests in either direction.
-- With NVIDIA selected, both agreement links and **Accept both and download**
-  appear on the initial action and on retry. A failed NVIDIA transfer retried
-  without repeating a successful Portrait download. A refinement failure
+- Earlier builds offered NVIDIA downloads and retries. Issue #61 disables both.
+  A refinement failure
   opened the correct model even when its message omitted the model name.
 - The offline WebView2 Home, Models and Library journeys passed in a separate
   test build with simulated hardware advice and GPU detection disabled.
@@ -322,7 +321,7 @@ doesn't establish CUDA execution. Check the device reported during processing.
 
 Open **Manage models** from Processing. **Verify** and **Rescan** check files
 offline. Installed storage counts managed weights and extracted NVIDIA files,
-including damaged files. Downloads use archive or model sizes. Shared and
+including damaged files. Download totals count selected models only. Shared and
 external files are excluded. Confirm removal after reviewing the space estimate.
 If files are busy, finish processing or restart with preloading off and retry.
 Removing the default model switches new photos to another verified model when
@@ -333,7 +332,7 @@ only after verification. Reopen Models to see progress or a transfer failure.
 Rescan clears the previous transfer error and checks the current installation.
 If the catalog fails to load at startup, preload is skipped and the saved
 choice is preserved for validation when the catalog becomes available.
-NVIDIA setup is optional and requires accepting both agreements.
+Automatic NVIDIA installation and repair are disabled pending license review.
 Review the model source, usage notices and SHA-256, then
 choose **Download** to fetch that file from the displayed rembg release.
 Cancel stops the transfer. Retry starts from scratch. Only a complete file
@@ -348,7 +347,7 @@ after changing environment variables. Weedout never searches other installs.
 ### Storage after an update
 
 On Windows the default data folder is `%LOCALAPPDATA%\gg.c3d.weedout`.
-Models use stable filenames under `models`. NVIDIA packages are extracted
+Models use stable filenames under `models`. Existing NVIDIA files are checked
 under `cuda12-v1`. A verified replacement takes the same path, so app upgrades
 do not create per-release copies of model weights. Use Settings → Models to
 review installed sizes and confirm removal of components you no longer need.
@@ -392,7 +391,7 @@ to the previous screen with the active edit intact. The WebView saves preference
 locally. The device selector beside Remove background updates the same choice.
 Automatic tries CUDA on Windows x64 and explains any CPU fallback. CPU only
 skips CUDA. The app reports preparation and inference and reuses loaded sessions.
-See [NVIDIA setup and hardware checks](../../crates/acceleration/README.md).
+See [NVIDIA verification and hardware checks](../../crates/acceleration/README.md).
 Home stays available during inference. A new photo can queue behind a running
 cutout, and replacing the photo discards the previous job's result.
 A failed retry leaves the previous cutout visible. The original and cutout

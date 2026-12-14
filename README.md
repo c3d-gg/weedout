@@ -7,7 +7,8 @@ Before importing, select **Save new photos and edits to Library** to keep
 a local project. Open **Library** on Home to resume saved projects without
 model weights. Private photos stay in memory until replacement or exit.
 Export a PNG to keep a copy. Choose **Remove background** to run
-the local model on CPU or optional NVIDIA hardware.
+the local model on CPU or with [existing verified NVIDIA libraries](crates/acceleration/README.md).
+Automatic NVIDIA installation and repair are disabled pending license review.
 See [offline processing](apps/desktop/README.md#offline-processing)
 for setup and verification.
 

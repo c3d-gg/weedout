@@ -300,40 +300,55 @@ binaries or optional Windows GPU wheel contain.
 
 ## Optional Windows x64 acceleration
 
-[Acceleration](apps/desktop/src/Acceleration.svelte) starts installation or
-repair from PyPI. The [installer](crates/acceleration/src/lib.rs) verifies
-wheels and selected DLLs and notices against the [manifest](crates/acceleration/src/cuda.json).
-Keep these files out of source, installers and mirrors. All eight URLs,
-sizes and SHA-256 values matched PyPI release metadata. Archive range reads
-verified all nine notice hashes independently, without testing DLLs.
+**Decision for v0.1.2 (#61).** Automatic installation and repair are disabled.
+Weedout no longer downloads or extracts wheels. Automatic can still use a
+[verified local installation](crates/acceleration/README.md) or fall back
+to CPU. Keep wheels and their contents out of packages and mirrors.
 
-- [ONNX Runtime GPU 1.26.0](https://pypi.org/project/onnxruntime-gpu/1.26.0/#files)
-  (cp312) supplies the runtime and shared and CUDA providers. Preserve
-  `onnxruntime-LICENSE` and `onnxruntime-ThirdPartyNotices.txt`.
-- [CUDA runtime 12.9.79](https://pypi.org/project/nvidia-cuda-runtime-cu12/12.9.79/#files),
-  [NVRTC 12.9.86](https://pypi.org/project/nvidia-cuda-nvrtc-cu12/12.9.86/#files),
-  [cuFFT 11.4.1.4](https://pypi.org/project/nvidia-cufft-cu12/11.4.1.4/#files),
-  [cuRAND 10.3.10.19](https://pypi.org/project/nvidia-curand-cu12/10.3.10.19/#files),
-  [cuBLAS 12.9.2.10](https://pypi.org/project/nvidia-cublas-cu12/12.9.2.10/#files)
-  and [nvJitLink 12.9.86](https://pypi.org/project/nvidia-nvjitlink-cu12/12.9.86/#files)
-  carry identical License.txt files. Preserve each copy. Their distribution
-  list omits nvJitLink. [CUDA 12.9 Update 1 Attachment A](https://docs.nvidia.com/cuda/archive/12.9.1/eula/index.html)
-  lists `libnvJitLink.dll`. Confirm coverage of `nvJitLink_120_0.dll` and
-  `nvrtc64_120_0.alt.dll` with NVIDIA before relying on redistribution rights.
-- [cuDNN 9.29.0.40](https://pypi.org/project/nvidia-cudnn-cu12/9.29.0.40/#files)
-  has a separate LICENSE. Retain it in full. Its chapter 8 supplement
-  limits development to NVIDIA GPU systems and lists runtime DLLs for
-  conditional distribution.
+The [manifest](crates/acceleration/src/cuda.json) maps each Windows x64
+wheel URL and SHA-256 to its exact DLLs and notices, including original
+case, sizes and individual hashes. On 2026-12-14 a read-only check of
+cached archives matched all eight archive hashes, the selected entry
+names and sizes and all nine notice hashes. No installation or acceptance
+was part of that check. These are the package texts, with governing terms
+still subject to review.
 
-Both NVIDIA agreements require acceptance before download, installation
-or use. Local testing links the [CUDA agreement](https://docs.nvidia.com/cuda/archive/12.9.1/eula/index.html)
-and [cuDNN agreement and supplement](https://docs.nvidia.com/deeplearning/cudnn/backend/latest/reference/eula.html)
-before each transfer. Verify the linked texts against the pinned wheels
-before release, especially the changing cuDNN page and CUDA DLL differences.
-The per-attempt choice is never saved. It does not establish clearance.
-Determine whether app-managed extraction constitutes distribution. If so,
-review CUDA §1.1.2 and cuDNN §1.2, including object-code integration,
-added functionality, app-only access, compatible downstream terms, user
-protection, enforcement and notification duties. Preserve proprietary and
-third-party notices. Check export restrictions. Weedout's MIT grant does
-not relicense these libraries.
+| Wheel (py3-none-win_amd64 unless noted) | Selected DLLs | Wheel notice |
+| --- | --- | --- |
+| [nvidia-cuda-runtime-cu12 12.9.79](https://pypi.org/project/nvidia-cuda-runtime-cu12/12.9.79/#files) | cudart64_12.dll | CUDA |
+| [nvidia-cuda-nvrtc-cu12 12.9.86](https://pypi.org/project/nvidia-cuda-nvrtc-cu12/12.9.86/#files) | nvrtc64_120_0.dll, nvrtc-builtins64_129.dll, nvrtc64_120_0.alt.dll | CUDA |
+| [nvidia-cufft-cu12 11.4.1.4](https://pypi.org/project/nvidia-cufft-cu12/11.4.1.4/#files) | cufft64_11.dll, cufftw64_11.dll | CUDA |
+| [nvidia-curand-cu12 10.3.10.19](https://pypi.org/project/nvidia-curand-cu12/10.3.10.19/#files) | curand64_10.dll | CUDA |
+| [nvidia-cublas-cu12 12.9.2.10](https://pypi.org/project/nvidia-cublas-cu12/12.9.2.10/#files) | cublas64_12.dll, cublasLt64_12.dll, nvblas64_12.dll | CUDA |
+| [nvidia-nvjitlink-cu12 12.9.86](https://pypi.org/project/nvidia-nvjitlink-cu12/12.9.86/#files) | nvJitLink_120_0.dll | CUDA |
+| [nvidia-cudnn-cu12 9.29.0.40](https://pypi.org/project/nvidia-cudnn-cu12/9.29.0.40/#files) | cudnn64_9.dll, cudnn_adv64_9.dll, cudnn_cnn64_9.dll, cudnn_engines_precompiled64_9.dll, cudnn_engines_runtime_compiled64_9.dll, cudnn_engines_tensor_ir64_9.dll, cudnn_ext64_9.dll, cudnn_graph64_9.dll, cudnn_heuristic64_9.dll, cudnn_ops64_9.dll | cuDNN |
+| [onnxruntime-gpu 1.26.0](https://pypi.org/project/onnxruntime-gpu/1.26.0/#files) (cp312-cp312-win_amd64) | onnxruntime.dll, onnxruntime_providers_shared.dll, onnxruntime_providers_cuda.dll | onnxruntime-LICENSE (MIT) and onnxruntime-ThirdPartyNotices.txt |
+
+**CUDA.** Each of the six License.txt copies contains the July 26, 2018
+SDK agreement and August 16, 2018 supplement (SHA-256
+ad6f5853fba0ca0d159d0f58d49ae49830c2f8c93f7a92648b9ce90adb4c6ccd).
+The list uses generic DLL names and omits nvJitLink. The
+[CUDA 12.9 Update 1 agreement, Attachment A](https://docs.nvidia.com/cuda/archive/12.9.1/eula/index.html)
+lists nvrtc.dll, nvrtc-builtins.dll and libnvJitLink.dll. Seek written
+NVIDIA confirmation of which text governs, how versioned names map and
+whether it covers nvrtc64_120_0.alt.dll and nvJitLink_120_0.dll.
+
+**cuDNN.** The complete LICENSE (SHA-256
+295a1b7118d3417f5d6a943e5f87b59e2a0631fb277129c3b15dee6248adc7cf)
+dates the SDK agreement and chapter 8 supplement February 22, 2022.
+The supplement covers NVIDIA GPU systems and lists runtime DLLs for
+conditional distribution. Preserve the embedded third-party notices.
+The [live agreement](https://docs.nvidia.com/deeplearning/cudnn/backend/latest/reference/eula.html)
+can change. Confirm the applicable version before relying on it.
+
+**Before reconsidering setup.** The maintainer needs NVIDIA clarification
+and legal review of whether fetching and selectively extracting DLLs for
+users constitutes distribution. Assess object-code integration, application-only
+access, downstream terms, enforcement, notification and export obligations
+under the applicable texts, including CUDA §1.1.2 and cuDNN §1.2 where
+applicable. Weedout's MIT license grants no additional rights to these files.
+A vendor-supported package manager could avoid selective extraction, but
+would require review of consent, dependencies, updates and library discovery.
+Existing independently provisioned files avoid app-managed acquisition and
+must still match the entire manifest, including notices. Any future download
+or repair needs fresh informed consent, integrity checks and notice retention.

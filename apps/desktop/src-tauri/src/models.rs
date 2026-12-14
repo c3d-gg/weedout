@@ -135,17 +135,17 @@ fn begin_download(
 }
 
 #[test]
-fn nvidia_setup_and_model_download_exclude_each_other() {
+fn component_removal_and_model_download_exclude_each_other() {
     let root = tempfile::tempdir().unwrap();
     let models = Models {
         paths: weedout_setup::ModelPaths::new(root.path(), None),
         external: false,
         cancel: Mutex::default(),
     };
-    let nvidia = super::acceleration::reserve_transfer().unwrap();
+    let removal = super::acceleration::reserve_transfer().unwrap();
     assert!(begin_download(&models).is_err());
     assert!(models.cancel.lock().unwrap().is_none());
-    drop(nvidia);
+    drop(removal);
     let (transfer, mut receiver) = begin_download(&models).unwrap();
     assert!(super::acceleration::reserve_transfer().is_err());
     models

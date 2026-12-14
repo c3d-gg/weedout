@@ -38,10 +38,7 @@ try {
               return 1;
             case 'library_entries': return [project];
             case 'organize_project': Object.assign(project, args); return;
-            case 'install_nvidia':
-              await new Promise((_, reject) => window.interrupt = () => reject('Check connection and retry.'));
-              return;
-            case 'nvidia_status': return window.unsupported ? ['Unavailable', 0] : ['Install', 2000000000];
+            case 'nvidia_status': return ['Unavailable', 0];
             case 'preload_model':
               window.preload = args;
               return 'BiRefNet General · CPU only';
@@ -190,21 +187,9 @@ try {
       assert.ok(await modal.evaluate(el => el.contains(document.activeElement)));
       if (title === 'Settings') {
         const panel = modal.getByRole('tabpanel', { name: 'General' });
-        const install = button('Install NVIDIA acceleration');
-        await install.scrollIntoViewIfNeeded();
+        await modal.getByText(/Automatic NVIDIA installation/).scrollIntoViewIfNeeded();
         assert.ok(await panel.evaluate(el => el.scrollTop > 0 && el.scrollWidth <= el.clientWidth));
-        await install.focus();
-        await page.keyboard.press('Tab');
-        assert.ok(await modal.evaluate(el => el.contains(document.activeElement)));
-        await press('Install NVIDIA acceleration');
-        await focused(button('Cancel'));
         await fits();
-        await press('Accept both and download');
-        await modal.getByRole('progressbar').waitFor();
-        await fits();
-        await page.evaluate(() => window.interrupt());
-        await modal.getByRole('alert').waitFor();
-        await focused(button('Retry NVIDIA setup'));
       }
       if (title === 'Manage models') {
         await modal.getByText('Could not check the model.').waitFor();
@@ -251,9 +236,9 @@ try {
         await page.getByText(/Verified · SHA/).waitFor();
         await focused(page.getByLabel('Model', { exact: true }));
         assert.deepEqual(await groups(), { Installed: ['general'], Available: ['lite', 'portrait', 'extra'], 'Optional refinement': ['matte'] });
-        await page.evaluate(() => { window.unsupported = true; window.capable = true; });
+        await page.evaluate(() => { window.capable = true; });
         await press('Rescan');
-        await modal.getByText(/Optional CUDA setup requires/).waitFor();
+        await modal.getByText(/Automatic NVIDIA installation/).waitFor();
         assert.equal(await modal.getByText('Check connection and retry.').count(), 0);
         await modal.getByText('Recommended · BiRefNet General', { exact: true }).waitFor();
         await modal.getByText(/NVIDIA eligible · CUDA unconfirmed/).waitFor();

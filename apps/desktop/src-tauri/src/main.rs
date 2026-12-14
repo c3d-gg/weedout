@@ -470,9 +470,7 @@ fn main() {
             models::download_model,
             models::cancel_model,
             preload_model,
-            acceleration::nvidia_status,
-            acceleration::cancel_nvidia,
-            acceleration::install_nvidia
+            acceleration::nvidia_status
         ])
         .run(tauri::generate_context!())
         .expect("Could not start Weedout");

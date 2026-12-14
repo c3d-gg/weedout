@@ -1,6 +1,4 @@
 {
-  "CUDA agreement": "https://docs.nvidia.com/cuda/archive/12.9.1/eula/index.html",
-  "cuDNN agreement": "https://docs.nvidia.com/deeplearning/cudnn/backend/latest/reference/eula.html",
   "BiRefNet v1": "https://github.com/ZhengPeng7/BiRefNet/releases/tag/v1",
   "rembg release": "https://github.com/danielgatis/rembg/releases/tag/v0.0.0",
   "rembg upload": "https://github.com/danielgatis/rembg/pull/665",

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { names, descriptions } from './modelCopy';
-  import { accelerationBusy, offlineSetup } from './Acceleration.svelte';
+  import { offlineSetup } from './Acceleration.svelte';
   import { modes } from './Edges.svelte';
   import type { Snippet } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
@@ -13,8 +13,6 @@
   const segmenters = $derived(catalog.filter(item => !item.refinement));
   const selected = $derived(segmenters.find(item => item.id === model));
   const readiness: Record<string, string> = {
-    Install: 'NVIDIA acceleration needs a download.',
-    Repair: 'NVIDIA acceleration needs repair.',
     Verify: 'NVIDIA files verified. GPU use is checked at runtime.',
     Unavailable: 'GPU unavailable. Processing uses CPU.',
   };
@@ -23,7 +21,7 @@
   const status = $derived(selected?.info?.[2]);
   $effect(() => {
     if (!catalog.length || cpu === 'cpu') { gpu = ''; return; }
-    if (offlineSetup.running || offlineSetup.single || accelerationBusy()) { gpu = 'Setup in progress.'; return; }
+    if (offlineSetup.running || offlineSetup.single) { gpu = 'Setup in progress.'; return; }
     let current = true;
     invoke<[string, number]>('nvidia_status')
       .then(([action]) => { if (current) gpu = readiness[action]; })
