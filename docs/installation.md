@@ -9,14 +9,19 @@ in the application folder for the notices shipped with your version.
   under review. You can skip both and use Lite with Standard edges on CPU.
   Keep a copy of [ZhengPeng’s MIT notice](https://github.com/ZhengPeng7/BiRefNet/blob/main/LICENSE)
   with BiRefNet weights. This version does not save it automatically.
-- **v0.1.2** disables those ViTMatte and NVIDIA downloads and
+- **v0.1.2 and v0.1.3** disable those ViTMatte and NVIDIA downloads and
   repairs. Existing verified files still work. New and repaired BiRefNet
   downloads include a separate `.onnx.LICENSE.txt` file beside the weights.
+
+Starting with **v0.1.3**, choose Setup or the Debian package for a Start
+or Applications shortcut. To switch from a portable copy, save your work,
+close Weedout and download the installer directly. Keep the portable folder
+until you have reopened your saved projects in the installed copy.
 
 ## Windows x64 Setup
 
 For releases offering Setup, download `Weedout-VERSION-windows-x64-setup.exe`
-and its matching `.sha256` from [GitHub Releases](https://github.com/c3d-gg/weedout/releases/latest).
+and its matching `.sha256` from [GitHub Releases](https://github.com/c3d-gg/weedout/releases/tag/v0.1.3).
 Replace VERSION with the release number and run these commands in PowerShell
 from the download folder. Stop if the hashes differ, ignoring letter case.
 
@@ -56,7 +61,7 @@ compression, under the [zlib/libpng license](https://nsis.sourceforge.io/License
 ## Ubuntu 24.04 amd64 Debian package
 
 For releases offering a Debian package, download `Weedout-VERSION-ubuntu-amd64.deb`
-and its matching `.sha256` from [GitHub Releases](https://github.com/c3d-gg/weedout/releases/latest).
+and its matching `.sha256` from [GitHub Releases](https://github.com/c3d-gg/weedout/releases/tag/v0.1.3).
 Replace VERSION with the release number and run these commands from the
 download folder. Check that the first command reports `OK`.
 Save your work and close Weedout before installing or updating.
@@ -75,7 +80,7 @@ Applications as your normal user. Find notices in `/usr/lib/weedout`.
 
 ## Portable downloads
 
-Open [GitHub Releases](https://github.com/c3d-gg/weedout/releases/latest).
+Open [GitHub Releases](https://github.com/c3d-gg/weedout/releases/tag/v0.1.3).
 Download the archive for your computer and its matching `.sha256` file
 into the same directory.
 
@@ -85,13 +90,13 @@ into the same directory.
 | Ubuntu amd64 | `-ubuntu-amd64.tar.gz` | Graphical session, WebKitGTK 4.1, GTK 3, OpenSSL, `libdbus-1.so.3`, CA certificates and Zenity for Save PNG |
 
 The retired v0.1.0 packages lacked dependency notices and source instructions.
-Existing users can get corrections for [Windows](https://github.com/c3d-gg/weedout/blob/main/corrections/v0.1.0/windows.md)
-or [Ubuntu](https://github.com/c3d-gg/weedout/blob/main/corrections/v0.1.0/ubuntu.md).
+Existing users can get corrections for [Windows](https://github.com/c3d-gg/weedout/blob/v0.1.3/corrections/v0.1.0/windows.md)
+or [Ubuntu](https://github.com/c3d-gg/weedout/blob/v0.1.3/corrections/v0.1.0/ubuntu.md).
 
 ## Verify and launch
 
 From the download directory, replace `VERSION` below with the version in
-the filename, such as `0.1.1`. Stop if verification fails.
+the filename, such as `0.1.3`. Stop if verification fails.
 
 **Windows** — Run these commands in PowerShell. Compare the hash in
 the first result with the first field in the second, ignoring letter case.
@@ -133,9 +138,13 @@ results before exiting because the desktop may clear them on exit.
 ## Update or remove
 
 Use **Settings → Updates** to check on demand. Startup checks and automatic
-downloads are separate opt-ins. Weedout verifies the matching format for this copy and never launches a
-download. Install verified downloads manually. If the matching file is
-missing or verification fails, keep the current copy and retry later.
+downloads are separate opt-ins. Weedout verifies downloads and leaves
+installation to you.
+In v0.1.3, keep `PACKAGE_FORMAT` beside the executable. It identifies
+which download to offer, even if installed and portable copies share
+settings. If it is missing or incompatible, reinstall or extract the
+complete package again. If the matching file is missing or verification
+fails, keep the current copy and retry later.
 If a file conflicts, inspect it before moving it aside.
 
 For a Debian update, repeat the APT installation above with the new file.

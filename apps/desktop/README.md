@@ -1,6 +1,6 @@
 # Weedout desktop
 
-This guide covers v0.1.2. Weedout v0.1.1
+This guide covers v0.1.3. Weedout v0.1.1
 offers ViTMatte and NVIDIA acquisition and repair and does not save a
 BiRefNet license file. See [setup by version](../../docs/installation.md). For a first
 cutout, see [installation](../../docs/installation.md#first-cutout). For development, see

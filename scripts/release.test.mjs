@@ -5,8 +5,10 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const root = mkdtempSync(join(tmpdir(), 'weedout release '));
 const version = readFileSync('apps/desktop/src-tauri/Cargo.toml', 'utf8').match(/^version = "(.+)"/m)[1];
+assert.equal(readFileSync('Cargo.lock', 'utf8').match(/^name = "weedout"\r?\nversion = "(.+)"/m)?.[1], version);
+assert.equal(readFileSync('docs/release/notes.md', 'utf8').split(/\r?\n/, 1)[0], '# Weedout ' + version);
+const root = mkdtempSync(join(tmpdir(), 'weedout release '));
 const check = (...args) => spawnSync(process.execPath, ['scripts/release.mjs', root, ...args], { encoding: 'utf8' });
 try {
   for (const suffix of ['windows-x64.zip', 'windows-x64-setup.exe', 'ubuntu-amd64.tar.gz', 'ubuntu-amd64.deb']) {

@@ -180,6 +180,8 @@ if (process.argv.includes('--fixtures')) {
       /Review DEPENDENCIES.txt/);
     reject('THIRD_PARTY.md', text => text.replace('/v1.26.0/cmake/patches/', '/main/cmake/patches/'),
       /Review Eigen source/);
+    reject('THIRD_PARTY.md', text => text.replace('/download/v0.1.2/eigen-', '/download/v0.1.3/eigen-'),
+      /Review Eigen source/);
     reject('THIRD_PARTY.md', text => text.replace('2020 Daniel Gatis', ''), /Missing rembg MIT/);
     reject('THIRD_PARTY.md', text => text.replace('Copyright (C) Microsoft Corporation.', ''), /WebView2.*LICENSE/);
     reject('ORT-LICENSE', text => text.slice(0, -50), /Review ORT-LICENSE/);
