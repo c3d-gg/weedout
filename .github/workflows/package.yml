@@ -1,4 +1,4 @@
-name: Portable releases
+name: Desktop releases
 on:
   push:
     tags: ['v*']
@@ -15,6 +15,9 @@ concurrency:
   cancel-in-progress: false
 jobs:
   installed:
+    outputs:
+      windows: ${{ steps.record.outputs.Windows }}
+      linux: ${{ steps.record.outputs.Linux }}
     env:
       RUSTUP_TOOLCHAIN: 1.100.1
     strategy:
@@ -24,19 +27,42 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 75
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24.19.0
+          node-version: 26.15.0
       - run: node scripts/source.mjs
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: rustup toolchain install 1.100.1 --profile minimal
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libssl-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev zenity python3-gi gir1.2-atspi-2.0 at-spi2-core xvfb xauth dbus-x11
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libssl-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev zenity python3-gi gir1.2-atspi-2.0 at-spi2-core xvfb xauth xdotool dbus-x11 dpkg desktop-file-utils
+          dpkg-query -W dpkg desktop-file-utils zenity libwebkit2gtk-4.1-0
+      - name: Provision verified Windows packaging tools
+        if: runner.os == 'Windows'
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl.exe -q -fsSL --retry 3 -o nsis.zip https://github.com/tauri-apps/binary-releases/releases/download/nsis-3.13/nsis-3.13.zip
+          if ((Get-FileHash nsis.zip).Hash -ne 'ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8') { throw 'NSIS checksum' }
+          tar -xf nsis.zip
+          curl.exe -q -fsSL --retry 3 -o 7zip.exe https://github.com/ip7z/7zip/releases/download/26.02/7z2602-x64.exe
+          if ((Get-FileHash 7zip.exe).Hash -ne '6745fa76dc2ea031596d8678f6f6b99c3c1b435b4164a63485adbbc7b8d82ef0') { throw '7-Zip checksum' }
+          7z x 7zip.exe -otools
+          if ($LASTEXITCODE -ne 0) { throw '7-Zip extraction failed' }
+          "$PWD\nsis-3.13" >> $env:GITHUB_PATH
+          "$PWD\tools" >> $env:GITHUB_PATH
+          Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\*' | Select-Object name,pv
+          Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64' | Select-Object Version
+      - if: runner.os == 'Windows'
+        run: |
+          if ((Get-Command 7z.exe).Source -ne "$env:RUNNER_TEMP\tools\7z.exe") { throw 'Unexpected 7-Zip' }
+          7z i
+          node scripts/windows.test.mjs
+      - if: runner.os == 'Linux'
+        run: node scripts/debian.test.mjs
       - run: pnpm install --frozen-lockfile
       - if: runner.os == 'Windows'
         run: pnpm check
@@ -44,34 +70,98 @@ jobs:
         run: pnpm -r build
       - run: node scripts/package.test.mjs
       - run: node scripts/runtime.test.mjs
-      - run: node scripts/package.mjs --fetch-model
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - run: node scripts/release.test.mjs
+      - run: node scripts/package.mjs --fetch-model --rehearse-install
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+      - id: record
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/release.mjs target/package/candidate "$RUNNER_OS" | tee hashes
+          echo "$RUNNER_OS=$(sha256sum hashes | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          {
+            echo "$GITHUB_SHA on $RUNNER_OS $RUNNER_ARCH ${ImageOS:-} ${ImageVersion:-}. See logs for prerequisite versions."
+            echo 'Portable and installed Home, synthetic CPU edits, removal and reinstall passed.'
+            echo 'No physical input, network disconnection, missing-runtime or OS warning coverage.'
+            sed 's/^/    /' hashes
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: portable-${{ runner.os }}
-          path: target/package/Weedout-*
+          name: candidate-${{ runner.os }}
+          path: target/package/candidate/
           if-no-files-found: error
           retention-days: 3
-  publish:
+  rehearsal:
     needs: installed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      manifest: ${{ steps.verify.outputs.manifest }}
+    env:
+      RUSTUP_TOOLCHAIN: 1.100.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.15.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: candidate-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/candidates
+      - id: verify
+        env:
+          WINDOWS: ${{ needs.installed.outputs.windows }}
+          LINUX: ${{ needs.installed.outputs.linux }}
+        run: |
+          set -euo pipefail
+          node scripts/release.mjs "$RUNNER_TEMP/candidates" | tee hashes
+          [[ "$(grep 'windows-x64' hashes | sha256sum | cut -d' ' -f1)" == "$WINDOWS" ]]
+          [[ "$(grep 'ubuntu-amd64' hashes | sha256sum | cut -d' ' -f1)" == "$LINUX" ]]
+          echo "manifest=$(sha256sum hashes | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @weedout/desktop build
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libssl-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev
+          rustup toolchain install 1.100.1 --profile minimal
+          cargo test --locked -p weedout --test updates
+          WEEDOUT_PACKAGES="$RUNNER_TEMP/candidates" cargo test --offline --locked -p weedout --test updates candidate_packages -- --ignored
+          echo 'All four downloaded packages passed synthetic update selection and digest checks.' >> "$GITHUB_STEP_SUMMARY"
+  publish:
+    needs: rehearsal
     if: github.event_name == 'push' || (inputs.publish && github.ref == 'refs/heads/main')
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           sparse-checkout: |
             /docs/release/README.md
             /docs/release/notes.md
           sparse-checkout-cone-mode: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: portable-*
+          pattern: candidate-*
           merge-multiple: true
-          path: packages
-      - name: Verify both packages and publish together
-        working-directory: packages
+          path: ${{ runner.temp }}/candidates
+      - name: Match the rehearsed bytes
+        env:
+          MANIFEST: ${{ needs.rehearsal.outputs.manifest }}
+        run: |
+          set -euo pipefail
+          export LC_ALL=C
+          shopt -s dotglob
+          (cd "$RUNNER_TEMP/candidates" && sha256sum -- *) | tee hashes
+          [[ "$(sha256sum hashes | cut -d' ' -f1)" == "$MANIFEST" ]]
+      - name: Publish all four packages and checksums together
+        working-directory: ${{ runner.temp }}/candidates
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -82,8 +172,8 @@ jobs:
           [[ ${#win[@]} == 1 && ${win[0]} =~ ^Weedout-([0-9]+\.[0-9]+\.[0-9]+)-windows-x64\.zip$ ]]
           version="${BASH_REMATCH[1]}"
           tag="v$version"
-          [[ "$(head -n 1 ../docs/release/notes.md)" == "# Weedout $version" ]]
-          grep -Fxq "Publication approved for $tag" ../docs/release/README.md || {
+          [[ "$(head -n 1 "$GITHUB_WORKSPACE/docs/release/notes.md")" == "# Weedout $version" ]]
+          grep -Fxq "Publication approved for $tag" "$GITHUB_WORKSPACE/docs/release/README.md" || {
             echo "Review release notes and obtain maintainer authorization per docs/release/README.md."
             exit 1
           }
@@ -91,7 +181,6 @@ jobs:
             echo "Maintainer review must cover this exact release commit."
             exit 1
           }
-          linux="Weedout-$version-ubuntu-amd64.tar.gz"
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             [[ "$GITHUB_REF_NAME" == "$tag" ]]
           else
@@ -101,9 +190,5 @@ jobs:
               exit 1
             fi
           fi
-          for file in "${win[0]}" "$linux"; do
-            [[ -s "$file" && -f "$file.sha256" ]]
-            sha256sum "$file" | diff - <(tr -d '\r' < "$file.sha256")
-          done
-          gh release create "$tag" "${win[0]}" "${win[0]}.sha256" "$linux" "$linux.sha256" \
-            --target "$GITHUB_SHA" --title "Weedout $version" --notes-file ../docs/release/notes.md
+          gh release create "$tag" Weedout-* \
+            --target "$GITHUB_SHA" --title "Weedout $version" --notes-file "$GITHUB_WORKSPACE/docs/release/notes.md"

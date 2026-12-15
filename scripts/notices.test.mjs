@@ -5,7 +5,7 @@ import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync }
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-// Inspect an extracted portable distribution, including builds made outside CI.
+// Inspect an extracted application payload, including builds made outside CI.
 const read = path => readFileSync(path, 'utf8').replaceAll('\r\n', '\n');
 const inputsOnly = process.argv[2] === '--inputs';
 const root = inputsOnly ? '.' : process.argv[2];
@@ -47,7 +47,7 @@ for (const [heading, digest] of [
 reviewed('Cargo.lock', read('Cargo.lock').replace(/^name = "weedout"\nversion = ".*"$/m, 'name = "weedout"'),
   '2b5106eb926a97756806a20b64eccfd8fa0a0907d277d481bd29319089e337fc');
 reviewed('pnpm-lock.yaml', read('pnpm-lock.yaml'),
-  '88c69dee34bf7ae21517e2606764188df1ef3af7ae5db6f162238c465e7b256b');
+  '76508aaff970ad991e5dae4f9b6e6b9411c4d399d72450850f7b2fbb34f2d1ec');
 
 const manifest = 'crates/acceleration/src/cuda.json';
 reviewed(manifest, read(manifest),
@@ -136,6 +136,17 @@ const expected = new Set([windows ? 'weedout.exe' : 'weedout', 'DEPENDENCIES.txt
   'LICENSE.shadcn-svelte.md', 'UI-README.md', 'PyMatting-LICENSE', 'ORT-LICENSE', 'ORT-ThirdPartyNotices.txt',
   ...(windows ? ['onnxruntime.dll', 'onnxruntime_providers_shared.dll']
     : ['libonnxruntime.so', 'libonnxruntime_providers_shared.so'])]);
+const options = process.argv.slice(3).filter(arg => arg !== '--fixtures');
+const common = options[0] === '--common';
+const format = options.length ? options[1] : windows ? 'zip' : 'tar.gz';
+if (common) {
+  assert.deepEqual(options, ['--common']);
+} else {
+  if (options.length) assert.deepEqual(options, ['--format', format]);
+  assert.ok((windows ? ['zip', 'setup'] : ['tar.gz', 'deb']).includes(format), 'Invalid package format');
+  expected.add('PACKAGE_FORMAT');
+  assert.equal(readFileSync(join(root, 'PACKAGE_FORMAT'), 'utf8'), format + '\n', 'Incorrect package marker');
+}
 for (const entry of readdirSync(root, { withFileTypes: true })) {
   assert.ok(entry.isFile() && expected.delete(entry.name),
     'Unexpected portable file or directory. Remove ' + entry.name);
@@ -150,7 +161,7 @@ if (process.argv.includes('--fixtures')) {
     const changed = change ? change(original) : 'unexpected payload';
     assert.notEqual(changed, original, 'Update fixture for ' + file);
     writeFileSync(path, changed);
-    const result = spawnSync(process.execPath, [process.argv[1], dir], { encoding: 'utf8' });
+    const result = spawnSync(process.execPath, [process.argv[1], dir, ...options], { encoding: 'utf8' });
     assert.equal(result.status, 1, 'Expected rejection of changed ' + file + ' ' + reason);
     assert.match(result.stderr, reason);
     if (change) writeFileSync(path, original);
@@ -159,6 +170,7 @@ if (process.argv.includes('--fixtures')) {
 
   try {
     cpSync(root, dir, { recursive: true });
+    if (!common) reject('PACKAGE_FORMAT', () => 'unknown\n', /Incorrect package marker/);
     reject('THIRD_PARTY.md', text => text.replace('ZhengPeng published', ''), /Review Model downloads/);
     reject('THIRD_PARTY.md', text => text.replace('ad6f5853fba0ca0d', 'ad6f5853fba0ca0e'),
       /Review Optional Windows x64 acceleration/);
@@ -167,6 +179,8 @@ if (process.argv.includes('--fixtures')) {
     reject('DEPENDENCIES.txt', text => text.replace('/option-ext/0.2.0/download', '/option-ext/0.1.0/download'),
       /Review DEPENDENCIES.txt/);
     reject('THIRD_PARTY.md', text => text.replace('/v1.26.0/cmake/patches/', '/main/cmake/patches/'),
+      /Review Eigen source/);
+    reject('THIRD_PARTY.md', text => text.replace('/download/v0.1.2/eigen-', '/download/v0.1.3/eigen-'),
       /Review Eigen source/);
     reject('THIRD_PARTY.md', text => text.replace('2020 Daniel Gatis', ''), /Missing rembg MIT/);
     reject('THIRD_PARTY.md', text => text.replace('Copyright (C) Microsoft Corporation.', ''), /WebView2.*LICENSE/);

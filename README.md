@@ -27,18 +27,26 @@ background and edge refinement to preserve fine details like hair.
 
 ## Download
 
-Get the archive for your computer and its matching `.sha256` file from
-[GitHub Releases](https://github.com/c3d-gg/weedout/releases/latest).
-[Verify the download](docs/installation.md#verify-and-launch) and extract
-the **entire folder** before opening Weedout.
+Choose the installer for your computer from
+[GitHub Releases](https://github.com/c3d-gg/weedout/releases/latest)
+when available. Download its matching `.sha256` file and
+[verify it before opening](docs/installation.md).
 
-| Platform | Download | Launch |
+| Platform | Recommended installer | Portable alternative |
 | --- | --- | --- |
-| Windows x64 | `-windows-x64.zip` | Double-click `weedout.exe` |
-| Ubuntu amd64 | `-ubuntu-amd64.tar.gz` | Run `./weedout` in the extracted folder |
+| Windows x64 | [Setup](docs/installation.md#windows-x64-setup) (`-windows-x64-setup.exe`) | `-windows-x64.zip` |
+| Ubuntu 24.04 amd64 | [Debian package](docs/installation.md#ubuntu-2404-amd64-debian-package) (`-ubuntu-amd64.deb`) | `-ubuntu-amd64.tar.gz` |
 
-See the [installation guide](docs/installation.md) for system requirements,
-updates and removal.
+Run Setup for your Windows account or install the local Debian package
+with APT. Open Weedout from Start or Applications. For releases with
+[portable downloads](docs/installation.md#portable-downloads) only,
+extract the entire folder. All formats include the CPU runtime.
+Download Lite separately in **Models** before going offline.
+
+**Settings → Updates** offers the same format. Save and close Weedout
+before installing a verified update yourself. See the
+[installation guide](docs/installation.md) for prerequisites, signing,
+removal and retained data.
 
 We retired the v0.1.0 downloads because the packages lacked dependency notices
 and source instructions. If you already have a copy, use the
@@ -83,10 +91,10 @@ for storage locations and help with interrupted saves.
 - Switch to **Mask** to inspect fine details. Try different
   [preview backgrounds](apps/desktop/README.md#photo-inspection) to spot
   halos around hair or fur.
-- The portable app includes the CPU runtime. On Windows, Automatic can
+- On Windows, Automatic can
   use [existing verified NVIDIA libraries](crates/acceleration/README.md).
   Weedout v0.1.1 offers NVIDIA installation and repair and
-  ViTMatte downloads and repair. Weedout v0.1.2 disables these
+  ViTMatte downloads and repair. Versions 0.1.2 and 0.1.3 disable these
   options pending review. See [setup by version](docs/installation.md)
   for BiRefNet license files and CPU use.
 - Model downloads and update checks use the

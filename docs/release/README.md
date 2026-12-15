@@ -1,6 +1,16 @@
-# Portable releases
+# Desktop releases
 
-Publication approved for v0.1.2
+Publication approved for v0.1.3
+
+On 14 December 2026 the maintainer authorized merging to main and releasing
+v0.1.3 once all CI passes and the pull request is ready. The final main
+commit still requires review and an exact `REVIEWED_RELEASE_SHA` match.
+
+For v0.1.3 we downloaded the [preserved Eigen ZIP](https://github.com/c3d-gg/weedout/releases/download/v0.1.2/eigen-1d8b82b0740839c0de7f1242a3585e3390ff5f33.zip)
+from v0.1.2 and verified SHA-256
+`6a60d76351f97132669daeeb721d6bf14b008101883ad2d687a3201c5c461eb0`.
+Keep this source available at its existing URL. The eight new release
+files consist of four packages and their checksums.
 
 Start with a rehearsal. Review the [distribution audit](audit.md),
 [open checks](verification.md) and [release notes](notes.md) before
@@ -13,14 +23,15 @@ Use a fresh checkout or a reviewed source export on a disposable x64
 machine. Run these commands at its root. No Git history, credentials,
 GPU, system ONNX installation or personal files are needed.
 
-- Both platforms use Node 24.19.0, pnpm 11.20.0, Rust 1.100.1, curl and tar.
+- Both platforms use Node 26.15.0, pnpm 12.29.0, Rust 1.100.1, curl and tar.
   Windows needs the MSVC toolchain, Windows SDK, built-in bsdtar, Windows
   PowerShell and an interactive desktop. Use the Windows build prerequisites
-  in [development](../development.md).
+  in [development](../development.md) and [Windows packaging tools](windows.md)
+  including NSIS 3.13 and 7-Zip 26.02 x64 on PATH.
 - On Ubuntu 24.04 amd64 use the GNU Rust toolchain and provision
   `build-essential pkg-config curl unzip libwebkit2gtk-4.1-dev libssl-dev
   libxdo-dev libayatana-appindicator3-dev librsvg2-dev zenity python3-gi
-  gir1.2-atspi-2.0 at-spi2-core xvfb xauth dbus-x11`. Python and AT-SPI
+  gir1.2-atspi-2.0 at-spi2-core xvfb xauth xdotool dbus-x11 dpkg desktop-file-utils`. Python and AT-SPI
   inspect the rendered window during testing only.
 
 ```sh
@@ -29,6 +40,9 @@ node scripts/notices.test.mjs --inputs
 pnpm install --frozen-lockfile
 pnpm -r build
 node scripts/package.test.mjs
+node scripts/release.test.mjs
+# Windows: node scripts/windows.test.mjs
+# Ubuntu: node scripts/debian.test.mjs
 node scripts/runtime.test.mjs
 node scripts/package.mjs --fetch-model
 ```
@@ -47,21 +61,69 @@ To repeat offline with the dependencies and downloads cached, disconnect
 the test machine, set `CARGO_NET_OFFLINE=true` and run
 `node scripts/package.mjs` without the download flag. Add `--debug`
 for a quicker rehearsal. The default builds the locked release profile.
-The [Portable releases workflow](../../.github/workflows/package.yml) tests
-both packages before publication. Tool versions and input hashes are pinned.
-OS packages and archive timestamps can change between runs. The archive
-includes [installation instructions](../installation.md) as `PACKAGING.md`.
+The [Desktop releases workflow](../../.github/workflows/package.yml) pins
+the NSIS ZIP from Tauri's binary mirror and the upstream 7-Zip x64
+installer by SHA-256. It extracts the tools on the disposable builder.
+OS packages and timestamps can change between runs.
 
-Keep only a passing `target/package/Weedout-*.zip` or
-`Weedout-*.tar.gz` and its matching `.sha256`. Never distribute the cache
-directory. Verify the checksum with Get-FileHash or sha256sum. The script
-extracts into a new folder, compares every installed file to staging,
-launches Home with isolated storage, then runs a separate Rust integration
-test beside those same libraries. It verifies the CPU fallback reason,
-processes generated pixels, restores and erases, writes a full-size PNG,
-reopens from the Library and checks identical pixels. The test executable,
-model and NVIDIA files stay outside the archive. Uninstall removes
-only the new program directory and checks a neighboring sentinel file.
+### Rehearse without publishing
+
+Run **Desktop releases** on the candidate branch with **Publish** unchecked.
+For the CLI, substitute a branch already available on GitHub.
+
+```sh
+gh workflow run package.yml --ref BRANCH -f publish=false
+```
+
+Confirm the run's head SHA before using its results. Only the hosted
+workflow uses `--rehearse-install`. It changes real OS registrations.
+Never run that command on a personal computer. Each job builds once,
+verifies notices and source references, and compares every application
+file and format marker to the common payload. Both formats include the
+[installation guide](../installation.md) as `PACKAGING.md`. Keep caches,
+test probes and Lite outside the candidate directory.
+
+The Windows job cancels Setup once, then checks Setup, the Start shortcut,
+Installed apps metadata and the registered uninstaller. Ubuntu uses APT
+and verifies dpkg status, the launcher and icon. Both launch the installed
+app through its registered shortcut or desktop entry and run the portable
+executable directly. In a separate isolated profile for each format, the
+app shows a saved synthetic project and changes the Library preference.
+The installer jobs remove and reinstall the same bytes, checking the
+Library, model, license, PNG and an unrelated file across both operations.
+The app then checks the preference and reopens the cutout. On Linux the
+test opens and cancels the native Save PNG dialog and checks the host and
+observed WebKit exit codes. Both jobs repeat the restart for portable copies.
+A separate Rust probe beside copies of the verified libraries uses the
+same Library and verified Lite file as the app. It exercises private import,
+Automatic fallback, CPU mode, erase, undo, restore, Library save and
+pixel-identical PNG reopen without fetching weights again.
+
+Download both three-day workflow artifacts (`candidate-Windows` and
+`candidate-Linux`) into one empty directory. Run
+`node scripts/release.mjs DIRECTORY` from the same checkout. Compare all
+eight hashes with the job summaries. The rehearsal job does this on the
+downloaded outputs and runs the [update rehearsal](#update-rehearsal).
+Save the summaries, tool logs, revision and manual observations with
+the audit. Hosted runners stay connected. They cannot establish physical
+menu behavior, OS warnings, completing native saves, disconnected operation or
+missing-prerequisite recovery. Complete the guest checks below.
+
+On Ubuntu run `node scripts/debian.test.mjs` to check a synthetic package
+with dpkg-deb and desktop-file-validate. The Linux packager also extracts
+the final `.deb` and verifies `/usr/lib/weedout` against the same reviewed
+payload as the tarball. The only additions are the Debian control record,
+the desktop entry and the existing 512 px leaf icon. These are project
+materials covered by the Weedout MIT license. No maintainer scripts,
+packaging tools or third-party helpers ship with the app.
+
+On a disposable Ubuntu 24.04 desktop, follow the [APT instructions](../installation.md).
+Start with Zenity absent and repositories unavailable, check that APT reports
+the missing dependency, then restore repository access and retry. Compare
+`dpkg-deb -c` with installed paths and check that one Weedout launcher opens
+the app as a normal user. After the editing checks, remove `weedout` and
+reinstall the same file. Verify one registration, preserved Library projects,
+preferences, verified models and exports, and untouched unrelated files.
 
 ## Required acceptance on each platform
 
@@ -69,7 +131,8 @@ Repeat on the exact candidate revision and on the final workflow outputs.
 Use clean disposable VMs with synthetic test data. Keep clipboard history
 and host folder sharing disabled.
 
-On Windows, run the isolated restart journey against the extracted ZIP
+Follow the [Windows checklist](windows.md). Run the isolated restart
+journey against Setup and the extracted ZIP
 before testing defaults inside a disposable VM. From the source checkout, run
 `pnpm --filter @weedout/desktop exec node tests/window.mjs "C:\path\to\weedout.exe"`
 with the absolute installed path. Repeat with mixed display scales and
@@ -79,31 +142,33 @@ Weedout and WebKit child exit status separately after opening a saved
 cutout and closing. A successful export can precede a shutdown crash.
 
 1. Record OS, tools, commit or source inventory, package SHA-256 and
-   prerequisite versions. Set up dummy unrelated files and a simulated
-   older installation. Record hashes and monitor file access for both.
-2. Install the archive, launch with no overrides and confirm the Library
+   prerequisite versions. Set up unrelated sentinel files.
+   Record hashes and monitor access. Use only this candidate.
+2. Install or extract each format, launch with no overrides and confirm the Library
    is empty. In Models, check source and size, download Lite and wait for
    SHA-256 verification. Disconnect networking and restart.
-3. Enable Library saving, import a generated test PNG and remove the
+3. Import a generated test PNG privately and remove the
    background on Automatic without NVIDIA installed. Check the visible CPU
    fallback reason and repeat on CPU only. Zoom, erase, undo and restore.
 4. Save to a new PNG using the native dialog. Verify source dimensions
-   and transparency, wait for saved status, exit and reopen offline.
+   and transparency, choose Save to Library, wait for saved status, exit and reopen offline.
    Compare the reopened export pixel for pixel. Uninstall. Verify that
-   exports and saved projects remain, and that unrelated and simulated
-   old files had no access or changes.
+   exports and saved projects remain, and that unrelated files remain untouched.
+   Reinstall the same package and check the launcher, model and saved work.
 5. Record failures and skips. Review the final dependency licenses,
    notices and source obligations separately for each binary. Include
    the project MIT license, rembg, shadcn-svelte, PyMatting, both ONNX notices
-   and `DEPENDENCIES.txt`. Run `node scripts/notices.test.mjs <extracted-folder>`
+   and `DEPENDENCIES.txt`. Run `node scripts/notices.test.mjs <app-folder> --format FORMAT`
    from the matching checkout to repeat the attribution check against
-   the extracted archive. Append `--fixtures` to also test damaged copies.
+   the extracted application directory. Use `setup` for the Setup `app` folder,
+   `deb` for Debian's `usr/lib/weedout`, or `zip` or `tar.gz` for portable copies.
+   Append `--fixtures` to also test damaged copies.
    The source attribution index alone cannot clear binary distribution.
 
 ## Reviewing a notice failure
 
 Contributor CI checks both lockfiles, the CUDA manifest and the reviewed
-source, SDK, model and acceleration sections of `THIRD_PARTY.md` offline. Both portable jobs check the
+source, SDK, model and acceleration sections of `THIRD_PARTY.md` offline. Both platform jobs check the
 extracted files and exercise omissions, stale links, changed versions,
 weights and NVIDIA libraries on a temporary copy before upload.
 Publication depends on both jobs passing.
@@ -119,19 +184,19 @@ live source verification and licensing decisions separately in the audit.
 
 ## Update rehearsal
 
-On each x64 target use an empty disposable directory in `scratch` and
-the absolute directory containing both candidate archives and sidecars
-in `archives`. Independently compare lengths and hashes with the build
-record. From the candidate checkout in Bash with cached dependencies run
+Run `cargo test --locked -p weedout --test updates` for four-format synthetic
+metadata, interrupted transfers, digest failures and file conflicts. For a
+candidate rehearsal, independently compare lengths and hashes with the build
+record. Set `WEEDOUT_PACKAGES` to the absolute directory containing all four
+current packages and their SHA-256 sidecars. From the candidate checkout run
 
 ```sh
-git -c core.autocrlf=false archive bf20dbff85950fa889767d88405e9aba83581918 | tar -x -C "$scratch"
-cat scripts/update-fixture.rs >> "$scratch/apps/desktop/src-tauri/src/updates.rs"
-(cd "$scratch" && WEEDOUT_ARCHIVES="$archives" cargo test --release --offline --locked -p weedout --bin weedout updates::)
+cargo test --release --offline --locked -p weedout --test updates candidate_packages -- --ignored
 ```
 
-The test derives synthetic metadata from sidecars and lengths and exercises
-tagged selection and saving with local streams and temporary destinations.
+The test uses a synthetic newer tag and asset names with the current files’
+lengths and sidecar digests. It streams the unchanged candidate bytes into
+temporary Downloads without executing them.
 Production reads GitHub asset digests. Run the [desktop tests](../../apps/desktop/tests/updates.mjs)
 separately for opt-in, offline and private editing behavior with a simulated
 Tauri bridge. Neither test exercises the shipped executable over HTTPS.
@@ -145,7 +210,7 @@ Never redirect host traffic or use personal data.
 
 Review paths, lockfiles, fixtures, binaries and notices. Run the
 [inventory and contributor checks](../../CONTRIBUTING.md) before [packaging](#build-and-rehearse-locally).
-Confirm the desktop Cargo version and lockfile agree. Use **Portable releases**
+Confirm the desktop Cargo version and lockfile agree. Use **Desktop releases**
 with **Publish** unchecked for a rehearsal. Ordinary main pushes run CI.
 Record revision, OS, prerequisites, hashes, coverage and limitations.
 Review [release notes](notes.md) against the exact candidate,
@@ -161,14 +226,36 @@ variable after publication or withdrawal and reset the line to pending
 when preparing the next candidate. Rehearsals need neither approval.
 
 On approval use the reviewed main revision with **Publish** selected or
-push its matching stable vX.Y.Z tag. Both jobs build and test packages.
-Verify actual workflow outputs since rebuilds can change hashes. Only
-the publish job writes releases. Publish the tested archives and checksums
-with prerequisites and limitations. Never upload caches, profiles, models
-or NVIDIA files. Re-download both, verify hashes against sidecars and
-GitHub digests, check latest metadata names and sizes and repeat Settings
-→ Updates from the prior version in isolated guests. Verify downloaded
-bytes and preservation, then confirm the new build is current.
+push its matching stable vX.Y.Z tag. The publish job requires the
+successful rehearsal and rechecks its full SHA-256 manifest before
+uploading just the eight files. Never upload caches, profiles, models or
+NVIDIA files.
+
+### After authorized publication
+
+From the reviewed checkout on Ubuntu, set `tag` to the published stable
+tag. Download the latest release into a fresh directory and check all
+eight files against GitHub digests, sizes, the sidecars and the saved
+workflow hashes. Stop on any discrepancy.
+
+```bash
+set -euo pipefail
+repo=c3d-gg/weedout
+dir=$(mktemp -d)
+gh api "repos/$repo/releases/latest" > "$dir/latest.json"
+jq -e --arg tag "$tag" '.tag_name == $tag' "$dir/latest.json"
+gh release download "$tag" -R "$repo" -D "$dir/packages"
+node scripts/release.mjs "$dir/packages" | tee "$dir/hashes"
+jq -r '.assets[] | (.digest | sub("^sha256:"; "")) + "  " + .name' "$dir/latest.json" |
+  LC_ALL=C sort -k2 | diff - "$dir/hashes"
+jq -r '.assets[] | "\(.size)  \(.name)"' "$dir/latest.json" | LC_ALL=C sort -k2 |
+  diff - <(cd "$dir/packages" && stat -c '%s  %n' * | LC_ALL=C sort -k2)
+```
+
+Repeat the [guest checks](#required-acceptance-on-each-platform) and
+[update rehearsal](#update-rehearsal) on those bytes. Check that Settings
+reports the published build as current over HTTPS. Record observed warnings,
+installation results, retained data and limitations in the audit.
 
 ## Candidate scope
 

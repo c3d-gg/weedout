@@ -4,6 +4,14 @@
 [audit record](#published-v010). Keep the original packages for review only.
 Never rewrite history to satisfy the original [#24](https://github.com/c3d-gg/weedout/issues/24) gates.
 
+## CI toolchain review after v0.1.2
+
+pnpm 12.29.0 prepended a separate lockfile document for pnpm and its
+16 platform binaries. All 17 integrity hashes matched the npm registry,
+which lists each package as MIT. These tools run during development and
+CI. They are absent from the desktop payload. The application lockfile
+document is unchanged, so the distributed dependency credits stay the same.
+
 ## v0.1.2 distribution decision
 
 **Approved for v0.1.2.** On 14 December 2026 the maintainer authorized
@@ -524,6 +532,16 @@ five correct exports and zero foreground exit codes, with SIGABRT on
 run 3 and SIGSEGV on runs 4 and 5 in the web process. This predates the
 candidate here. The cause and impact on clean Ubuntu remain unresolved.
 Do not treat the foreground exit code alone as a clean shutdown.
+
+**Installer review rehearsal (#67, #70).** An offline WSL2 Ubuntu 26.04
+Xvfb run from the review worktree based on `4b9afda` reproduced this
+failure with Lite present. The portable restart passed. In a separate
+bubblewrap session the extracted Debian app was mounted read-only at
+`/usr/lib/weedout` and launched via its desktop entry. After reopening
+the synthetic cutout and cancelling Zenity, the web process exited with
+SIGSEGV three times and SIGABRT twice over five closes. Weedout exited
+zero. The new check rejects these exits. This was neither an APT install
+nor a clean Ubuntu 24.04 acceptance run.
 
 **Shutdown isolation · #52 and #22.** Rechecked the same v0.1.1 tarball
 from a fresh extraction in private WSL X11. One of five matching exports

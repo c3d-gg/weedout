@@ -1,21 +1,86 @@
 # Install Weedout
 
-Weedout runs from an extracted folder. Each download includes the CPU
+Weedout runs from an installed or extracted folder. Each download includes the CPU
 runtime. Download background removal models separately. See `THIRD_PARTY.md`
-in the archive for the notices shipped with your version.
+in the application folder for the notices shipped with your version.
 
 - **v0.1.1** offers ViTMatte download and repair and, on
   supported Windows PCs, NVIDIA installation and repair. Those terms are
   under review. You can skip both and use Lite with Standard edges on CPU.
   Keep a copy of [ZhengPeng’s MIT notice](https://github.com/ZhengPeng7/BiRefNet/blob/main/LICENSE)
   with BiRefNet weights. This version does not save it automatically.
-- **v0.1.2** disables those ViTMatte and NVIDIA downloads and
+- **v0.1.2 and v0.1.3** disable those ViTMatte and NVIDIA downloads and
   repairs. Existing verified files still work. New and repaired BiRefNet
   downloads include a separate `.onnx.LICENSE.txt` file beside the weights.
 
-## Choose a download
+Starting with **v0.1.3**, choose Setup or the Debian package for a Start
+or Applications shortcut. To switch from a portable copy, save your work,
+close Weedout and download the installer directly. Keep the portable folder
+until you have reopened your saved projects in the installed copy.
 
-Open [GitHub Releases](https://github.com/c3d-gg/weedout/releases/latest).
+## Windows x64 Setup
+
+For releases offering Setup, download `Weedout-VERSION-windows-x64-setup.exe`
+and its matching `.sha256` from [GitHub Releases](https://github.com/c3d-gg/weedout/releases/tag/v0.1.3).
+Replace VERSION with the release number and run these commands in PowerShell
+from the download folder. Stop if the hashes differ, ignoring letter case.
+
+```powershell
+Get-FileHash -Algorithm SHA256 Weedout-VERSION-windows-x64-setup.exe
+Get-Content Weedout-VERSION-windows-x64-setup.exe.sha256
+```
+
+Save your work, close Weedout and open Setup as your normal Windows user.
+Setup is unsigned. Windows may show an unknown publisher or SmartScreen
+warning. Stop if the source or checksum is unexpected. If prompted for prerequisites, install the
+[WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)
+or [Visual C++ x64 Redistributable](https://aka.ms/vc14/vc_redist.x64.exe)
+from Microsoft and choose **Retry**. Use the latest x64 v14 runtime. Setup
+checks for at least 14.44 and shows the required version if the build needs
+a newer runtime. Setup never downloads prerequisites.
+
+Setup and removal require Windows PowerShell 5.1 to run a local, unsigned
+script from temporary storage. They request RemoteSigned for that process
+only. Enforced Group Policy still applies. If PowerShell cannot start or
+policy blocks the ownership check, contact your administrator. Leave policy
+settings in place. The portable ZIP needs no Setup script.
+
+Open **Weedout** from Start. Find the app and notices in
+`%LOCALAPPDATA%\Programs\Weedout\app`. To update or repair, close Weedout
+and run the verified Setup again. Setup and removal check the existing files
+and Start shortcut against the installation record. If ownership cannot be
+confirmed, preserve any unrelated files and move conflicting replacements
+aside before retrying. To remove it, close Weedout and choose
+**Settings → Apps → Installed apps → Weedout → Uninstall**. Library projects,
+preferences, models and exports remain available after reinstalling.
+
+Setup and its uninstaller use [NSIS](https://nsis.sourceforge.io/) 3.13
+(© 1999–2026 Contributors), including its temporary System plug-in and zlib
+compression, under the [zlib/libpng license](https://nsis.sourceforge.io/License).
+
+## Ubuntu 24.04 amd64 Debian package
+
+For releases offering a Debian package, download `Weedout-VERSION-ubuntu-amd64.deb`
+and its matching `.sha256` from [GitHub Releases](https://github.com/c3d-gg/weedout/releases/tag/v0.1.3).
+Replace VERSION with the release number and run these commands from the
+download folder. Check that the first command reports `OK`.
+Save your work and close Weedout before installing or updating.
+
+```sh
+sha256sum -c Weedout-VERSION-ubuntu-amd64.deb.sha256
+sudo apt install ./Weedout-VERSION-ubuntu-amd64.deb
+```
+
+This local package has no publisher signature or signed Weedout APT
+repository. Verify the sidecar before giving APT permission to install it.
+APT installs missing dependencies, including Zenity for Save PNG. If APT
+cannot fetch them, restore access to the Ubuntu repositories, run
+`sudo apt update` and retry the install command. Open **Weedout** from
+Applications as your normal user. Find notices in `/usr/lib/weedout`.
+
+## Portable downloads
+
+Open [GitHub Releases](https://github.com/c3d-gg/weedout/releases/tag/v0.1.3).
 Download the archive for your computer and its matching `.sha256` file
 into the same directory.
 
@@ -25,13 +90,13 @@ into the same directory.
 | Ubuntu amd64 | `-ubuntu-amd64.tar.gz` | Graphical session, WebKitGTK 4.1, GTK 3, OpenSSL, `libdbus-1.so.3`, CA certificates and Zenity for Save PNG |
 
 The retired v0.1.0 packages lacked dependency notices and source instructions.
-Existing users can get corrections for [Windows](https://github.com/c3d-gg/weedout/blob/main/corrections/v0.1.0/windows.md)
-or [Ubuntu](https://github.com/c3d-gg/weedout/blob/main/corrections/v0.1.0/ubuntu.md).
+Existing users can get corrections for [Windows](https://github.com/c3d-gg/weedout/blob/v0.1.3/corrections/v0.1.0/windows.md)
+or [Ubuntu](https://github.com/c3d-gg/weedout/blob/v0.1.3/corrections/v0.1.0/ubuntu.md).
 
 ## Verify and launch
 
 From the download directory, replace `VERSION` below with the version in
-the filename, such as `0.1.1`. Stop if verification fails.
+the filename, such as `0.1.3`. Stop if verification fails.
 
 **Windows** — Run these commands in PowerShell. Compare the hash in
 the first result with the first field in the second, ignoring letter case.
@@ -73,10 +138,22 @@ results before exiting because the desktop may clear them on exit.
 ## Update or remove
 
 Use **Settings → Updates** to check on demand. Startup checks and automatic
-downloads are separate opt-ins. A verified download still needs manual
-extraction. If a file conflicts, inspect it before moving it aside.
+downloads are separate opt-ins. Weedout verifies downloads and leaves
+installation to you.
+In v0.1.3, keep `PACKAGE_FORMAT` beside the executable. It identifies
+which download to offer, even if installed and portable copies share
+settings. If it is missing or incompatible, reinstall or extract the
+complete package again. If the matching file is missing or verification
+fails, keep the current copy and retry later.
+If a file conflicts, inspect it before moving it aside.
 
-Extract each update into a fresh folder alongside the previous version.
+For a Debian update, repeat the APT installation above with the new file.
+To remove the installed app and launcher, save your work, close Weedout and
+run `sudo apt remove weedout`. Your Library, preferences, models and exports
+stay in your account.
+
+For portable copies, extract each update into a fresh folder alongside
+the previous version.
 Check that your saved projects reopen before removing the old program
 folder. Removing the program folder leaves Library projects, exports,
 preferences and models stored outside it intact.
