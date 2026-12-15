@@ -96,7 +96,7 @@ policy:
   SetErrorLevel 2
   Quit
 conflict:
-  MessageBox MB_ICONSTOP "Cannot confirm ownership. Check Installed apps, the Weedout folder and Start shortcut. Check disk space, permissions and Windows PowerShell policy." /SD IDOK
+  MessageBox MB_ICONSTOP "Cannot confirm ownership. Check Installed apps, the Weedout folder, Start shortcut and Windows PowerShell policy." /SD IDOK
   SetErrorLevel 2
   Quit
 readyToChange:
@@ -107,6 +107,10 @@ readyToChange:
   ClearErrors
   ExecWait '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -WindowStyle Hidden -File "$PLUGINSDIR\ownership.ps1" ${Mode} "$INSTDIR" "${LINK}" "$PLUGINSDIR\stage"' $0
   IfErrors policy
+  ${If} $0 == 3
+    MessageBox MB_ICONSTOP "Could not install the files or Start shortcut. Check disk space and permissions, close Weedout and run Setup again." /SD IDOK
+    Abort
+  ${EndIf}
   StrCmp $0 0 0 conflict
 !macroend
 
@@ -132,9 +136,14 @@ install:
   IfErrors 0 +2
   Abort "Could not write application files. Free up space and run Setup again."
   WriteUninstaller "$PLUGINSDIR\stage\Uninstall.exe"
-  IfErrors conflict
+  ${If} ${Errors}
+    MessageBox MB_ICONSTOP "Could not write Uninstall.exe. Check temporary folder permissions and free space, then run Setup again." /SD IDOK
+    Abort
+  ${EndIf}
   SetOutPath "$TEMP"
   !insertmacro Ownership $9
+register:
+  ClearErrors
   WriteRegStr HKCU "${ARP}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${ARP}" "DisplayName" "Weedout"
   WriteRegStr HKCU "${ARP}" "DisplayVersion" "${VERSION}"
@@ -142,8 +151,10 @@ install:
   WriteRegStr HKCU "${ARP}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegDWORD HKCU "${ARP}" "NoModify" 1
   WriteRegDWORD HKCU "${ARP}" "NoRepair" 1
-  IfErrors 0 +2
-  Abort "Could not register Weedout. Close Weedout and run Setup again."
+  IfErrors 0 registered
+  MessageBox MB_RETRYCANCEL "Weedout files were installed but registration in Installed apps failed. Check registry permissions and retry." /SD IDCANCEL IDRETRY register
+  Abort "Registration incomplete. Check the Weedout folder, Start shortcut and Installed apps before running Setup again."
+registered:
 SectionEnd
 
 Section "Uninstall"

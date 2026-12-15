@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, realpathSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, realpathSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { applicationPayload } from './payload.mjs';
@@ -61,18 +61,22 @@ try {
     '-File', join(work, 'ownership.ps1'), 'Fresh', empty, link]);
   assert.throws(() => guard('Fresh'));
   assert.throws(() => guard('Check'));
-  const install = mode => execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive',
-    '-File', join(work, 'ownership.ps1'), mode, empty, link, extracted], { stdio: 'pipe' });
+  const install = (mode, source = extracted) => execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive',
+    '-File', join(work, 'ownership.ps1'), mode, empty, link, source], { stdio: 'pipe' });
   const installed = join(empty, 'app/weedout.exe');
   // WScript rejects incomplete MZ images. Use inert text for shortcut targets.
   const previous = Buffer.from('old release');
   writeFileSync(join(stage, 'weedout.exe'), previous);
   rmSync(app);
-  assert.throws(() => install('Install'));
+  assert.throws(() => install('Install'), { status: 3 });
   assert.ok(!existsSync(join(empty, 'Uninstall.exe')));
   writeFileSync(app, previous);
+  const redirected = join(work, 'redirected');
+  symlinkSync(extracted, redirected, 'junction');
+  assert.throws(() => install('Install', redirected), { status: 3 });
+  assert.ok(!existsSync(installed) && !existsSync(link));
   writeFileSync(installed, previous);
-  assert.throws(() => install('Install'), 'Identical unowned file must block Setup');
+  assert.throws(() => install('Install'), { status: 1 }, 'Identical unowned file must block Setup');
   rmSync(installed);
   install('Install');
   for (const file of readdirSync(join(extracted, 'app'))) {
@@ -92,7 +96,7 @@ try {
   execFileSync('powershell.exe', ['-NoProfile', '-Command',
     '$lock=[IO.File]::OpenRead($env:LINK_FILE); try {',
     '& powershell.exe -NoProfile -File $env:GUARD Update $env:ROOT $env:LINK_FILE $env:STAGE;',
-    'if (!$LASTEXITCODE) { exit 1 } } finally { $lock.Dispose() }; exit 0'],
+    'if ($LASTEXITCODE -ne 3) { exit 1 } } finally { $lock.Dispose() }; exit 0'],
     { stdio: 'pipe', env: { ...process.env, LINK_FILE: link, GUARD: join(work, 'ownership.ps1'),
       ROOT: empty, STAGE: extracted } });
   assert.deepEqual(readFileSync(installed), previous);

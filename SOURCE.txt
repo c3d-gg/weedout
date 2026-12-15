@@ -106,6 +106,7 @@ apps/desktop/tests/ui.mjs
 apps/desktop/tests/updates.mjs
 apps/desktop/tests/viewport.mjs
 apps/desktop/tests/window.mjs
+apps/desktop/tests/window.ps1
 apps/desktop/tsconfig.json
 apps/desktop/vite.config.ts
 Cargo.lock

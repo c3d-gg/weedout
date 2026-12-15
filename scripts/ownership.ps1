@@ -68,8 +68,11 @@ $released = @(
 # Stage beside each destination so even a redirected Start menu uses local renames.
 $changes = @()
 $hashes = @{}
-[IO.Directory]::CreateDirectory($app) | Out-Null
 try {
+    [IO.Directory]::CreateDirectory($app) | Out-Null
+    foreach ($dir in $Stage, (Join-Path $Stage 'app')) {
+        if (!(Find-Entry $dir).PSIsContainer) { throw "Missing staging directory: $dir" }
+    }
     if (!$fresh) {
         foreach ($file in $released) {
             $name = "app\$file"
@@ -90,7 +93,9 @@ try {
         $change = @{ Name = $name; Path = $path; Temp = $temp; Backup = "$temp.bak"; Replace = $owned[$name] }
         $changes += $change
         if ($name -in $paths -and $name -ne 'Start') {
-            [IO.File]::Copy((Join-Path $Stage $name), $temp)
+            $source = Find-Entry (Join-Path $Stage $name)
+            if (!$source -or $source.PSIsContainer) { throw "Missing staged file: $name" }
+            [IO.File]::Copy($source.FullName, $temp)
             $hashes[$name] = Digest $temp
         }
     }
@@ -122,7 +127,9 @@ try {
             if ($change.Saved) { [IO.File]::Move($change.Backup, $change.Path) }
         } catch { Write-Warning $_ }
     }
-    throw
+    Write-Warning $_
+    # Distinguish a failed transaction from a preflight ownership conflict.
+    exit 3
 } finally {
     foreach ($change in $changes) {
         if ($change.Temp) { [IO.File]::Delete($change.Temp) }

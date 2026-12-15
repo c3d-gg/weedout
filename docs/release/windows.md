@@ -7,7 +7,16 @@ archives in CI. Run `node scripts/windows.test.mjs` from the repository
 root with Windows PowerShell available. It compiles synthetic files and
 reads the resulting PE metadata and archive without executing Setup. It
 also exercises the ownership helper with temporary files and a private shortcut,
-including interrupted staging, rollback on a locked shortcut and retry.
+including missing or redirected staging paths, rollback on a locked shortcut
+and retry.
+
+The hosted ZIP and Setup restart checks try WebView2 debugging first.
+If the first launch stays alive without a debugging endpoint, they use
+Windows UI Automation and window messages scoped to that app. To exercise
+this path locally, append `--uia` after the executable path in the
+[restart command](README.md#required-acceptance-on-each-platform). Use a
+disposable desktop. The native test opens a synthetic PNG in the file picker.
+Keep the regular debugging run for JavaScript error reporting.
 
 The [x64 redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist)
 must cover the newest build tools used by the payload. Both pinned ONNX
@@ -74,4 +83,7 @@ before each run. Use only the same candidate throughout.
    Setup and removal report a PowerShell policy issue without changing files
    or registration. Restore the snapshot. Deny deletion of the uninstall
    key and try removal. Verify the ownership record and uninstaller remain,
-   restore permissions and retry removal from Installed apps.
+   restore permissions and retry removal from Installed apps. In a fresh
+   snapshot deny writes to the uninstall key during registration. Restore
+   permissions at the registration prompt, choose Retry and check all
+   Installed apps values and the single Start shortcut.
