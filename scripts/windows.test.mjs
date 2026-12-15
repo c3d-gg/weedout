@@ -9,6 +9,58 @@ import { windowsSetup } from './windows.mjs';
 
 const work = mkdtempSync(join(realpathSync.native(tmpdir()), 'weedout setup '));
 try {
+  // Only run this inert copy of the NSIS dialogs. Never launch the candidate.
+  writeFileSync(join(work, 'dialog.nsi'), `Unicode true
+RequestExecutionLevel user
+Name "Weedout"
+OutFile "dialog.exe"
+Page instfiles
+Function .onInit
+  MessageBox MB_OKCANCEL "Save your work and close Weedout. Install or replace Weedout for your account?" IDOK webview
+  Abort
+webview:
+  IfFileExists "$EXEDIR\\missing" 0 ready
+  MessageBox MB_RETRYCANCEL "Install Microsoft WebView2 Evergreen Runtime from developer.microsoft.com/microsoft-edge/webview2/ and retry." IDRETRY webview
+  Abort
+ready:
+FunctionEnd
+Section
+  WriteUninstaller "$EXEDIR\\Uninstall.exe"
+  IfFileExists "$EXEDIR\\conflict" 0 done
+  MessageBox MB_ICONSTOP "Cannot confirm ownership. Check Installed apps, the Weedout folder, Start shortcut and Windows PowerShell policy." /SD IDOK
+  SetErrorLevel 2
+  Quit
+done:
+SectionEnd
+Section "Uninstall"
+  IfFileExists "$INSTDIR\\conflict" 0 removed
+  SetErrorLevel 2
+  Quit
+removed:
+  Sleep 300
+  FileOpen $0 "$INSTDIR\\removed" w
+  FileClose $0
+SectionEnd
+`);
+  execFileSync('makensis', ['/V2', '/WX', '/NOCONFIG', 'dialog.nsi'], { cwd: work });
+  const dialog = (action, file = 'dialog.exe', stdio = 'inherit') => execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive',
+    '-File', 'scripts/setup-process.ps1', action, join(work, file)], { stdio, timeout: 75000 });
+  dialog('Cancel');
+  writeFileSync(join(work, 'missing'), 'fixture');
+  assert.throws(() => dialog('Install', 'dialog.exe', 'pipe'), error =>
+    error.status === 1 && /WebView2/.test(error.stderr) && /Unexpected\s+Setup\s+prompt/.test(error.stderr));
+  rmSync(join(work, 'missing'));
+  assert.ok(!existsSync(join(work, 'Uninstall.exe')));
+  dialog('Install');
+  dialog('Repair');
+  writeFileSync(join(work, 'conflict'), 'fixture');
+  dialog('RejectRemoval', 'Uninstall.exe');
+  assert.ok(!existsSync(join(work, 'removed')));
+  dialog('Conflict');
+  rmSync(join(work, 'conflict'));
+  dialog('Remove', 'Uninstall.exe');
+  assert.ok(existsSync(join(work, 'removed')));
+
   const stage = join(work, 'common');
   mkdirSync(stage);
   for (const file of ['LICENSE', 'DEPENDENCIES.txt']) {

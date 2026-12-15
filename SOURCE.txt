@@ -218,6 +218,7 @@ scripts/release.mjs
 scripts/release.test.mjs
 scripts/runtime.mjs
 scripts/runtime.test.mjs
+scripts/setup-process.ps1
 scripts/setup.ps1
 scripts/source.mjs
 scripts/source.test.mjs

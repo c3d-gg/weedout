@@ -4,8 +4,11 @@ On the Windows x64 builder, put the complete NSIS 3.13 distribution
 (`makensis.exe`, includes, stubs and x86 Unicode plug-ins) and 7-Zip
 (`7z.exe`, tested with 26.02 x64) on PATH. Pin and verify both tool
 archives in CI. Run `node scripts/windows.test.mjs` from the repository
-root with Windows PowerShell available. It compiles synthetic files and
-reads the resulting PE metadata and archive without executing Setup. It
+root with Windows PowerShell and an interactive desktop available. The test
+runs a temporary NSIS fixture with the Setup dialogs and a dummy uninstaller.
+It checks cancellation, prerequisite diagnostics, install, repair, conflict
+and removal without registering anything. It separately compiles synthetic
+files and reads the resulting PE metadata and archive without executing Setup. It
 also exercises the ownership helper with temporary files and a private shortcut,
 including missing or redirected staging paths, rollback on a locked shortcut
 and retry.
