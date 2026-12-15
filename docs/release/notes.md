@@ -1,10 +1,34 @@
 # Weedout 0.1.2
 
+## Installation
+
+Choose **Windows x64 Setup** (`-windows-x64-setup.exe`) or the
+**Ubuntu 24.04 amd64 Debian package** (`-ubuntu-amd64.deb`). Download
+the matching `.sha256` file and follow the
+[checksum and installation instructions](https://github.com/c3d-gg/weedout/blob/v0.1.2/docs/installation.md).
+Both installers are unsigned. Windows may warn about an unknown publisher.
+
+- Run Setup for your account and open Weedout from Start. Install Microsoft
+  WebView2 Evergreen and the Visual C++ x64 runtime if prompted.
+- Use `sudo apt install ./Weedout-VERSION-ubuntu-amd64.deb` with the actual
+  filename. APT resolves dependencies including Zenity. Launch from Applications.
+- For a portable copy, extract the entire Windows ZIP or Ubuntu tar.gz
+  into a new folder and run `weedout.exe` or `./weedout`. Ubuntu needs a
+  graphical session, GTK 3, WebKitGTK 4.1, OpenSSL, D-Bus, CA certificates
+  and Zenity. Windows prerequisites are the same as for Setup.
+
+Download Lite separately in Models. All formats include the CPU runtime.
+Settings → Updates offers your format. Startup checks and downloads are
+separate opt-ins. Save and close Weedout before running a verified installer
+or extracting a new portable folder. Remove via Windows Installed apps,
+`sudo apt remove weedout` or deletion of the portable folder. Projects,
+preferences, models and exports outside the program folder remain.
+
 ## What changed
 
 Thank you to Daniel Gatis and the [rembg](https://github.com/danielgatis/rembg)
 contributors for inspiring Weedout’s segmentation and edge refinement.
-Both packages include the rembg MIT notice and WebView2 SDK texts.
+All four packages include the rembg MIT notice and WebView2 SDK texts.
 
 - Review the [model sources and terms](https://github.com/c3d-gg/weedout/blob/v0.1.2/THIRD_PARTY.md#model-downloads)
   before downloading BiRefNet Lite, General or Portrait. The download
@@ -27,30 +51,10 @@ is for source access only. You do not need it to run Weedout. See the
 All recorded Windows CPU Eigen headers matched. The Linux build recipe
 points to the same source, pending upstream confirmation.
 
-## Installation
-
-Download the Windows x64 ZIP or Ubuntu amd64 tarball and its matching
-`.sha256` file. Verify the checksum and extract the entire folder into a
-fresh writable location. Keep the CPU libraries beside the executable.
-Download a segmentation model separately in Settings → Models.
-
-- Windows requires WebView2 and the Microsoft Visual C++ x64 runtime.
-  Launch `weedout.exe`.
-- Ubuntu requires a graphical session, WebKitGTK 4.1, GTK 3, OpenSSL,
-  `libdbus-1.so.3`, CA certificates and Zenity for Save PNG. Launch
-  `./weedout`.
-
-See the [installation requirements](https://github.com/c3d-gg/weedout/blob/v0.1.2/docs/installation.md).
-Removing the portable folder leaves your Library, preferences, models
-and exports in place.
-
-Settings → Updates checks and downloads are opt-in. Verify the downloaded
-archive and extract it yourself.
-
 ## Tested behavior
 
-The portable smoke test launches the extracted app with isolated storage.
-It uses a separate test program beside the packaged CPU libraries to run
+The rehearsal launches installed and portable copies with isolated storage.
+It uses a separate probe with copies of the packaged CPU libraries to run
 BiRefNet General Lite on synthetic pixels, check Automatic fallback, edit
 the mask, export a PNG and reopen the saved project. It skips the online
 model picker and physical desktop interactions.
@@ -67,8 +71,8 @@ model picker and physical desktop interactions.
 - Matched startup comparisons, cold launch and physical 60 Hz interaction
   remain unresolved. Some inference and export measurements missed their
   targets. Linux performance remains unmeasured.
-- Full online setup and updates from the previous executable over HTTPS
-  still need verification.
+- Online setup, operating system warnings and live HTTPS update checks
+  still need verification on the final downloads.
 
 See the [release audit](https://github.com/c3d-gg/weedout/blob/v0.1.2/docs/release/audit.md)
 for the tested builds, remaining distribution reviews and evidence limits.

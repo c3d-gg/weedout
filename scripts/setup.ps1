@@ -1,0 +1,74 @@
+# Exercise the real Setup prompts and registered uninstaller on a fresh hosted VM.
+param([ValidateSet('Cancel','Install','Remove')][string]$Action, [string]$Setup, [string]$Version)
+$ErrorActionPreference = 'Stop'
+if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
+    throw 'Requires a disposable GitHub-hosted runner'
+}
+$root = Join-Path $env:LOCALAPPDATA 'Programs\Weedout'
+$app = Join-Path $root 'app\weedout.exe'
+$link = Join-Path ([Environment]::GetFolderPath('Programs')) 'Weedout.lnk'
+$key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\gg.c3d.weedout'
+$uninstall = Join-Path $root 'Uninstall.exe'
+
+function Assert-Removed {
+    foreach ($path in $root, $link, $key) {
+        if (Test-Path -LiteralPath $path) { throw "Unexpected registration or file: $path" }
+    }
+}
+
+if ($Action -eq 'Remove') {
+    if ((Get-ItemProperty $key).UninstallString -ne ('"' + $uninstall + '"')) {
+        throw 'Unexpected uninstall command'
+    }
+    Start-Process -FilePath $uninstall -ArgumentList '/S' -Wait
+    Assert-Removed
+    return
+}
+
+Assert-Removed
+Add-Type -AssemblyName UIAutomationClient
+Add-Type -AssemblyName UIAutomationTypes
+$process = Start-Process -FilePath $Setup -PassThru
+$filter = [Windows.Automation.PropertyCondition]::new(
+    [Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id)
+$deadline = [DateTime]::UtcNow.AddSeconds(60)
+$confirmed = $false
+while (!$process.WaitForExit(200)) {
+    if ([DateTime]::UtcNow -gt $deadline) { throw 'Setup timed out' }
+    $windows = [Windows.Automation.AutomationElement]::RootElement.FindAll(
+        [Windows.Automation.TreeScope]::Children, $filter)
+    foreach ($window in $windows) {
+        $controls = $window.FindAll([Windows.Automation.TreeScope]::Descendants,
+            [Windows.Automation.Condition]::TrueCondition)
+        $names = $controls | ForEach-Object { $_.Current.Name }
+        if (!$confirmed -and ($names -like '*Install or replace Weedout*')) {
+            $label = if ($Action -eq 'Cancel') { 'Cancel' } else { 'OK' }
+        } elseif ($confirmed -and ($names -contains 'Close')) {
+            $label = 'Close'
+        } elseif ($names -contains 'Retry') {
+            throw "Unexpected prerequisite or file conflict: $names"
+        } else { continue }
+        $button = $controls | Where-Object {
+            $_.Current.Name -eq $label -and $_.Current.IsEnabled -and
+            ($label -ne 'Close' -or $_.Current.AutomationId -eq '1') -and
+            $_.Current.ControlType -eq [Windows.Automation.ControlType]::Button
+        } | Select-Object -First 1
+        if ($button) {
+            $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+            $confirmed = $true
+            break
+        }
+    }
+}
+if (!$confirmed) { throw 'Setup did not ask for confirmation' }
+if ($Action -eq 'Cancel') {
+    Assert-Removed
+    return
+}
+$entry = Get-ItemProperty $key
+$shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
+if ($process.ExitCode -ne 0 -or $entry.DisplayName -ne 'Weedout' -or
+    $entry.DisplayVersion -ne $Version -or $entry.InstallLocation -ne $root -or
+    $shortcut.TargetPath -ne $app -or !(Test-Path -LiteralPath $uninstall)) {
+    throw 'Setup registration failed'
+}

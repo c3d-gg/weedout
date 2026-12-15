@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
-  copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync,
+  copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
@@ -14,6 +14,11 @@ const windows = process.platform === 'win32';
 assert.ok((windows || process.platform === 'linux') && process.arch === 'x64');
 const exe = windows ? 'weedout.exe' : 'weedout';
 const debug = process.argv.includes('--debug');
+const rehearse = process.argv.includes('--rehearse-install');
+if (rehearse) {
+  assert.ok(!debug && process.env.GITHUB_ACTIONS === 'true' && process.env.RUNNER_ENVIRONMENT === 'github-hosted',
+    'Requires a disposable GitHub-hosted runner');
+}
 const build = ['--locked', '-p', 'weedout', '--features', 'custom-protocol'];
 if (!debug) build.push('--release');
 const run = (command, args, options) => execFileSync(command, args, { stdio: 'inherit', ...options });
@@ -45,6 +50,8 @@ const name = 'Weedout-' + version + (windows ? '-windows-x64' : '-ubuntu-amd64')
 const out = resolve('target/package');
 mkdirSync(out, { recursive: true });
 const model = join(out, 'lite.onnx');
+const packages = rehearse ? join(out, 'candidate') : out;
+if (rehearse) mkdirSync(packages);
 copyFileSync('crates/setup/BiRefNet-LICENSE.txt', model + '.LICENSE.txt');
 if (process.argv.includes('--fetch-model')) {
   console.log('BiRefNet Lite · ZhengPeng v1 · MIT weights · rembg on GitHub. Review training data separately. See THIRD_PARTY.md#model-downloads.');
@@ -76,8 +83,9 @@ try {
   run(process.execPath, ['scripts/notices.test.mjs', stage, '--common']);
   const payload = applicationPayload(stage, process.platform);
   portable(payload, binary('installed'));
-  if (process.platform === 'linux') debian(payload, version, work, out, debug);
-  if (windows) windowsSetup(payload, version, work, out, debug);
+  if (process.platform === 'linux') debian(payload, version, work, packages, debug);
+  if (windows) windowsSetup(payload, version, work, packages, debug);
+  if (rehearse) lifecycle(payload, binary('installed'));
 } finally {
   rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
 }
@@ -101,6 +109,19 @@ function portable(payload, installed) {
   payload.verify(root, format);
   run(process.execPath, ['scripts/notices.test.mjs', root, '--fixtures']);
 
+  smoke(root, format, installed);
+  rmSync(root, { recursive: true });
+  assert.deepEqual(readdirSync(install), ['unrelated.txt']);
+  assert.equal(readFileSync(sentinel, 'utf8'), 'keep');
+  const result = join(packages, basename(archive));
+  copyFileSync(archive, result);
+  assert.equal(hash(result), digest);
+  writeFileSync(result + '.sha256', digest + '  ' + basename(result) + '\n');
+  console.log('Installed smoke passed:', result, digest);
+}
+
+function smoke(root, format, installed) {
+  const profile = mkdtempSync(join(work, 'profile-'));
   const env = { ...process.env, HOME: work, XDG_DATA_HOME: join(work, 'data'),
     XDG_CONFIG_HOME: join(work, 'config'), XDG_CACHE_HOME: join(work, 'cache') };
   for (const key of Object.keys(env)) {
@@ -108,23 +129,72 @@ function portable(payload, installed) {
   }
   if (windows) {
     run('powershell.exe', ['-NoProfile', '-File', 'apps/desktop/tests/startup.ps1',
-      '-Executable', join(root, exe), '-ProfileRoot', work], { env });
+      '-Executable', join(root, exe), '-ProfileRoot', profile], { env });
+    if (rehearse) {
+      run(process.execPath, ['tests/window.mjs', join(root, exe)], { cwd: 'apps/desktop', env });
+    }
   } else {
     run('xvfb-run', ['-a', 'dbus-run-session', '--', '/usr/bin/python3', 'scripts/startup.py', join(root, exe)], { env });
   }
-  // The test executable uses the same sibling runtime lookup as the app.
-  // It is added only to this disposable install, never to the archive.
-  const probe = join(root, basename(installed));
+  // Keep the OS-owned directory read-only. Probe a copy of the verified installed files.
+  const copy = mkdtempSync(join(work, 'probe-'));
+  for (const file of readdirSync(root)) copyFileSync(join(root, file), join(copy, file));
+  const probe = join(copy, basename(installed));
   copyFileSync(installed, probe);
   run(probe, ['--ignored', '--nocapture'], {
-    cwd: work, env: { ...env, WEEDOUT_SMOKE_MODEL: model },
+    cwd: work, env: { ...env, WEEDOUT_SMOKE_MODEL: model, WEEDOUT_SMOKE_FORMAT: format, WEEDOUT_SMOKE_PROFILE: profile },
   });
-  rmSync(root, { recursive: true });
-  assert.deepEqual(readdirSync(install), ['unrelated.txt']);
-  assert.equal(readFileSync(sentinel, 'utf8'), 'keep');
-  const result = join(out, basename(archive));
-  copyFileSync(archive, result);
-  assert.equal(hash(result), digest);
-  writeFileSync(result + '.sha256', digest + '  ' + basename(result) + '\n');
-  console.log('Installed smoke passed:', result, digest);
+  return profile;
+}
+
+function lifecycle(payload, installed) {
+  const format = windows ? 'setup' : 'deb';
+  const installer = join(packages, name + (windows ? '-setup.exe' : '.deb'));
+  const root = windows ? join(process.env.LOCALAPPDATA, 'Programs/Weedout/app') : '/usr/lib/weedout';
+  const digest = hash(installer);
+  const setup = action => run('powershell.exe', ['-NoProfile', '-File', 'scripts/setup.ps1',
+    action, installer, version], { timeout: 120000 });
+  const desktop = '/usr/share/applications/gg.c3d.weedout.desktop';
+  const icon = '/usr/share/icons/hicolor/512x512/apps/gg.c3d.weedout.png';
+  function install() {
+    assert.equal(hash(installer), digest);
+    assert.equal(readFileSync(installer + '.sha256', 'utf8'), digest + '  ' + basename(installer) + '\n');
+    if (windows) setup('Install');
+    else {
+      run('sudo', ['apt-get', 'install', '-y', installer]);
+      assert.equal(execFileSync('dpkg-query', ['-W', '-f=${Status} ${Version} ${Architecture}', 'weedout'],
+        { encoding: 'utf8' }), 'install ok installed ' + version + ' amd64');
+      for (const file of [desktop, icon]) assert.equal(hash(file), hash(join(work, 'deb-extracted', file)));
+      run('desktop-file-validate', [desktop]);
+    }
+    payload.verify(root, format);
+  }
+  function remove() {
+    if (windows) setup('Remove');
+    else {
+      run('sudo', ['apt-get', 'remove', '-y', 'weedout']);
+      for (const file of [desktop, icon]) assert.ok(!existsSync(file), file);
+    }
+    assert.ok(!existsSync(root), root);
+  }
+  assert.ok(!existsSync(root));
+  if (windows) setup('Cancel');
+  else {
+    assert.ok(!existsSync(desktop) && !existsSync(icon));
+    assert.notEqual(spawnSync('dpkg-query', ['-W', 'weedout']).status, 0);
+  }
+  install();
+  const profile = smoke(root, format, installed);
+  writeFileSync(join(profile, 'unrelated.txt'), 'keep');
+  const snapshot = () => readdirSync(profile).sort().map(file => [file, hash(join(profile, file))]);
+  const saved = snapshot();
+  const weights = hash(model);
+  remove();
+  assert.deepEqual(snapshot(), saved);
+  install();
+  assert.deepEqual(snapshot(), saved);
+  assert.equal(hash(model), weights);
+  smoke(root, format, installed);
+  remove();
+  console.log('Installation, removal and same-build reinstall passed:', installer, digest);
 }

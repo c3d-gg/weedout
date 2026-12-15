@@ -34,6 +34,11 @@ try {
   reject(notes + '\n' + project + 'v1.0.0/docs/release/audit.md', /Stale release notes tag/);
   reject(notes + '\n[Old](https://github.com/C3D-GG/Weedout/blob/v2.3.3/README.md)', /Stale release notes tag/);
   reject(notes, /BiRefNet-LICENSE/);
+  const unsafe = spawnSync(process.execPath, [resolve('scripts/package.mjs'), '--rehearse-install'], {
+    cwd, encoding: 'utf8', env: { ...process.env, RUNNER_ENVIRONMENT: 'self-hosted' },
+  });
+  assert.equal(unsafe.status, 1);
+  assert.match(unsafe.stderr, /Requires a disposable GitHub-hosted runner/);
 
   // One reviewed build supplies independent copies in either order.
   for (const [platform, exe, formats] of [

@@ -212,8 +212,11 @@ scripts/parity/memory.ps1
 scripts/parity/reference.rs
 scripts/parity/run.ps1
 scripts/payload.mjs
+scripts/release.mjs
+scripts/release.test.mjs
 scripts/runtime.mjs
 scripts/runtime.test.mjs
+scripts/setup.ps1
 scripts/source.mjs
 scripts/source.test.mjs
 scripts/startup.py

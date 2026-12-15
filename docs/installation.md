@@ -26,7 +26,8 @@ Get-Content Weedout-VERSION-windows-x64-setup.exe.sha256
 ```
 
 Save your work, close Weedout and open Setup as your normal Windows user.
-Setup is unsigned. If prompted for prerequisites, install the
+Setup is unsigned. Windows may show an unknown publisher or SmartScreen
+warning. Stop if the source or checksum is unexpected. If prompted for prerequisites, install the
 [WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)
 or [Visual C++ x64 Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe)
 from Microsoft and choose **Retry**. Setup never downloads them.
@@ -54,6 +55,8 @@ sha256sum -c Weedout-VERSION-ubuntu-amd64.deb.sha256
 sudo apt install ./Weedout-VERSION-ubuntu-amd64.deb
 ```
 
+This local package has no publisher signature or signed Weedout APT
+repository. Verify the sidecar before giving APT permission to install it.
 APT installs missing dependencies, including Zenity for Save PNG. If APT
 cannot fetch them, restore access to the Ubuntu repositories, run
 `sudo apt update` and retry the install command. Open **Weedout** from
@@ -119,7 +122,9 @@ results before exiting because the desktop may clear them on exit.
 ## Update or remove
 
 Use **Settings → Updates** to check on demand. Startup checks and automatic
-downloads are separate opt-ins. Install verified downloads manually.
+downloads are separate opt-ins. Weedout verifies the matching format for this copy and never launches a
+download. Install verified downloads manually. If the matching file is
+missing or verification fails, keep the current copy and retry later.
 If a file conflicts, inspect it before moving it aside.
 
 For a Debian update, repeat the APT installation above with the new file.
