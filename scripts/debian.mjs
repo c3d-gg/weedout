@@ -18,6 +18,7 @@ export function debian(payload, version, work, out, debug = false) {
   writeFileSync(join(root, desktop), `[Desktop Entry]
 Type=Application
 Name=Weedout
+StartupWMClass=Weedout
 Comment=Remove photo backgrounds locally
 Exec=/usr/lib/weedout/weedout
 Icon=gg.c3d.weedout

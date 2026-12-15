@@ -29,8 +29,16 @@ Save your work, close Weedout and open Setup as your normal Windows user.
 Setup is unsigned. Windows may show an unknown publisher or SmartScreen
 warning. Stop if the source or checksum is unexpected. If prompted for prerequisites, install the
 [WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)
-or [Visual C++ x64 Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe)
-from Microsoft and choose **Retry**. Setup never downloads them.
+or [Visual C++ x64 Redistributable](https://aka.ms/vc14/vc_redist.x64.exe)
+from Microsoft and choose **Retry**. Use the latest x64 v14 runtime. Setup
+checks for at least 14.44 and shows the required version if the build needs
+a newer runtime. Setup never downloads prerequisites.
+
+Setup and removal require Windows PowerShell 5.1 to run a local, unsigned
+script from temporary storage. They request RemoteSigned for that process
+only. Enforced Group Policy still applies. If PowerShell cannot start or
+policy blocks the ownership check, contact your administrator. Leave policy
+settings in place. The portable ZIP needs no Setup script.
 
 Open **Weedout** from Start. Find the app and notices in
 `%LOCALAPPDATA%\Programs\Weedout\app`. To update or repair, close Weedout

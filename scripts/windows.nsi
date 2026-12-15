@@ -23,6 +23,21 @@ UninstPage instfiles
 !define WEBVIEW "Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 !define VC "Software\Microsoft\VisualStudio\14.0\VC\Runtimes\x64"
 
+Function CheckRuntime
+  ClearErrors
+  ReadRegDWORD $0 HKLM "${VC}" "Installed"
+  ReadRegDWORD $1 HKLM "${VC}" "Major"
+  ReadRegDWORD $2 HKLM "${VC}" "Minor"
+  IfErrors missing
+  ${If} $0 == 1
+  ${AndIf} $1 == 14
+  ${AndIf} $2 >= ${VC_MINOR}
+    Return
+  ${EndIf}
+missing:
+  StrCpy $0 0
+FunctionEnd
+
 Function .onInit
   ${IfNot} ${IsNativeAMD64}
     MessageBox MB_ICONSTOP "Weedout requires Windows x64."
@@ -40,13 +55,14 @@ webview:
     Abort
   ${EndIf}
 vc:
-  ReadRegDWORD $0 HKLM "${VC}" "Installed"
-  SetRegView 64
-  ReadRegDWORD $1 HKLM "${VC}" "Installed"
-  SetRegView 32
+  Call CheckRuntime
   ${If} $0 != 1
-  ${AndIf} $1 != 1
-    MessageBox MB_RETRYCANCEL "Install Microsoft Visual C++ Redistributable (x64) from https://aka.ms/vs/17/release/vc_redist.x64.exe and retry." IDRETRY vc
+    SetRegView 64
+    Call CheckRuntime
+    SetRegView 32
+  ${EndIf}
+  ${If} $0 != 1
+    MessageBox MB_RETRYCANCEL "Install Microsoft Visual C++ Redistributable (x64) 14.${VC_MINOR} or later from https://aka.ms/vc14/vc_redist.x64.exe and retry." IDRETRY vc
     Abort
   ${EndIf}
   ClearErrors
@@ -75,8 +91,12 @@ ready:
   StrCmp $0 '"$INSTDIR\Uninstall.exe"' 0 conflict
   !insertmacro Ownership Check
   Goto readyToChange
+policy:
+  MessageBox MB_ICONSTOP "Cannot start Windows PowerShell. Check with your administrator." /SD IDOK
+  SetErrorLevel 2
+  Quit
 conflict:
-  MessageBox MB_ICONSTOP "Cannot confirm ownership. Check Installed apps, the Weedout folder and Start shortcut." /SD IDOK
+  MessageBox MB_ICONSTOP "Cannot confirm ownership. Check Installed apps, the Weedout folder and Start shortcut. Check disk space, permissions and Windows PowerShell policy." /SD IDOK
   SetErrorLevel 2
   Quit
 readyToChange:
@@ -85,8 +105,8 @@ readyToChange:
 
 !macro Ownership Mode
   ClearErrors
-  ExecWait '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -WindowStyle Hidden -File "$PLUGINSDIR\ownership.ps1" ${Mode} "$INSTDIR" "${LINK}"' $0
-  IfErrors conflict
+  ExecWait '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -WindowStyle Hidden -File "$PLUGINSDIR\ownership.ps1" ${Mode} "$INSTDIR" "${LINK}" "$PLUGINSDIR\stage"' $0
+  IfErrors policy
   StrCmp $0 0 0 conflict
 !macroend
 
@@ -97,22 +117,24 @@ Section
   EnumRegValue $0 HKCU "${ARP}" 0
   IfErrors fresh
   !insertmacro Preflight
+  StrCpy $9 Update
   Goto install
 fresh:
   InitPluginsDir
   File "/oname=$PLUGINSDIR\ownership.ps1" "ownership.ps1"
   !insertmacro Ownership Fresh
+  StrCpy $9 Install
 install:
-  SetOutPath "$INSTDIR\app"
+  SetOutPath "$PLUGINSDIR\stage\app"
   IfErrors 0 +2
   Abort "Check folder permissions and run Setup again."
   File "app\*"
   IfErrors 0 +2
   Abort "Could not write application files. Free up space and run Setup again."
-  WriteUninstaller "$INSTDIR\Uninstall.exe"
-  CreateShortcut "${LINK}" "$INSTDIR\app\weedout.exe"
+  WriteUninstaller "$PLUGINSDIR\stage\Uninstall.exe"
   IfErrors conflict
-  !insertmacro Ownership Record
+  SetOutPath "$TEMP"
+  !insertmacro Ownership $9
   WriteRegStr HKCU "${ARP}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${ARP}" "DisplayName" "Weedout"
   WriteRegStr HKCU "${ARP}" "DisplayVersion" "${VERSION}"
@@ -134,11 +156,15 @@ Section "Uninstall"
   Delete "${LINK}"
   IfErrors 0 +2
   Abort "Could not remove the Start shortcut. Check permissions and retry."
-  Delete "$INSTDIR\ownership.json"
   DeleteRegKey HKCU "${ARP}"
   IfErrors 0 +2
   Abort "Could not remove the Installed apps entry. Check permissions and retry."
+  Delete "$INSTDIR\ownership.json"
+  IfErrors 0 +2
+  Abort "Could not remove ownership.json. Check folder permissions."
   Delete "$INSTDIR\Uninstall.exe"
+  IfErrors 0 +2
+  Abort "Could not remove Uninstall.exe. Check folder permissions."
   RMDir "$INSTDIR\app"
   RMDir "$INSTDIR"
 SectionEnd

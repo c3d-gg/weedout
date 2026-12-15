@@ -6,7 +6,15 @@ On the Windows x64 builder, put the complete NSIS 3.13 distribution
 archives in CI. Run `node scripts/windows.test.mjs` from the repository
 root with Windows PowerShell available. It compiles synthetic files and
 reads the resulting PE metadata and archive without executing Setup. It
-also tests the extracted ownership check with temporary files and a private shortcut.
+also exercises the ownership helper with temporary files and a private shortcut,
+including interrupted staging, rollback on a locked shortcut and retry.
+
+The [x64 redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist)
+must cover the newest build tools used by the payload. Both pinned ONNX
+Runtime DLLs report linker 14.44. Setup takes the highest v14 linker minor
+from the executable and DLLs, with a floor of 44. Check the full build and
+redistributable versions during rehearsal. The registry gate compares major
+and minor only.
 
 The [release build](README.md#build-and-rehearse-locally) produces Setup
 after the ZIP smoke test. Retain the versioned `-windows-x64-setup.exe`
@@ -35,8 +43,9 @@ before each run. Use only the same candidate throughout.
 1. With WebView2 absent from both machine and account, check for the
    Evergreen prompt. Cancel and confirm no files, Start shortcut or
    Installed apps entry appeared. Repeat without the x64 VC++ runtime
-   (x86 alone must not pass). Check for no automatic downloads. Install
-   the requested Microsoft prerequisite separately and choose Retry.
+   and with an older x64 runtime (neither x86 alone nor 14.40 should pass).
+   Check for no automatic downloads. Install the requested Microsoft
+   prerequisite separately and choose Retry.
    Repeat with prerequisites missing after installation, checking hashes
    and registrations stay unchanged on cancel. Use guest snapshots only.
 2. Cancel the initial prompt, then install normally. Check for exactly
@@ -45,7 +54,7 @@ before each run. Use only the same candidate throughout.
    `Software\Microsoft\Windows\CurrentVersion\Uninstall\gg.c3d.weedout`.
    Verify the shortcut targets `%LOCALAPPDATA%\Programs\Weedout\app\weedout.exe`.
    Extract the verified Setup with `7z x` to an empty folder. Compare all
-   relative paths and SHA-256 hashes in its `app` with the installed
+   relative paths and SHA-256 hashes in its `$PLUGINSDIR/stage/app` with the installed
    `app`, including notices, CPU DLLs and the six bytes `setup\n`.
 3. Launch from Start. Repeat from an unrelated working directory.
    Check private import by default, download and verify Lite, disconnect
@@ -61,3 +70,8 @@ before each run. Use only the same candidate throughout.
    that owned files and registrations disappear and sentinels remain.
    Reinstall offline and confirm the Library, preferences, verified Lite,
    exports and sentinels survived. Repeat on the exact workflow outputs.
+5. Enforce an unsigned-script restriction in a guest snapshot. Check that
+   Setup and removal report a PowerShell policy issue without changing files
+   or registration. Restore the snapshot. Deny deletion of the uninstall
+   key and try removal. Verify the ownership record and uninstaller remain,
+   restore permissions and retry removal from Installed apps.

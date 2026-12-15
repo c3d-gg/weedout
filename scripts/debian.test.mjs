@@ -43,6 +43,7 @@ try {
   const desktop = join(root, 'usr/share/applications/gg.c3d.weedout.desktop');
   execFileSync('desktop-file-validate', [desktop]);
   const entry = readFileSync(desktop, 'utf8');
+  assert.match(entry, /^StartupWMClass=Weedout$/m);
   assert.match(entry, /^Name=Weedout$/m);
   assert.match(entry, /^Exec=\/usr\/lib\/weedout\/weedout$/m);
   assert.match(entry, /^Icon=gg\.c3d\.weedout$/m);

@@ -83,7 +83,7 @@ try {
   portable(payload, binary('installed'));
   if (process.platform === 'linux') debian(payload, version, work, packages, debug);
   if (windows) windowsSetup(payload, version, work, packages, debug);
-  const extracted = windows ? join(work, 'extracted/app') : join(work, 'deb-extracted/usr/lib/weedout');
+  const extracted = windows ? join(work, 'extracted/$PLUGINSDIR/stage/app') : join(work, 'deb-extracted/usr/lib/weedout');
   run(process.execPath, ['scripts/notices.test.mjs', extracted, '--format', windows ? 'setup' : 'deb', '--fixtures']);
   if (rehearse) lifecycle(payload, binary('installed'));
 } finally {

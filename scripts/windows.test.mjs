@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { realpathSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, realpathSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { applicationPayload } from './payload.mjs';
@@ -11,9 +11,26 @@ const work = mkdtempSync(join(realpathSync.native(tmpdir()), 'weedout setup '));
 try {
   const stage = join(work, 'common');
   mkdirSync(stage);
-  for (const file of ['weedout.exe', 'onnxruntime.dll', 'LICENSE', 'DEPENDENCIES.txt']) {
+  for (const file of ['LICENSE', 'DEPENDENCIES.txt']) {
     writeFileSync(join(stage, file), 'fixture ' + file);
   }
+  // Synthetic PE32+ headers carry the linker version used for the VC runtime floor.
+  const pe = Buffer.alloc(128);
+  pe.write('MZ');
+  pe.writeUInt32LE(64, 60);
+  pe.write('PE', 64);
+  pe.writeUInt16LE(0x20b, 88);
+  pe[90] = 15;
+  writeFileSync(join(stage, 'weedout.exe'), pe);
+  const unsupported = join(work, 'unsupported');
+  mkdirSync(unsupported);
+  assert.throws(() => windowsSetup(applicationPayload(stage, 'win32'), '2.3.4', unsupported, work),
+    /MSVC/);
+  pe[90] = 14;
+  pe[91] = 44;
+  writeFileSync(join(stage, 'weedout.exe'), pe);
+  pe[91] = 40;
+  writeFileSync(join(stage, 'onnxruntime.dll'), pe);
   writeFileSync(join(work, 'lite.onnx'), 'private smoke input');
   const payload = applicationPayload(stage, 'win32');
   windowsSetup(payload, '2.3.4', work, work);
@@ -25,9 +42,10 @@ try {
   assert.deepEqual(JSON.parse(metadata), { FileDescription: 'Weedout Setup', ProductVersion: '2.3.4' });
   const digest = createHash('sha256').update(readFileSync(setup)).digest('hex');
   assert.equal(readFileSync(setup + '.sha256', 'utf8'), digest + '  ' + name + '\n');
-  const extracted = join(work, 'inspection');
-  execFileSync('7z', ['x', setup, '-o' + extracted]);
-  assert.deepEqual(readdirSync(extracted).sort(), ['$PLUGINSDIR', 'Uninstall.exe', 'app']);
+  const inspection = join(work, 'inspection');
+  execFileSync('7z', ['x', setup, '-o' + inspection]);
+  const extracted = join(inspection, '$PLUGINSDIR/stage');
+  assert.deepEqual(readdirSync(extracted).sort(), ['Uninstall.exe', 'app']);
   payload.verify(join(extracted, 'app'), 'setup');
 
   // Exercise the same preflight as Setup with a private shortcut and no registration.
@@ -43,24 +61,63 @@ try {
     '-File', join(work, 'ownership.ps1'), 'Fresh', empty, link]);
   assert.throws(() => guard('Fresh'));
   assert.throws(() => guard('Check'));
-  shortcut(app);
-  guard('Record');
-  guard('Check');
-  shortcut(join(stage, 'weedout.exe'));
-  assert.throws(() => guard('Record'));
-  assert.throws(() => guard('Check'));
-  assert.ok(readFileSync(link).length);
-  shortcut(app);
-  guard('Record');
-  const previous = readFileSync(app);
+  const install = mode => execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive',
+    '-File', join(work, 'ownership.ps1'), mode, empty, link, extracted], { stdio: 'pipe' });
+  const installed = join(empty, 'app/weedout.exe');
+  // WScript rejects incomplete MZ images. Use inert text for shortcut targets.
+  const previous = Buffer.from('old release');
+  writeFileSync(join(stage, 'weedout.exe'), previous);
   rmSync(app);
-  guard('Check');
-  writeFileSync(app, 'unrelated');
-  assert.throws(() => guard('Check'));
-  assert.equal(readFileSync(app, 'utf8'), 'unrelated');
+  assert.throws(() => install('Install'));
+  assert.ok(!existsSync(join(empty, 'Uninstall.exe')));
   writeFileSync(app, previous);
-  writeFileSync(join(extracted, 'Uninstall.exe'), 'unrelated');
-  assert.throws(() => guard('Check'));
+  writeFileSync(installed, previous);
+  assert.throws(() => install('Install'), 'Identical unowned file must block Setup');
+  rmSync(installed);
+  install('Install');
+  for (const file of readdirSync(join(extracted, 'app'))) {
+    assert.deepEqual(readFileSync(join(empty, 'app', file)), readFileSync(join(extracted, 'app', file)));
+  }
+  // Old Setup shipped two more notices. A forged record must not authorize other paths.
+  const manifest = join(empty, 'ownership.json');
+  const record = JSON.parse(readFileSync(manifest));
+  for (const file of ['app\\ORT-LICENSE', 'app\\UI-README.md', 'app\\private.txt', 'app\\..\\outside.txt']) {
+    writeFileSync(join(empty, file), previous);
+    record[file] = record['app\\weedout.exe'];
+  }
+  writeFileSync(manifest, JSON.stringify(record));
+  writeFileSync(join(empty, 'app/UI-README.md'), 'edited');
+  writeFileSync(app, 'new release');
+  // Lock the Start shortcut against replacement late in the update.
+  execFileSync('powershell.exe', ['-NoProfile', '-Command',
+    '$lock=[IO.File]::OpenRead($env:LINK_FILE); try {',
+    '& powershell.exe -NoProfile -File $env:GUARD Update $env:ROOT $env:LINK_FILE $env:STAGE;',
+    'if (!$LASTEXITCODE) { exit 1 } } finally { $lock.Dispose() }; exit 0'],
+    { stdio: 'pipe', env: { ...process.env, LINK_FILE: link, GUARD: join(work, 'ownership.ps1'),
+      ROOT: empty, STAGE: extracted } });
+  assert.deepEqual(readFileSync(installed), previous);
+  assert.deepEqual(readFileSync(join(empty, 'app/ORT-LICENSE')), previous);
+  install('Check');
+  install('Update');
+  assert.ok(!existsSync(join(empty, 'app/ORT-LICENSE')));
+  assert.equal(readFileSync(join(empty, 'app/UI-README.md'), 'utf8'), 'edited');
+  assert.deepEqual(readFileSync(join(empty, 'app/private.txt')), previous);
+  assert.deepEqual(readFileSync(join(empty, 'outside.txt')), previous);
+  assert.equal(readFileSync(installed, 'utf8'), 'new release');
+  install('Check');
+  shortcut(join(stage, 'weedout.exe'));
+  assert.throws(() => install('Update'));
+  assert.throws(() => install('Check'));
+  assert.ok(readFileSync(link).length);
+  rmSync(link);
+  rmSync(installed);
+  install('Check');
+  writeFileSync(installed, 'unrelated');
+  assert.throws(() => install('Check'));
+  assert.equal(readFileSync(installed, 'utf8'), 'unrelated');
+  rmSync(installed);
+  writeFileSync(join(empty, 'Uninstall.exe'), 'unrelated');
+  assert.throws(() => install('Check'));
 } finally {
   rmSync(work, { recursive: true, force: true });
 }
