@@ -224,6 +224,7 @@ scripts/setup.ps1
 scripts/source.mjs
 scripts/source.test.mjs
 scripts/startup.py
+scripts/vcredist.ps1
 scripts/windows.mjs
 scripts/windows.nsi
 scripts/windows.test.mjs

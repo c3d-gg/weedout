@@ -22,6 +22,8 @@ export function windowsSetup(payload, version, work, out, debug = false) {
   payload.copyTo(app, 'setup');
   const minor = Math.max(44, ...readdirSync(app).filter(file => /\.(exe|dll)$/i.test(file))
     .map(file => runtimeMinor(join(app, file))));
+  assert.ok(minor <= 52, 'Update the pinned x64 redistributable in vcredist.ps1 for this linker');
+  copyFileSync('scripts/vcredist.ps1', join(work, 'vcredist.ps1'));
   const paths = readdirSync(app).map(file => {
     assert.match(file, /^[\w. -]+$/);
     return '"$INSTDIR\\app\\' + file + '"';
@@ -38,7 +40,8 @@ export function windowsSetup(payload, version, work, out, debug = false) {
   const extracted = join(work, 'extracted');
   execFileSync('7z', ['x', setup, '-o' + extracted]);
   assert.deepEqual(readdirSync(extracted).sort(), ['$PLUGINSDIR']);
-  assert.deepEqual(readdirSync(join(extracted, '$PLUGINSDIR')).sort(), ['System.dll', 'ownership.ps1', 'stage']);
+  assert.deepEqual(readdirSync(join(extracted, '$PLUGINSDIR')).sort(), ['System.dll', 'ownership.ps1', 'stage', 'vcredist.ps1']);
+  assert.deepEqual(readFileSync(join(extracted, '$PLUGINSDIR/vcredist.ps1')), readFileSync('scripts/vcredist.ps1'));
   assert.equal(readFileSync(join(extracted, '$PLUGINSDIR/ownership.ps1'), 'utf8'), guard);
   const stage = join(extracted, '$PLUGINSDIR/stage');
   assert.deepEqual(readdirSync(stage).sort(), ['Uninstall.exe', 'app']);
