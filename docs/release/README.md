@@ -1,12 +1,12 @@
 # Desktop releases
 
-Publication approved for v0.1.3
+Publication approved for v0.1.4
 
-On 14 December 2026 the maintainer authorized merging to main and releasing
-v0.1.3 once all CI passes and the pull request is ready. The final main
+On 15 December 2026 the maintainer requested publication of v0.1.4 with
+the Windows Visual C++ prerequisite fix. The final main
 commit still requires review and an exact `REVIEWED_RELEASE_SHA` match.
 
-For v0.1.3 we downloaded the [preserved Eigen ZIP](https://github.com/c3d-gg/weedout/releases/download/v0.1.2/eigen-1d8b82b0740839c0de7f1242a3585e3390ff5f33.zip)
+For v0.1.4 we downloaded the [preserved Eigen ZIP](https://github.com/c3d-gg/weedout/releases/download/v0.1.2/eigen-1d8b82b0740839c0de7f1242a3585e3390ff5f33.zip)
 from v0.1.2 and verified SHA-256
 `6a60d76351f97132669daeeb721d6bf14b008101883ad2d687a3201c5c461eb0`.
 Keep this source available at its existing URL. The eight new release

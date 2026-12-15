@@ -54,17 +54,47 @@ webview:
     MessageBox MB_RETRYCANCEL "Install Microsoft WebView2 Evergreen Runtime from developer.microsoft.com/microsoft-edge/webview2/ and retry." IDRETRY webview
     Abort
   ${EndIf}
-vc:
+  ClearErrors
+FunctionEnd
+
+Function RuntimeInstalled
   Call CheckRuntime
   ${If} $0 != 1
     SetRegView 64
     Call CheckRuntime
     SetRegView 32
   ${EndIf}
-  ${If} $0 != 1
-    MessageBox MB_RETRYCANCEL "Install Microsoft Visual C++ Redistributable (x64) 14.${VC_MINOR} or later from https://aka.ms/vc14/vc_redist.x64.exe and retry." IDRETRY vc
+  ClearErrors
+FunctionEnd
+
+Function EnsureRuntime
+  Call RuntimeInstalled
+  StrCmp $0 1 ready
+  MessageBox MB_OKCANCEL|MB_ICONINFORMATION "Weedout needs Microsoft Visual C++ Redistributable (x64) 14.${VC_MINOR} or later. Download and install it from Microsoft for all users? Windows may ask for administrator approval." /SD IDCANCEL IDOK download
+  Abort
+download:
+  InitPluginsDir
+  File "/oname=$PLUGINSDIR\vcredist.ps1" "vcredist.ps1"
+retry:
+  DetailPrint "Downloading and installing Microsoft Visual C++ Redistributable (x64)..."
+  ClearErrors
+  ExecWait '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -WindowStyle Hidden -File "$PLUGINSDIR\vcredist.ps1"' $3
+  IfErrors failed
+  ${If} $3 == 3010
+  ${OrIf} $3 == 1641
+    MessageBox MB_ICONINFORMATION "Restart Windows to finish installing Visual C++, then run Weedout Setup again." /SD IDOK
     Abort
   ${EndIf}
+  ; A concurrent install or a newer version can also satisfy the requirement.
+  Call RuntimeInstalled
+  StrCmp $0 1 ready
+failed:
+  MessageBox MB_RETRYCANCEL "Could not confirm Visual C++ (x64) 14.${VC_MINOR} or later. Check your connection and administrator approval, or install it from https://aka.ms/vc14/vc_redist.x64.exe and retry." /SD IDCANCEL IDRETRY recheck
+  Abort
+recheck:
+  Call RuntimeInstalled
+  StrCmp $0 1 ready retry
+ready:
   ClearErrors
 FunctionEnd
 
@@ -115,6 +145,7 @@ readyToChange:
 !macroend
 
 Section
+  Call EnsureRuntime
   SetShellVarContext current
   StrCpy $INSTDIR "${ROOT}"
   ClearErrors

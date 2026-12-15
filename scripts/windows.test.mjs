@@ -79,7 +79,13 @@ SectionEnd
   assert.throws(() => windowsSetup(applicationPayload(stage, 'win32'), '2.3.4', unsupported, work),
     /MSVC/);
   pe[90] = 14;
-  pe[91] = 44;
+  pe[91] = 53;
+  writeFileSync(join(stage, 'weedout.exe'), pe);
+  const newer = join(work, 'newer');
+  mkdirSync(newer);
+  assert.throws(() => windowsSetup(applicationPayload(stage, 'win32'), '2.3.4', newer, work),
+    /pinned x64 redistributable/);
+  pe[91] = 52;
   writeFileSync(join(stage, 'weedout.exe'), pe);
   pe[91] = 40;
   writeFileSync(join(stage, 'onnxruntime.dll'), pe);
@@ -99,6 +105,34 @@ SectionEnd
   const extracted = join(inspection, '$PLUGINSDIR/stage');
   assert.deepEqual(readdirSync(extracted).sort(), ['Uninstall.exe', 'app']);
   payload.verify(join(extracted, 'app'), 'setup');
+
+  // Exercise the archived helper without downloading or running an installer.
+  const plugins = join(inspection, '$PLUGINSDIR');
+  const runtime = mode => execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `
+    function Invoke-WebRequest($Uri, $OutFile, $TimeoutSec, [switch]$UseBasicParsing) {
+      if ($Uri -notlike 'https://download.visualstudio.microsoft.com/*/VC_redist.x64.exe') { throw 'Unexpected URL' }
+      Set-Content -LiteralPath $OutFile -Value 'fixture'
+    }
+    function Start-Process($FilePath, $ArgumentList, [switch]$Wait, [switch]$PassThru) {
+      if (!$Wait -or !$PassThru -or $ArgumentList -ne '/install /passive /norestart') { throw 'Unexpected arguments' }
+      Set-Content -LiteralPath 'launched' -Value $FilePath
+      @{ ExitCode = 3010 }
+    }
+    function Get-FileHash {
+      if ($env:MODE -eq 'verified') {
+        return @{ Hash = '7ACA0477C32519E54D888102ECF02495C8C05F83D61858A73BF75958DDC29835' }
+      }
+      return @{ Hash = 'invalid' }
+    }
+    & './vcredist.ps1'
+    exit $LASTEXITCODE
+  `], { cwd: plugins, env: { ...process.env, MODE: mode }, stdio: 'pipe' });
+  assert.throws(() => runtime('corrupt'), error => /Unexpected Visual C\+\+ installer checksum/.test(error.stderr));
+  assert.ok(!existsSync(join(plugins, 'launched')));
+  assert.ok(!existsSync(join(plugins, 'VC_redist.x64.exe')));
+  assert.throws(() => runtime('verified'), error => error.status === 3010);
+  assert.ok(existsSync(join(plugins, 'launched')));
+  assert.ok(!existsSync(join(plugins, 'VC_redist.x64.exe')));
 
   // Exercise the same preflight as Setup with a private shortcut and no registration.
   const link = join(work, 'Weedout.lnk');

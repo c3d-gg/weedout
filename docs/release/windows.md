@@ -26,7 +26,13 @@ must cover the newest build tools used by the payload. Both pinned ONNX
 Runtime DLLs report linker 14.44. Setup takes the highest v14 linker minor
 from the executable and DLLs, with a floor of 44. Check the full build and
 redistributable versions during rehearsal. The registry gate compares major
-and minor only.
+and minor only. Setup offers Microsoft's x64 14.52.37025 installer only when
+the check fails. It downloads directly from Microsoft and verifies the pinned
+SHA-256 before launch. No Microsoft installer is bundled. When raising the
+linker ceiling in `scripts/windows.mjs`, verify the Microsoft signature and
+version, refresh the URL and digest in `scripts/vcredist.ps1` and update
+the Windows test fixture. The helper runs the installer with
+`/install /passive /norestart`. Only the Microsoft installer may need elevation.
 
 The [release build](README.md#build-and-rehearse-locally) produces Setup
 after the ZIP smoke test. Retain the versioned `-windows-x64-setup.exe`
@@ -56,8 +62,12 @@ before each run. Use only the same candidate throughout.
    Evergreen prompt. Cancel and confirm no files, Start shortcut or
    Installed apps entry appeared. Repeat without the x64 VC++ runtime
    and with an older x64 runtime (neither x86 alone nor 14.40 should pass).
-   Check for no automatic downloads. Install the requested Microsoft
-   prerequisite separately and choose Retry.
+   Cancel the offer and check that nothing downloaded. Accept it offline,
+   restore connectivity and retry. Check the Microsoft publisher at the
+   Windows approval prompt. Test denial and approval separately. Confirm
+   Setup continues only after the required version is registered. If a
+   reboot is requested, check that Setup stops without restarting Windows.
+   With a sufficient runtime, verify offline installation with no offer.
    Repeat with prerequisites missing after installation, checking hashes
    and registrations stay unchanged on cancel. Use guest snapshots only.
 2. Cancel the initial prompt, then install normally. Check for exactly

@@ -94,7 +94,7 @@ for storage locations and help with interrupted saves.
 - On Windows, Automatic can
   use [existing verified NVIDIA libraries](crates/acceleration/README.md).
   Weedout v0.1.1 offers NVIDIA installation and repair and
-  ViTMatte downloads and repair. Versions 0.1.2 and 0.1.3 disable these
+  ViTMatte downloads and repair. Versions 0.1.2 through 0.1.4 disable these
   options pending review. See [setup by version](docs/installation.md)
   for BiRefNet license files and CPU use.
 - Model downloads and update checks use the
