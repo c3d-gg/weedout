@@ -169,10 +169,10 @@ function lifecycle(payload, installed) {
     action, installer, version], { timeout: 120000 });
   const desktop = '/usr/share/applications/gg.c3d.weedout.desktop';
   const icon = '/usr/share/icons/hicolor/512x512/apps/gg.c3d.weedout.png';
-  function install() {
+  function install(action = 'Install') {
     assert.equal(hash(installer), digest);
     assert.equal(readFileSync(installer + '.sha256', 'utf8'), digest + '  ' + basename(installer) + '\n');
-    if (windows) setup('Install');
+    if (windows) setup(action);
     else {
       run('sudo', ['apt-get', 'install', '-y', installer]);
       assert.equal(execFileSync('dpkg-query', ['-W', '-f=${Status} ${Version} ${Architecture}', 'weedout'],
@@ -197,10 +197,6 @@ function lifecycle(payload, installed) {
     assert.notEqual(spawnSync('dpkg-query', ['-W', 'weedout']).status, 0);
   }
   install();
-  if (windows) {
-    setup('Conflict');
-    payload.verify(root, format);
-  }
   const profile = smoke(root, format, installed);
   writeFileSync(join(profile, 'unrelated.txt'), 'keep');
   // WebView caches can change after exit. Check the preference through the live UI.
@@ -209,6 +205,14 @@ function lifecycle(payload, installed) {
       .filter(entry => entry.isFile()).map(entry => join(entry.parentPath, entry.name)))]
     .sort().map(file => [file, hash(resolve(profile, file))]);
   const saved = snapshot();
+  if (windows) {
+    install('Repair');
+    assert.deepEqual(snapshot(), saved);
+    smoke(root, format, installed, profile);
+    setup('Conflict');
+    payload.verify(root, format);
+    assert.deepEqual(snapshot(), saved);
+  }
   remove();
   assert.deepEqual(snapshot(), saved);
   install();

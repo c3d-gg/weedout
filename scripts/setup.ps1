@@ -1,5 +1,5 @@
 # Exercise the real Setup prompts and registered uninstaller on a fresh hosted VM.
-param([ValidateSet('Cancel','Install','Conflict','Remove')][string]$Action, [string]$Setup, [string]$Version)
+param([ValidateSet('Cancel','Install','Repair','Conflict','Remove')][string]$Action, [string]$Setup, [string]$Version)
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
     throw 'Requires a disposable GitHub-hosted runner'
@@ -13,6 +13,18 @@ $uninstall = Join-Path $root 'Uninstall.exe'
 function Assert-Removed {
     foreach ($path in $root, $link, $key) {
         if (Test-Path -LiteralPath $path) { throw "Unexpected registration or file: $path" }
+    }
+}
+
+function Assert-Installed {
+    $entry = Get-ItemProperty $key
+    $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
+    if ($entry.DisplayName -ne 'Weedout' -or $entry.DisplayVersion -ne $Version -or
+        $entry.InstallLocation -ne $root -or $entry.DisplayIcon -ne $app -or
+        $entry.UninstallString -ne ('"' + $uninstall + '"') -or
+        $entry.NoModify -ne 1 -or $entry.NoRepair -ne 1 -or
+        $shortcut.TargetPath -ne $app -or !(Test-Path -LiteralPath $uninstall -PathType Leaf)) {
+        throw 'Setup registration failed'
     }
 }
 
@@ -36,6 +48,8 @@ if ($Action -eq 'Conflict') {
         [Convert]::ToBase64String([IO.File]::ReadAllBytes($link)) -ne $changed) {
         throw 'Uninstall changed files despite shortcut conflict'
     }
+} elseif ($Action -eq 'Repair') {
+    Assert-Installed
 } else {
     Assert-Removed
 }
@@ -87,10 +101,5 @@ if ($Action -eq 'Cancel') {
     Assert-Removed
     return
 }
-$entry = Get-ItemProperty $key
-$shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
-if ($process.ExitCode -ne 0 -or $entry.DisplayName -ne 'Weedout' -or
-    $entry.DisplayVersion -ne $Version -or $entry.InstallLocation -ne $root -or
-    $shortcut.TargetPath -ne $app -or !(Test-Path -LiteralPath $uninstall)) {
-    throw 'Setup registration failed'
-}
+if ($process.ExitCode -ne 0) { throw "Setup $Action exited with $($process.ExitCode)" }
+Assert-Installed

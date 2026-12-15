@@ -130,6 +130,26 @@ fn only_new_stable_matching_packages() {
 }
 
 #[test]
+fn uppercase_sha256_verifies_new_and_existing_downloads() {
+    let mut metadata = release();
+    metadata["assets"][0]["digest"] =
+        json!("sha256:BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD");
+    let update = Update::check(
+        "windows",
+        "x86_64",
+        PackageFormat::Setup,
+        metadata.to_string().as_bytes(),
+    )
+    .unwrap()
+    .unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    update.save(dir.path(), || Ok(b"abc".as_slice())).unwrap();
+    update
+        .save(dir.path(), || Err::<&[u8], _>(UpdateError::Read))
+        .unwrap();
+}
+
+#[test]
 fn only_verified_downloads_appear_and_existing_files_survive() {
     use std::io::{self, Read};
     struct Disconnected;

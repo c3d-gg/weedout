@@ -81,11 +81,20 @@ try:
         assert recent.do_action(0)
         save = wait(Atspi.Role.PUSH_BUTTON, "Save PNG")
         assert save.do_action(0)
-        dialog = xd("search", "--sync", "--onlyvisible", "--name", "^Save Weedout PNG$")
-        xd("windowfocus", "--sync", dialog, "key", "Escape")
-        time.sleep(0.5)
-        assert not subprocess.run(["xdotool", "search", "--onlyvisible", "--name",
-                                   "^Save Weedout PNG$"], capture_output=True).stdout
+        dialog_search = ["--onlyvisible", "--name", "^Save Weedout PNG$"]
+        dialogs = xd("search", "--sync", *dialog_search).splitlines()
+        deadline = time.monotonic() + 5
+        while dialogs:
+            if time.monotonic() >= deadline:
+                raise RuntimeError(f"Save dialog still visible: {dialogs}")
+            # Closing the top window can also dismiss other matching windows.
+            xd("windowfocus", "--sync", dialogs[-1], "key", "Escape")
+            time.sleep(0.5)
+            result = subprocess.run(["xdotool", "search", *dialog_search],
+                                    capture_output=True, text=True, timeout=10)
+            if result.returncode not in (0, 1) or result.stderr:
+                raise RuntimeError(f"Cannot check Save dialog: {result.stderr}")
+            dialogs = result.stdout.splitlines()
     else:
         assert not checked, "Expected private imports"
         assert retain.do_action(0)

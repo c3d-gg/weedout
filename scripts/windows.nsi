@@ -49,6 +49,7 @@ vc:
     MessageBox MB_RETRYCANCEL "Install Microsoft Visual C++ Redistributable (x64) from https://aka.ms/vs/17/release/vc_redist.x64.exe and retry." IDRETRY vc
     Abort
   ${EndIf}
+  ClearErrors
 FunctionEnd
 
 ; Probe the installed image for exclusive write access without changing it.
@@ -92,6 +93,7 @@ readyToChange:
 Section
   SetShellVarContext current
   StrCpy $INSTDIR "${ROOT}"
+  ClearErrors
   EnumRegValue $0 HKCU "${ARP}" 0
   IfErrors fresh
   !insertmacro Preflight

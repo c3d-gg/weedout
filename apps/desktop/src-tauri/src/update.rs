@@ -163,7 +163,8 @@ fn verify(reader: impl Read, mut output: impl Write, asset: &Asset) -> Result<()
             .write_all(&buffer[..n])
             .map_err(|_| UpdateError::Write)?;
     }
-    if size != asset.size || Some(digest(&hash.finalize())) != asset.digest {
+    let expected = asset.digest.as_deref().ok_or(UpdateError::Verification)?;
+    if size != asset.size || !expected.eq_ignore_ascii_case(&digest(&hash.finalize())) {
         return Err(UpdateError::Verification);
     }
     Ok(())
