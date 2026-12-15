@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { copyFileSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-
-const hash = path => createHash('sha256').update(readFileSync(path)).digest('hex');
+import { hash, verifiedPackage } from './payload.mjs';
 
 export function windowsSetup(payload, version, work, out, debug = false) {
   assert.match(version, /^\d+\.\d+\.\d+$/);
@@ -16,7 +14,9 @@ export function windowsSetup(payload, version, work, out, debug = false) {
     assert.match(file, /^[\w. -]+$/);
     return '"$INSTDIR\\app\\' + file + '"';
   });
-  writeFileSync(join(work, 'conflicts.nsh'), paths.map(path => 'IfFileExists ' + path + ' conflict').join('\n') + '\n');
+  const names = readdirSync(app).map(file => "'app\\" + file + "'");
+  const guard = readFileSync('scripts/ownership.ps1', 'utf8').replace("'PAYLOAD_PLACEHOLDER'", names.join(', '));
+  writeFileSync(join(work, 'ownership.ps1'), guard);
   writeFileSync(join(work, 'remove.nsh'), paths.map(path => 'Delete ' + path).join('\n') + '\n');
   copyFileSync('scripts/windows.nsi', join(work, 'windows.nsi'));
   execFileSync('makensis', ['/V2', '/WX', '/NOCONFIG', '/DVERSION=' + version, 'windows.nsi'],
@@ -26,11 +26,8 @@ export function windowsSetup(payload, version, work, out, debug = false) {
   const extracted = join(work, 'extracted');
   execFileSync('7z', ['x', setup, '-o' + extracted]);
   assert.deepEqual(readdirSync(extracted).sort(), ['$PLUGINSDIR', 'Uninstall.exe', 'app']);
-  assert.deepEqual(readdirSync(join(extracted, '$PLUGINSDIR')), ['System.dll']);
+  assert.deepEqual(readdirSync(join(extracted, '$PLUGINSDIR')).sort(), ['System.dll', 'ownership.ps1']);
+  assert.equal(readFileSync(join(extracted, '$PLUGINSDIR/ownership.ps1'), 'utf8'), guard);
   payload.verify(join(extracted, 'app'), 'setup');
-  const result = join(out, name);
-  copyFileSync(setup, result);
-  assert.equal(hash(result), digest);
-  writeFileSync(result + '.sha256', digest + '  ' + name + '\n');
-  console.log('Setup extraction passed:', result, digest);
+  verifiedPackage(setup, out, digest, name);
 }

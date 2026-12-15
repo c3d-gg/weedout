@@ -5,7 +5,8 @@ On the Windows x64 builder, put the complete NSIS 3.13 distribution
 (`7z.exe`, tested with 26.02 x64) on PATH. Pin and verify both tool
 archives in CI. Run `node scripts/windows.test.mjs` from the repository
 root with Windows PowerShell available. It compiles synthetic files and
-reads the resulting PE metadata and archive without executing Setup.
+reads the resulting PE metadata and archive without executing Setup. It
+also tests the extracted ownership check with temporary files and a private shortcut.
 
 The [release build](README.md#build-and-rehearse-locally) produces Setup
 after the ZIP smoke test. Retain the versioned `-windows-x64-setup.exe`
@@ -18,8 +19,10 @@ The NSIS Unicode stub, generated uninstaller, temporary System.dll
 (architecture and file access checks) and zlib compressor use the
 zlib/libpng terms in NSIS 3.13 COPYING. Review that file and tool hashes
 against the build inputs. Setup carries version resources, writes a
-current-user shortcut and uninstall metadata, and installs only
-`Uninstall.exe` beside `app`. The compiler and 7-Zip stay on the builder.
+current-user shortcut and uninstall metadata, and installs
+`Uninstall.exe` and `ownership.json` beside `app`. The project’s MIT-licensed
+PowerShell helper runs from temporary storage. It checks the shortcut target
+and recorded SHA-256 hashes before replacement or removal. The compiler and 7-Zip stay on the builder.
 
 ## Disposable desktop tests
 

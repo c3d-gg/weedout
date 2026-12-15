@@ -1,9 +1,17 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { copyFileSync, lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
-const hash = path => createHash('sha256').update(readFileSync(path)).digest('hex');
+export const hash = path => createHash('sha256').update(readFileSync(path)).digest('hex');
+
+export function verifiedPackage(archive, out, digest, name = basename(archive)) {
+  const result = join(out, name);
+  if (archive !== result) copyFileSync(archive, result);
+  assert.equal(hash(result), digest);
+  writeFileSync(result + '.sha256', digest + '  ' + name + '\n');
+  console.log('Verified package:', result, digest);
+}
 
 export function applicationPayload(stage, platform) {
   const formats = { win32: ['setup', 'zip'], linux: ['deb', 'tar.gz'] }[platform];

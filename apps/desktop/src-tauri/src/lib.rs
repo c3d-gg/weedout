@@ -11,7 +11,7 @@ mod window_frame;
 pub use package::PackageFormat;
 pub use storage::{Component, Storage};
 pub use switching::{label, stage_device};
-pub use update::Update;
+pub use update::{Update, UpdateError};
 pub use window_frame::workspace_rect;
 
 #[derive(Default)]

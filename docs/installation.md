@@ -34,7 +34,10 @@ from Microsoft and choose **Retry**. Setup never downloads them.
 
 Open **Weedout** from Start. Find the app and notices in
 `%LOCALAPPDATA%\Programs\Weedout\app`. To update or repair, close Weedout
-and run the verified Setup again. To remove it, close Weedout and choose
+and run the verified Setup again. Setup and removal check the existing files
+and Start shortcut against the installation record. If ownership cannot be
+confirmed, preserve any unrelated files and move conflicting replacements
+aside before retrying. To remove it, close Weedout and choose
 **Settings → Apps → Installed apps → Weedout → Uninstall**. Library projects,
 preferences, models and exports remain available after reinstalling.
 

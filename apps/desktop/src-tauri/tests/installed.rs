@@ -2,6 +2,7 @@ use image::{ImageFormat, Rgb, RgbImage};
 use std::{io::Cursor, path::PathBuf};
 use weedout::{PackageFormat, Workspace};
 use weedout_application::{Device, Library, Mode, Processor, Stage};
+use weedout_setup::{SegmenterId, Status};
 
 #[test]
 #[ignore = "run beside a packaged application"]
@@ -20,9 +21,26 @@ fn identifies_this_copy_outside_its_directory() {
 #[ignore = "run beside the installed CPU runtime with verified smoke weights"]
 fn offline_cutout_edit_export_and_reopen() {
     assert!(std::env::var_os("ORT_DYLIB_PATH").is_none());
-    let model = PathBuf::from(std::env::var_os("WEEDOUT_SMOKE_MODEL").unwrap());
     let dir = PathBuf::from(std::env::var_os("WEEDOUT_SMOKE_PROFILE").unwrap());
-    let library = Library::new(&dir);
+    let model = PathBuf::from(std::env::var_os("WEEDOUT_MODEL_DIR").unwrap())
+        .join(SegmenterId::Lite.filename());
+    assert_eq!(
+        SegmenterId::Lite.release().0.status(&model),
+        Status::Verified
+    );
+    let library = Library::new(PathBuf::from(
+        std::env::var_os("WEEDOUT_LIBRARY_DIR").unwrap(),
+    ));
+    let path = dir.join("result.png");
+    if std::env::var_os("WEEDOUT_SMOKE_REOPEN").is_some() {
+        let entries = library.entries().unwrap();
+        assert_eq!(entries.len(), 1);
+        let mut app = Workspace::default();
+        app.reopen(1, &library, &entries[0].id, false).unwrap();
+        let saved = image::open(path).unwrap().into_rgba8();
+        assert_eq!(app.start_export(1).unwrap().pixels(), &saved);
+        return;
+    }
     let mut png = Cursor::new(Vec::new());
     RgbImage::from_fn(96, 64, |x, y| {
         if (24..72).contains(&x) && (8..56).contains(&y) {
@@ -59,7 +77,6 @@ fn offline_cutout_edit_export_and_reopen() {
         assert_ne!(app.status().0, "failed");
     }
     app.can_leave(false).unwrap();
-    let path = dir.join("result.png");
     let done = app.start_export(1).unwrap().write(&path);
     app.finish_export(done).unwrap();
     let exported = image::open(path).unwrap().into_rgba8();

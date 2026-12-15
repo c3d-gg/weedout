@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import {
   copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
-import { applicationPayload } from './payload.mjs';
+import { applicationPayload, hash, verifiedPackage } from './payload.mjs';
 import { debian } from './debian.mjs';
 import { windowsSetup } from './windows.mjs';
 
@@ -22,7 +21,6 @@ if (rehearse) {
 const build = ['--locked', '-p', 'weedout', '--features', 'custom-protocol'];
 if (!debug) build.push('--release');
 const run = (command, args, options) => execFileSync(command, args, { stdio: 'inherit', ...options });
-const hash = path => createHash('sha256').update(readFileSync(path)).digest('hex');
 const docs = {
   LICENSE: 'LICENSE',
   'THIRD_PARTY.md': 'THIRD_PARTY.md',
@@ -85,6 +83,8 @@ try {
   portable(payload, binary('installed'));
   if (process.platform === 'linux') debian(payload, version, work, packages, debug);
   if (windows) windowsSetup(payload, version, work, packages, debug);
+  const extracted = windows ? join(work, 'extracted/app') : join(work, 'deb-extracted/usr/lib/weedout');
+  run(process.execPath, ['scripts/notices.test.mjs', extracted, '--format', windows ? 'setup' : 'deb', '--fixtures']);
   if (rehearse) lifecycle(payload, binary('installed'));
 } finally {
   rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
@@ -107,34 +107,36 @@ function portable(payload, installed) {
   run('tar', ['-xf', archive, '-C', install]);
   assert.deepEqual(readdirSync(install).sort(), [name, 'unrelated.txt'].sort());
   payload.verify(root, format);
-  run(process.execPath, ['scripts/notices.test.mjs', root, '--fixtures']);
+  run(process.execPath, ['scripts/notices.test.mjs', root, '--format', format, '--fixtures']);
 
-  smoke(root, format, installed);
+  const profile = smoke(root, format, installed);
+  smoke(root, format, installed, profile);
   rmSync(root, { recursive: true });
   assert.deepEqual(readdirSync(install), ['unrelated.txt']);
   assert.equal(readFileSync(sentinel, 'utf8'), 'keep');
-  const result = join(packages, basename(archive));
-  copyFileSync(archive, result);
-  assert.equal(hash(result), digest);
-  writeFileSync(result + '.sha256', digest + '  ' + basename(result) + '\n');
-  console.log('Installed smoke passed:', result, digest);
+  verifiedPackage(archive, packages, digest);
 }
 
-function smoke(root, format, installed) {
-  const profile = mkdtempSync(join(work, 'profile-'));
-  const env = { ...process.env, HOME: work, XDG_DATA_HOME: join(work, 'data'),
-    XDG_CONFIG_HOME: join(work, 'config'), XDG_CACHE_HOME: join(work, 'cache') };
+function smoke(root, format, installed, previous) {
+  const reopen = !!previous;
+  const profile = previous ?? mkdtempSync(join(work, 'profile-'));
+  const env = { ...process.env, HOME: profile, XDG_DATA_HOME: join(profile, 'data'),
+    XDG_CONFIG_HOME: join(profile, 'config'), XDG_CACHE_HOME: join(profile, 'cache') };
   for (const key of Object.keys(env)) {
     if (/^(ORT_|WEEDOUT_|WEBVIEW2_)/i.test(key)) delete env[key];
   }
-  if (windows) {
-    run('powershell.exe', ['-NoProfile', '-File', 'apps/desktop/tests/startup.ps1',
-      '-Executable', join(root, exe), '-ProfileRoot', profile], { env });
-    if (rehearse) {
-      run(process.execPath, ['tests/window.mjs', join(root, exe)], { cwd: 'apps/desktop', env });
-    }
-  } else {
-    run('xvfb-run', ['-a', 'dbus-run-session', '--', '/usr/bin/python3', 'scripts/startup.py', join(root, exe)], { env });
+  Object.assign(env, {
+    WEEDOUT_LIBRARY_DIR: join(profile, 'library'), WEEDOUT_MODEL_DIR: join(profile, 'models'),
+    WEEDOUT_CUDA_DIR: join(profile, 'cuda'), WEEDOUT_WINDOW_DIR: join(profile, 'settings'),
+    WEBVIEW2_USER_DATA_FOLDER: join(profile, 'webview'),
+  });
+  if (reopen) env.WEEDOUT_SMOKE_REOPEN = '1';
+  else {
+    mkdirSync(env.WEEDOUT_LIBRARY_DIR);
+    mkdirSync(env.WEEDOUT_MODEL_DIR);
+    const lite = join(env.WEEDOUT_MODEL_DIR, 'birefnet-general-lite.onnx');
+    copyFileSync(model, lite);
+    copyFileSync(model + '.LICENSE.txt', lite + '.LICENSE.txt');
   }
   // Keep the OS-owned directory read-only. Probe a copy of the verified installed files.
   const copy = mkdtempSync(join(work, 'probe-'));
@@ -142,8 +144,19 @@ function smoke(root, format, installed) {
   const probe = join(copy, basename(installed));
   copyFileSync(installed, probe);
   run(probe, ['--ignored', '--nocapture'], {
-    cwd: work, env: { ...env, WEEDOUT_SMOKE_MODEL: model, WEEDOUT_SMOKE_FORMAT: format, WEEDOUT_SMOKE_PROFILE: profile },
+    cwd: work, env: { ...env, WEEDOUT_SMOKE_FORMAT: format, WEEDOUT_SMOKE_PROFILE: profile },
   });
+  if (windows) {
+    run('powershell.exe', ['-NoProfile', '-File', 'apps/desktop/tests/startup.ps1',
+      '-Executable', format === 'setup' ? join(process.env.APPDATA, 'Microsoft/Windows/Start Menu/Programs/Weedout.lnk') : join(root, exe),
+      '-ProfileRoot', profile, '-ReuseProfile'], { env });
+    if (rehearse && !reopen) {
+      run(process.execPath, ['tests/window.mjs', join(root, exe)], { cwd: 'apps/desktop', env });
+    }
+  } else {
+    run('xvfb-run', ['-a', 'dbus-run-session', '--', '/usr/bin/python3', 'scripts/startup.py',
+      format === 'deb' ? '/usr/share/applications/gg.c3d.weedout.desktop' : join(root, exe)], { env, timeout: 90000 });
+  }
   return profile;
 }
 
@@ -184,17 +197,23 @@ function lifecycle(payload, installed) {
     assert.notEqual(spawnSync('dpkg-query', ['-W', 'weedout']).status, 0);
   }
   install();
+  if (windows) {
+    setup('Conflict');
+    payload.verify(root, format);
+  }
   const profile = smoke(root, format, installed);
   writeFileSync(join(profile, 'unrelated.txt'), 'keep');
-  const snapshot = () => readdirSync(profile).sort().map(file => [file, hash(join(profile, file))]);
+  // WebView caches can change after exit. Check the preference through the live UI.
+  const snapshot = () => ['result.png', 'unrelated.txt', ...['models', 'library'].flatMap(dir =>
+    readdirSync(join(profile, dir), { recursive: true, withFileTypes: true })
+      .filter(entry => entry.isFile()).map(entry => join(entry.parentPath, entry.name)))]
+    .sort().map(file => [file, hash(resolve(profile, file))]);
   const saved = snapshot();
-  const weights = hash(model);
   remove();
   assert.deepEqual(snapshot(), saved);
   install();
   assert.deepEqual(snapshot(), saved);
-  assert.equal(hash(model), weights);
-  smoke(root, format, installed);
+  smoke(root, format, installed, profile);
   remove();
   console.log('Installation, removal and same-build reinstall passed:', installer, digest);
 }

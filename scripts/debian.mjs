@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { chmodSync, copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { hash, verifiedPackage } from './payload.mjs';
 
 export function debian(payload, version, work, out, debug = false) {
   const name = 'Weedout-' + version + '-ubuntu-amd64' + (debug ? '-debug' : '') + '.deb';
-  const archive = join(out, name);
+  const archive = join(work, name);
   const root = join(work, 'debian');
   mkdirSync(join(root, 'usr/lib'), { recursive: true });
   payload.copyTo(join(root, 'usr/lib/weedout'), 'deb');
@@ -45,6 +45,7 @@ Description: Remove photo backgrounds locally
   }
   chmodSync(join(root, 'usr/lib/weedout/weedout'), 0o755);
   execFileSync('dpkg-deb', ['--root-owner-group', '--build', root, archive]);
+  const digest = hash(archive);
   const extracted = join(work, 'deb-extracted');
   execFileSync('dpkg-deb', ['--raw-extract', archive, extracted]);
   payload.verify(join(extracted, 'usr/lib/weedout'), 'deb');
@@ -57,7 +58,5 @@ Description: Remove photo backgrounds locally
     assert.deepEqual(readFileSync(join(extracted, file)), readFileSync(join(root, file)), file);
   }
   execFileSync('desktop-file-validate', [join(extracted, desktop)]);
-  const digest = createHash('sha256').update(readFileSync(archive)).digest('hex');
-  writeFileSync(archive + '.sha256', digest + '  ' + name + '\n');
-  console.log('Verified Debian package:', archive, digest);
+  verifiedPackage(archive, out, digest);
 }

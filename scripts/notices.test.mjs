@@ -5,7 +5,7 @@ import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync }
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-// Inspect an extracted portable distribution, including builds made outside CI.
+// Inspect an extracted application payload, including builds made outside CI.
 const read = path => readFileSync(path, 'utf8').replaceAll('\r\n', '\n');
 const inputsOnly = process.argv[2] === '--inputs';
 const root = inputsOnly ? '.' : process.argv[2];
@@ -136,9 +136,16 @@ const expected = new Set([windows ? 'weedout.exe' : 'weedout', 'DEPENDENCIES.txt
   'LICENSE.shadcn-svelte.md', 'UI-README.md', 'PyMatting-LICENSE', 'ORT-LICENSE', 'ORT-ThirdPartyNotices.txt',
   ...(windows ? ['onnxruntime.dll', 'onnxruntime_providers_shared.dll']
     : ['libonnxruntime.so', 'libonnxruntime_providers_shared.so'])]);
-if (!process.argv.includes('--common')) {
+const options = process.argv.slice(3).filter(arg => arg !== '--fixtures');
+const common = options[0] === '--common';
+const format = options.length ? options[1] : windows ? 'zip' : 'tar.gz';
+if (common) {
+  assert.deepEqual(options, ['--common']);
+} else {
+  if (options.length) assert.deepEqual(options, ['--format', format]);
+  assert.ok((windows ? ['zip', 'setup'] : ['tar.gz', 'deb']).includes(format), 'Invalid package format');
   expected.add('PACKAGE_FORMAT');
-  assert.equal(read(join(root, 'PACKAGE_FORMAT')), windows ? 'zip\n' : 'tar.gz\n');
+  assert.equal(readFileSync(join(root, 'PACKAGE_FORMAT'), 'utf8'), format + '\n', 'Incorrect package marker');
 }
 for (const entry of readdirSync(root, { withFileTypes: true })) {
   assert.ok(entry.isFile() && expected.delete(entry.name),
@@ -154,7 +161,7 @@ if (process.argv.includes('--fixtures')) {
     const changed = change ? change(original) : 'unexpected payload';
     assert.notEqual(changed, original, 'Update fixture for ' + file);
     writeFileSync(path, changed);
-    const result = spawnSync(process.execPath, [process.argv[1], dir], { encoding: 'utf8' });
+    const result = spawnSync(process.execPath, [process.argv[1], dir, ...options], { encoding: 'utf8' });
     assert.equal(result.status, 1, 'Expected rejection of changed ' + file + ' ' + reason);
     assert.match(result.stderr, reason);
     if (change) writeFileSync(path, original);
@@ -163,6 +170,7 @@ if (process.argv.includes('--fixtures')) {
 
   try {
     cpSync(root, dir, { recursive: true });
+    if (!common) reject('PACKAGE_FORMAT', () => 'unknown\n', /Incorrect package marker/);
     reject('THIRD_PARTY.md', text => text.replace('ZhengPeng published', ''), /Review Model downloads/);
     reject('THIRD_PARTY.md', text => text.replace('ad6f5853fba0ca0d', 'ad6f5853fba0ca0e'),
       /Review Optional Windows x64 acceleration/);

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { once } from 'node:events';
 import { readFile, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:net';
 import { resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { temporaryProfile } from './fixtures/profile.mjs';
@@ -33,22 +34,41 @@ function native(pid, action, handle = 0) {
 
 async function launch(run, journey) {
   const profile = resolve(root, 'web-' + run);
+  // Hosted WebView2 rendered Home without writing EBWebView/DevToolsActivePort.
+  // Assign a loopback port on the disposable runner and wait for the endpoint.
+  const hosted = process.env.GITHUB_ACTIONS === 'true' && process.env.RUNNER_ENVIRONMENT === 'github-hosted';
+  let port = 0;
+  if (hosted) {
+    const listener = createServer().listen(0, '127.0.0.1');
+    await once(listener, 'listening');
+    port = listener.address().port;
+    await new Promise(resolve => listener.close(resolve));
+  }
   const app = spawn(exe, [], { env: {
     ...process.env, WEEDOUT_WINDOW_DIR: root, WEEDOUT_MODEL_DIR: root, WEEDOUT_LIBRARY_DIR: library,
     WEEDOUT_CUDA_DIR: resolve(root, 'cuda'), WEEDOUT_WEIGHTS: resolve(root, 'missing.onnx'),
     WEBVIEW2_USER_DATA_FOLDER: profile,
-    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=0 --disable-background-networking --host-resolver-rules="MAP * ~NOTFOUND"',
+    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port} --disable-gpu --disable-background-networking --host-resolver-rules="MAP * ~NOTFOUND"`,
   }});
   let browser;
   try {
     await once(app, 'spawn');
-    let port;
-    for (let i = 0; i < 150 && !port && app.exitCode === null; i++) {
+    for (let i = 0; i < 300 && app.exitCode === null; i++) {
       await delay(100);
-      port = (await readFile(resolve(profile, 'EBWebView/DevToolsActivePort'), 'utf8').catch(() => '')).split('\n')[0].trim();
+      if (!port) {
+        port = Number((await readFile(resolve(profile, 'EBWebView/DevToolsActivePort'), 'utf8')
+          .catch(() => '')).split('\n')[0]);
+      }
+      if (!port) continue;
+      const endpoint = 'http://127.0.0.1:' + port;
+      const ready = await fetch(endpoint + '/json/version', { signal: AbortSignal.timeout(1000) })
+        .then(response => response.ok).catch(() => false);
+      if (ready) {
+        browser = await chromium.connectOverCDP(endpoint);
+        break;
+      }
     }
-    assert.ok(port);
-    browser = await chromium.connectOverCDP('http://127.0.0.1:' + port);
+    assert.ok(browser, `WebView2 unavailable on launch ${run}, port ${port}, app exit ${app.exitCode}`);
     const context = browser.contexts()[0];
     const page = context.pages()[0] ?? await context.waitForEvent('page');
     page.setDefaultTimeout(6000);

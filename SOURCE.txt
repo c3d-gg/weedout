@@ -206,6 +206,7 @@ scripts/licenses/rust-alloc-no-stdlib.txt
 scripts/licenses/webview2-rs.txt
 scripts/notices.mjs
 scripts/notices.test.mjs
+scripts/ownership.ps1
 scripts/package.mjs
 scripts/package.test.mjs
 scripts/parity/memory.ps1

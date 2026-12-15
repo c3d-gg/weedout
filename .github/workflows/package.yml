@@ -39,7 +39,7 @@ jobs:
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libssl-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev zenity python3-gi gir1.2-atspi-2.0 at-spi2-core xvfb xauth dbus-x11 dpkg desktop-file-utils
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libssl-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev zenity python3-gi gir1.2-atspi-2.0 at-spi2-core xvfb xauth xdotool dbus-x11 dpkg desktop-file-utils
           dpkg-query -W dpkg desktop-file-utils zenity libwebkit2gtk-4.1-0
       - name: Provision verified Windows packaging tools
         if: runner.os == 'Windows'

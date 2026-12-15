@@ -1,5 +1,5 @@
 # Exercise the real Setup prompts and registered uninstaller on a fresh hosted VM.
-param([ValidateSet('Cancel','Install','Remove')][string]$Action, [string]$Setup, [string]$Version)
+param([ValidateSet('Cancel','Install','Conflict','Remove')][string]$Action, [string]$Setup, [string]$Version)
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
     throw 'Requires a disposable GitHub-hosted runner'
@@ -25,7 +25,20 @@ if ($Action -eq 'Remove') {
     return
 }
 
-Assert-Removed
+if ($Action -eq 'Conflict') {
+    $original = [IO.File]::ReadAllBytes($link)
+    $replacement = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
+    $replacement.TargetPath = $Setup
+    $replacement.Save()
+    $changed = [Convert]::ToBase64String([IO.File]::ReadAllBytes($link))
+    Start-Process -FilePath $uninstall -ArgumentList '/S' -Wait
+    if (!(Test-Path $app) -or !(Test-Path $key) -or
+        [Convert]::ToBase64String([IO.File]::ReadAllBytes($link)) -ne $changed) {
+        throw 'Uninstall changed files despite shortcut conflict'
+    }
+} else {
+    Assert-Removed
+}
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 $process = Start-Process -FilePath $Setup -PassThru
@@ -43,6 +56,8 @@ while (!$process.WaitForExit(200)) {
         $names = $controls | ForEach-Object { $_.Current.Name }
         if (!$confirmed -and ($names -like '*Install or replace Weedout*')) {
             $label = if ($Action -eq 'Cancel') { 'Cancel' } else { 'OK' }
+        } elseif ($Action -eq 'Conflict' -and ($names -like '*Cannot confirm ownership*')) {
+            $label = 'OK'
         } elseif ($confirmed -and ($names -contains 'Close')) {
             $label = 'Close'
         } elseif ($names -contains 'Retry') {
@@ -61,6 +76,13 @@ while (!$process.WaitForExit(200)) {
     }
 }
 if (!$confirmed) { throw 'Setup did not ask for confirmation' }
+if ($Action -eq 'Conflict') {
+    if ($process.ExitCode -eq 0 -or [Convert]::ToBase64String([IO.File]::ReadAllBytes($link)) -ne $changed) {
+        throw 'Setup did not reject the replacement Start shortcut'
+    }
+    [IO.File]::WriteAllBytes($link, $original)
+    return
+}
 if ($Action -eq 'Cancel') {
     Assert-Removed
     return

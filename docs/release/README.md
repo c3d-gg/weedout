@@ -22,7 +22,7 @@ GPU, system ONNX installation or personal files are needed.
 - On Ubuntu 24.04 amd64 use the GNU Rust toolchain and provision
   `build-essential pkg-config curl unzip libwebkit2gtk-4.1-dev libssl-dev
   libxdo-dev libayatana-appindicator3-dev librsvg2-dev zenity python3-gi
-  gir1.2-atspi-2.0 at-spi2-core xvfb xauth dbus-x11 dpkg desktop-file-utils`. Python and AT-SPI
+  gir1.2-atspi-2.0 at-spi2-core xvfb xauth xdotool dbus-x11 dpkg desktop-file-utils`. Python and AT-SPI
   inspect the rendered window during testing only.
 
 ```sh
@@ -77,12 +77,18 @@ test probes and Lite outside the candidate directory.
 The Windows job cancels Setup once, then checks Setup, the Start shortcut,
 Installed apps metadata and the registered uninstaller. Ubuntu uses APT
 and verifies dpkg status, the launcher and icon. Both launch the installed
-binary and portable executable directly, remove the installation, check
-synthetic projects, exports and an unrelated file, reinstall the same
-bytes, repeat the smoke test and remove again. A separate Rust probe
-runs beside copies of the verified libraries in scratch storage. It uses
-local Lite weights, checks private import, Automatic fallback, CPU mode,
-erase, undo, restore, Library save and pixel-identical PNG reopen.
+app through its registered shortcut or desktop entry and run the portable
+executable directly. In a separate isolated profile for each format, the
+app shows a saved synthetic project and changes the Library preference.
+The installer jobs remove and reinstall the same bytes, checking the
+Library, model, license, PNG and an unrelated file across both operations.
+The app then checks the preference and reopens the cutout. On Linux the
+test opens and cancels the native Save PNG dialog and checks the host and
+observed WebKit exit codes. Both jobs repeat the restart for portable copies.
+A separate Rust probe beside copies of the verified libraries uses the
+same Library and verified Lite file as the app. It exercises private import,
+Automatic fallback, CPU mode, erase, undo, restore, Library save and
+pixel-identical PNG reopen without fetching weights again.
 
 Download both three-day workflow artifacts (`candidate-Windows` and
 `candidate-Linux`) into one empty directory. Run
@@ -91,7 +97,7 @@ eight hashes with the job summaries. The rehearsal job does this on the
 downloaded outputs and runs the [update rehearsal](#update-rehearsal).
 Save the summaries, tool logs, revision and manual observations with
 the audit. Hosted runners stay connected. They cannot establish physical
-menu behavior, OS warnings, native dialogs, disconnected operation or
+menu behavior, OS warnings, completing native saves, disconnected operation or
 missing-prerequisite recovery. Complete the guest checks below.
 
 On Ubuntu run `node scripts/debian.test.mjs` to check a synthetic package
@@ -143,9 +149,11 @@ cutout and closing. A successful export can precede a shutdown crash.
 5. Record failures and skips. Review the final dependency licenses,
    notices and source obligations separately for each binary. Include
    the project MIT license, rembg, shadcn-svelte, PyMatting, both ONNX notices
-   and `DEPENDENCIES.txt`. Run `node scripts/notices.test.mjs <extracted-folder>`
+   and `DEPENDENCIES.txt`. Run `node scripts/notices.test.mjs <app-folder> --format FORMAT`
    from the matching checkout to repeat the attribution check against
-   the extracted archive. Append `--fixtures` to also test damaged copies.
+   the extracted application directory. Use `setup` for the Setup `app` folder,
+   `deb` for Debian's `usr/lib/weedout`, or `zip` or `tar.gz` for portable copies.
+   Append `--fixtures` to also test damaged copies.
    The source attribution index alone cannot clear binary distribution.
 
 ## Reviewing a notice failure

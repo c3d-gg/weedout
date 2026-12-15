@@ -53,7 +53,6 @@ FunctionEnd
 
 ; Probe the installed image for exclusive write access without changing it.
 !macro RequireClosed
-  StrCpy $INSTDIR "${ROOT}"
 retry:
   IfFileExists "$INSTDIR\app\weedout.exe" 0 ready
   System::Call 'kernel32::CreateFileW(w "$INSTDIR\app\weedout.exe", i 0x40000000, i 0, p 0, i 3, i 0, p 0) p.r0'
@@ -66,22 +65,41 @@ ready:
   ClearErrors
 !macroend
 
+!macro Preflight
+  InitPluginsDir
+  File "/oname=$PLUGINSDIR\ownership.ps1" "ownership.ps1"
+  ReadRegStr $0 HKCU "${ARP}" "InstallLocation"
+  StrCmp $0 "$INSTDIR" 0 conflict
+  ReadRegStr $0 HKCU "${ARP}" "UninstallString"
+  StrCmp $0 '"$INSTDIR\Uninstall.exe"' 0 conflict
+  !insertmacro Ownership Check
+  Goto readyToChange
+conflict:
+  MessageBox MB_ICONSTOP "Cannot confirm ownership. Check Installed apps, the Weedout folder and Start shortcut." /SD IDOK
+  SetErrorLevel 2
+  Quit
+readyToChange:
+  !insertmacro RequireClosed
+!macroend
+
+!macro Ownership Mode
+  ClearErrors
+  ExecWait '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -WindowStyle Hidden -File "$PLUGINSDIR\ownership.ps1" ${Mode} "$INSTDIR" "${LINK}"' $0
+  IfErrors conflict
+  StrCmp $0 0 0 conflict
+!macroend
+
 Section
   SetShellVarContext current
-  !insertmacro RequireClosed
-  ; Reserve only the files owned by this installation, including on retry.
-  ReadRegStr $0 HKCU "${ARP}" "InstallLocation"
-  StrCmp $0 "$INSTDIR" install
-  StrCmp $0 "" 0 conflict
-  IfFileExists "${LINK}" conflict
-  IfFileExists "$INSTDIR\Uninstall.exe" conflict
-  !include "conflicts.nsh"
-  ClearErrors
-  WriteRegStr HKCU "${ARP}" "InstallLocation" "$INSTDIR"
-  IfErrors 0 install
-  Abort "Cannot register Weedout for this user. Check permissions and retry."
-conflict:
-  Abort "Weedout found conflicting files or a Start shortcut. Move them aside and retry."
+  StrCpy $INSTDIR "${ROOT}"
+  EnumRegValue $0 HKCU "${ARP}" 0
+  IfErrors fresh
+  !insertmacro Preflight
+  Goto install
+fresh:
+  InitPluginsDir
+  File "/oname=$PLUGINSDIR\ownership.ps1" "ownership.ps1"
+  !insertmacro Ownership Fresh
 install:
   SetOutPath "$INSTDIR\app"
   IfErrors 0 +2
@@ -91,6 +109,9 @@ install:
   Abort "Could not write application files. Free up space and run Setup again."
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "${LINK}" "$INSTDIR\app\weedout.exe"
+  IfErrors conflict
+  !insertmacro Ownership Record
+  WriteRegStr HKCU "${ARP}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${ARP}" "DisplayName" "Weedout"
   WriteRegStr HKCU "${ARP}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${ARP}" "DisplayIcon" "$INSTDIR\app\weedout.exe"
@@ -103,16 +124,15 @@ SectionEnd
 
 Section "Uninstall"
   SetShellVarContext current
-  !insertmacro RequireClosed
-  ReadRegStr $0 HKCU "${ARP}" "InstallLocation"
-  StrCmp $0 "$INSTDIR" +2
-  Abort "Could not confirm this installation. Run verified Setup to repair it."
+  StrCpy $INSTDIR "${ROOT}"
+  !insertmacro Preflight
   !include "remove.nsh"
   IfErrors 0 +2
   Abort "Close Weedout and retry removal from Installed apps."
   Delete "${LINK}"
   IfErrors 0 +2
   Abort "Could not remove the Start shortcut. Check permissions and retry."
+  Delete "$INSTDIR\ownership.json"
   DeleteRegKey HKCU "${ARP}"
   IfErrors 0 +2
   Abort "Could not remove the Installed apps entry. Check permissions and retry."

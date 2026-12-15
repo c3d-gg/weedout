@@ -1,5 +1,5 @@
 use serde_json::json;
-use weedout::{PackageFormat, Update};
+use weedout::{PackageFormat, Update, UpdateError};
 
 const PACKAGES: [(&str, PackageFormat, &str); 4] = [
     ("windows", PackageFormat::Setup, "windows-x64-setup.exe"),
@@ -32,6 +32,56 @@ fn each_copy_selects_its_own_package() {
 }
 
 #[test]
+fn installed_and_portable_copies_share_a_profile_and_downloads() {
+    use std::{env, fs, process::Command};
+    if let Ok(expected) = env::var("WEEDOUT_TEST_ASSET") {
+        let update = Update::current(|| Ok(std::io::Cursor::new(release().to_string())))
+            .unwrap()
+            .unwrap();
+        assert_eq!(update.name(), expected);
+        update
+            .save(&env::current_dir().unwrap(), || Ok(b"abc".as_slice()))
+            .unwrap();
+        return;
+    }
+    let scratch = tempfile::tempdir().unwrap();
+    let profile = scratch.path().join("profile");
+    fs::create_dir(&profile).unwrap();
+    let markers = if cfg!(windows) {
+        ["setup", "zip"]
+    } else {
+        ["deb", "tar.gz"]
+    };
+    for (marker, (_, _, suffix)) in markers
+        .into_iter()
+        .zip(PACKAGES.into_iter().filter(|p| p.0 == env::consts::OS))
+    {
+        let copy = scratch.path().join(marker);
+        fs::create_dir(&copy).unwrap();
+        let exe = copy.join(format!("probe{}", env::consts::EXE_SUFFIX));
+        fs::copy(env::current_exe().unwrap(), &exe).unwrap();
+        fs::write(copy.join("PACKAGE_FORMAT"), format!("{marker}\n")).unwrap();
+        let asset = format!("Weedout-2.0.0-{suffix}");
+        assert!(
+            Command::new(exe)
+                .args([
+                    "--exact",
+                    "installed_and_portable_copies_share_a_profile_and_downloads"
+                ])
+                .current_dir(&profile)
+                .env("HOME", &profile)
+                .env("USERPROFILE", &profile)
+                .env("WEEDOUT_TEST_ASSET", &asset)
+                .status()
+                .unwrap()
+                .success()
+        );
+        assert_eq!(fs::read(profile.join(asset)).unwrap(), b"abc");
+    }
+    assert_eq!(fs::read_dir(profile).unwrap().count(), 2);
+}
+
+#[test]
 fn ambiguous_assets_are_not_offered() {
     let mut metadata = release();
     metadata["assets"][1] = metadata["assets"][0].clone();
@@ -42,7 +92,7 @@ fn ambiguous_assets_are_not_offered() {
             PackageFormat::Setup,
             metadata.to_string().as_bytes()
         ),
-        Err("invalid")
+        Err(UpdateError::Invalid)
     ));
 }
 
@@ -62,19 +112,19 @@ fn only_new_stable_matching_packages() {
         assert!(check(&metadata).unwrap().is_none());
     }
     metadata["tag_name"] = json!("v2.0.0-beta");
-    assert!(matches!(check(&metadata), Err("invalid")));
+    assert!(matches!(check(&metadata), Err(UpdateError::Invalid)));
 
     let mut metadata = release();
     metadata["assets"][0]["name"] = json!("Weedout-2.0.0-windows-arm64-setup.exe");
-    assert!(matches!(check(&metadata), Err("missing")));
+    assert!(matches!(check(&metadata), Err(UpdateError::Missing)));
     let mut metadata = release();
     metadata["assets"][0]["digest"] = json!(null);
-    assert!(matches!(check(&metadata), Err("verification")));
+    assert!(matches!(check(&metadata), Err(UpdateError::Verification)));
     let data = release().to_string();
     for (os, arch) in [("linux", "x86_64"), ("windows", "aarch64")] {
         assert!(matches!(
             Update::check(os, arch, PackageFormat::Setup, data.as_bytes()),
-            Err("unsupported")
+            Err(UpdateError::Unsupported)
         ));
     }
 }
@@ -98,21 +148,24 @@ fn only_verified_downloads_appear_and_existing_files_survive() {
         let dir = scratch.path();
         let dest = dir.join(update.name());
         for bytes in [b"xyz".as_slice(), b"ab", b"abcd"] {
-            assert_eq!(update.save(dir, || Ok(bytes)), Err("verification"));
+            assert_eq!(
+                update.save(dir, || Ok(bytes)),
+                Err(UpdateError::Verification)
+            );
             assert_eq!(dir.read_dir().unwrap().count(), 0);
         }
         assert_eq!(
             update.save(dir, || Ok(b"ab".as_slice().chain(Disconnected))),
-            Err("read")
+            Err(UpdateError::Read)
         );
         assert_eq!(dir.read_dir().unwrap().count(), 0);
         update.save(dir, || Ok(b"abc".as_slice())).unwrap();
-        let no_fetch = || -> Result<&[u8], &'static str> { panic!("existing file fetched again") };
+        let no_fetch = || -> Result<&[u8], UpdateError> { panic!("existing file fetched again") };
         update.save(dir, no_fetch).unwrap();
         assert_eq!(std::fs::read(&dest).unwrap(), b"abc");
         for existing in [b"old".as_slice(), b"unrelated"] {
             std::fs::write(&dest, existing).unwrap();
-            assert_eq!(update.save(dir, no_fetch), Err("exists"));
+            assert_eq!(update.save(dir, no_fetch), Err(UpdateError::Exists));
             assert_eq!(std::fs::read(&dest).unwrap(), existing);
         }
     }
