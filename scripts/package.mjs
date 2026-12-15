@@ -38,6 +38,9 @@ for (const heading of ['Installation', 'Tested behavior', 'Known limitations']) 
 }
 const project = 'https://github.com/c3d-gg/weedout/blob/v';
 const links = Array.from(markdown.matchAll(/(?<!!)\[[^\]\r\n]+\]\(([^)\s]+)\)/g), match => match[1]);
+// The preserved source belongs to the runtime, independently of the desktop tag.
+const eigen = readFileSync('THIRD_PARTY.md', 'utf8').match(/\[preserved source ZIP\]\(([^)\s]+)\)/)?.[1];
+assert.ok(eigen && links.includes(eigen), 'Missing preserved Eigen source link');
 for (const file of ['docs/installation.md', 'docs/release/audit.md']) {
   assert.ok(links.includes(project + version + '/' + file), 'Missing release notes link: ' + file);
 }

@@ -7,8 +7,10 @@ import { applicationPayload } from './payload.mjs';
 
 const cwd = mkdtempSync(join(tmpdir(), 'weedout notes '));
 const project = 'https://github.com/c3d-gg/weedout/blob/';
+const eigen = 'https://github.com/c3d-gg/weedout/releases/download/v0.1.2/eigen-1d8b82b0740839c0de7f1242a3585e3390ff5f33.zip';
 const notes = [
-  '# Weedout 2.3.4', '## Installation', '[Install](' + project + 'v2.3.4/docs/installation.md)',
+  '# Weedout 2.3.4', '[Eigen](' + eigen + ')',
+  '## Installation', '[Install](' + project + 'v2.3.4/docs/installation.md)',
   '## Tested behavior', '## Known limitations', '[Audit](' + project + 'v2.3.4/docs/release/audit.md)',
 ].join('\n');
 
@@ -28,6 +30,7 @@ try {
   mkdirSync(join(cwd, 'docs/release'), { recursive: true });
   mkdirSync(join(cwd, 'apps/desktop/src-tauri'), { recursive: true });
   writeFileSync(join(cwd, 'apps/desktop/src-tauri/Cargo.toml'), 'version = "2.3.4"\n');
+  reject(notes.replace('/download/v0.1.2/', '/download/v2.3.4/'), /Missing preserved Eigen source link/);
   reject(notes.replace('[Install](', '('), /Missing release notes link: docs\/installation\.md/);
   reject(notes.replace('audit.md', 'audit.md.bak'), /Missing release notes link: docs\/release\/audit\.md/);
   reject(notes + '\n[More](' + project + 'v2.3.40/README.md)', /Stale release notes tag/);
