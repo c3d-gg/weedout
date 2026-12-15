@@ -6,8 +6,8 @@ import a photo and run the default checks without downloading model weights.
 
 ## Set up a checkout
 
-Use Git, Node.js 24, pnpm 11.20.0 and Rust with rustfmt.
-[Contributor CI](../.github/workflows/check.yml) uses Node.js 24.19.0 and
+Use Git, Node.js 26, pnpm 12.29.0 and Rust with rustfmt.
+[Contributor CI](../.github/workflows/check.yml) uses Node.js 26.15.0 and
 Rust 1.100.1 on Windows. Keep the checkout path short on Windows.
 
 - **Windows x64** — Install the MSVC Rust toolchain, Visual Studio C++ Build

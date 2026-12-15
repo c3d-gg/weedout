@@ -47,7 +47,7 @@ for (const [heading, digest] of [
 reviewed('Cargo.lock', read('Cargo.lock').replace(/^name = "weedout"\nversion = ".*"$/m, 'name = "weedout"'),
   '2b5106eb926a97756806a20b64eccfd8fa0a0907d277d481bd29319089e337fc');
 reviewed('pnpm-lock.yaml', read('pnpm-lock.yaml'),
-  '88c69dee34bf7ae21517e2606764188df1ef3af7ae5db6f162238c465e7b256b');
+  '76508aaff970ad991e5dae4f9b6e6b9411c4d399d72450850f7b2fbb34f2d1ec');
 
 const manifest = 'crates/acceleration/src/cuda.json';
 reviewed(manifest, read(manifest),

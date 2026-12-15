@@ -2,7 +2,7 @@
   "name": "weedout",
   "private": true,
   "license": "MIT",
-  "packageManager": "pnpm@11.20.0",
+  "packageManager": "pnpm@12.29.0",
   "scripts": {
     "dev": "pnpm --filter @weedout/desktop tauri dev",
     "boundaries": "node scripts/boundaries.mjs",

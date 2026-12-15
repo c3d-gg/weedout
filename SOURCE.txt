@@ -2,6 +2,7 @@
 .github/ISSUE_TEMPLATE/bug.yml
 .github/ISSUE_TEMPLATE/config.yml
 .github/ISSUE_TEMPLATE/feature.yml
+.github/dependabot.yml
 .github/pull_request_template.md
 .github/readme/editor.webp
 .github/workflows/check.yml

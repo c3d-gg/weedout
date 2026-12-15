@@ -14,7 +14,7 @@ Use a fresh checkout or a reviewed source export on a disposable x64
 machine. Run these commands at its root. No Git history, credentials,
 GPU, system ONNX installation or personal files are needed.
 
-- Both platforms use Node 24.19.0, pnpm 11.20.0, Rust 1.100.1, curl and tar.
+- Both platforms use Node 26.15.0, pnpm 12.29.0, Rust 1.100.1, curl and tar.
   Windows needs the MSVC toolchain, Windows SDK, built-in bsdtar, Windows
   PowerShell and an interactive desktop. Use the Windows build prerequisites
   in [development](../development.md) and [Windows packaging tools](windows.md)

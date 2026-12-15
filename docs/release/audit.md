@@ -4,6 +4,14 @@
 [audit record](#published-v010). Keep the original packages for review only.
 Never rewrite history to satisfy the original [#24](https://github.com/c3d-gg/weedout/issues/24) gates.
 
+## CI toolchain review after v0.1.2
+
+pnpm 12.29.0 prepended a separate lockfile document for pnpm and its
+16 platform binaries. All 17 integrity hashes matched the npm registry,
+which lists each package as MIT. These tools run during development and
+CI. They are absent from the desktop payload. The application lockfile
+document is unchanged, so the distributed dependency credits stay the same.
+
 ## v0.1.2 distribution decision
 
 **Approved for v0.1.2.** On 14 December 2026 the maintainer authorized
