@@ -111,23 +111,26 @@ jobs:
         with:
           pattern: candidate-*
           merge-multiple: true
-          path: packages
+          path: ${{ runner.temp }}/candidates
       - id: verify
         env:
           WINDOWS: ${{ needs.installed.outputs.windows }}
           LINUX: ${{ needs.installed.outputs.linux }}
         run: |
           set -euo pipefail
-          node scripts/release.mjs packages | tee hashes
+          node scripts/release.mjs "$RUNNER_TEMP/candidates" | tee hashes
           [[ "$(grep 'windows-x64' hashes | sha256sum | cut -d' ' -f1)" == "$WINDOWS" ]]
           [[ "$(grep 'ubuntu-amd64' hashes | sha256sum | cut -d' ' -f1)" == "$LINUX" ]]
           echo "manifest=$(sha256sum hashes | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @weedout/desktop build
       - run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libssl-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev
           rustup toolchain install 1.100.1 --profile minimal
           cargo test --locked -p weedout --test updates
-          WEEDOUT_PACKAGES="$PWD/packages" cargo test --offline --locked -p weedout --test updates candidate_packages -- --ignored
+          WEEDOUT_PACKAGES="$RUNNER_TEMP/candidates" cargo test --offline --locked -p weedout --test updates candidate_packages -- --ignored
           echo 'All four downloaded packages passed synthetic update selection and digest checks.' >> "$GITHUB_STEP_SUMMARY"
   publish:
     needs: rehearsal
@@ -147,7 +150,7 @@ jobs:
         with:
           pattern: candidate-*
           merge-multiple: true
-          path: packages
+          path: ${{ runner.temp }}/candidates
       - name: Match the rehearsed bytes
         env:
           MANIFEST: ${{ needs.rehearsal.outputs.manifest }}
@@ -155,10 +158,10 @@ jobs:
           set -euo pipefail
           export LC_ALL=C
           shopt -s dotglob
-          (cd packages && sha256sum -- *) | tee hashes
+          (cd "$RUNNER_TEMP/candidates" && sha256sum -- *) | tee hashes
           [[ "$(sha256sum hashes | cut -d' ' -f1)" == "$MANIFEST" ]]
       - name: Publish all four packages and checksums together
-        working-directory: packages
+        working-directory: ${{ runner.temp }}/candidates
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -169,8 +172,8 @@ jobs:
           [[ ${#win[@]} == 1 && ${win[0]} =~ ^Weedout-([0-9]+\.[0-9]+\.[0-9]+)-windows-x64\.zip$ ]]
           version="${BASH_REMATCH[1]}"
           tag="v$version"
-          [[ "$(head -n 1 ../docs/release/notes.md)" == "# Weedout $version" ]]
-          grep -Fxq "Publication approved for $tag" ../docs/release/README.md || {
+          [[ "$(head -n 1 "$GITHUB_WORKSPACE/docs/release/notes.md")" == "# Weedout $version" ]]
+          grep -Fxq "Publication approved for $tag" "$GITHUB_WORKSPACE/docs/release/README.md" || {
             echo "Review release notes and obtain maintainer authorization per docs/release/README.md."
             exit 1
           }
@@ -188,4 +191,4 @@ jobs:
             fi
           fi
           gh release create "$tag" Weedout-* \
-            --target "$GITHUB_SHA" --title "Weedout $version" --notes-file ../docs/release/notes.md
+            --target "$GITHUB_SHA" --title "Weedout $version" --notes-file "$GITHUB_WORKSPACE/docs/release/notes.md"
